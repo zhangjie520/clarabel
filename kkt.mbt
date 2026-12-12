@@ -1,0 +1,713 @@
+///|
+/// Sparse KKT matrix assembly, cone expansion maps, static regularization,
+/// iterative refinement, and DefaultKKTSystem solve.
+
+///|
+priv enum SparseExpansionMap {
+  SOCMap(Array[Int32], Array[Int32], Array[Int32]) // u_idx, v_idx, d_idx(len 2)
+  GenPowMap(Array[Int32], Array[Int32], Array[Int32], Array[Int32]) // p_idx, q_idx, r_idx, d_idx(len 3)
+}
+
+///|
+fn SparseExpansionMap::pdim(self : SparseExpansionMap) -> Int32 {
+  match self {
+    SOCMap(_, _, _) => 2
+    GenPowMap(_, _, _, _) => 3
+  }
+}
+
+///|
+fn SparseExpansionMap::nnz_vec(self : SparseExpansionMap) -> Int32 {
+  match self {
+    SOCMap(_, v, _) => 2 * v.length()
+    GenPowMap(p, q, r, _) => p.length() + q.length() + r.length()
+  }
+}
+
+///|
+fn SparseExpansionMap::dsigns(self : SparseExpansionMap) -> Array[Int32] {
+  match self {
+    SOCMap(_, _, _) => [-1, 1]
+    GenPowMap(_, _, _, _) => [-1, -1, 1]
+  }
+}
+
+///|
+priv struct LDLDataMap {
+  p_map : Array[Int32]
+  a_map : Array[Int32]
+  hs_blocks : Array[Int32]
+  sparse_maps : Array[SparseExpansionMap]
+  sparse_cone_indices : Array[Int32]
+  diag_p : Array[Int32]
+  diag_full : Array[Int32]
+  p_dim : Int32
+}
+
+///|
+fn allocate_kkt_hs_len(cones : CompositeCone) -> Int32 {
+  let k = cones.cones.length()
+  if k == 0 {
+    0
+  } else {
+    cones.blk_starts[k - 1] + cones.blk_lens[k - 1]
+  }
+}
+
+///|
+fn LDLDataMap::new(
+  pmat : CscMatrix,
+  amat : CscMatrix,
+  cones : CompositeCone,
+) -> LDLDataMap {
+  let m = amat.nrows()
+  let n = pmat.nrows()
+  let hs_len = allocate_kkt_hs_len(cones)
+  let sparse_maps : Array[SparseExpansionMap] = []
+  let sparse_cone_indices : Array[Int32] = []
+  let mut p_dim = 0
+  for i in 0..<cones.cones.length() {
+    let c = cones.cones[i]
+    if c.is_sparse_expandable() {
+      match c {
+        SOC(sc) => {
+          let map = SOCMap(Array::make(sc.dim, 0), Array::make(sc.dim, 0), [
+            0, 0,
+          ])
+          p_dim += map.pdim()
+          sparse_maps.push(map)
+          sparse_cone_indices.push(i)
+        }
+        GenPow(gp) => {
+          let map = GenPowMap(
+            Array::make(gp.alpha.length() + gp.dim2, 0),
+            Array::make(gp.alpha.length(), 0),
+            Array::make(gp.dim2, 0),
+            [0, 0, 0],
+          )
+          p_dim += map.pdim()
+          sparse_maps.push(map)
+          sparse_cone_indices.push(i)
+        }
+        _ => ()
+      }
+    }
+  }
+  {
+    p_map: Array::make(pmat.nnz(), 0),
+    a_map: Array::make(amat.nnz(), 0),
+    hs_blocks: Array::make(hs_len, 0),
+    sparse_maps,
+    sparse_cone_indices,
+    diag_p: Array::make(n, 0),
+    diag_full: Array::make(m + n + p_dim, 0),
+    p_dim,
+  }
+}
+
+///|
+fn assemble_kkt_matrix(
+  pmat : CscMatrix,
+  amat : CscMatrix,
+  cones : CompositeCone,
+) -> (CscMatrix, LDLDataMap) {
+  let map = LDLDataMap::new(pmat, amat, cones)
+  let m = amat.nrows()
+  let n = amat.ncols()
+  let p = map.p_dim
+  let nnz_diag_p = pmat.count_diagonal_entries(Triu)
+  let mut sparse_nnz = 0
+  for sm in map.sparse_maps {
+    sparse_nnz += sm.nnz_vec()
+  }
+  let nnz_kkt = pmat.nnz() +
+    n -
+    nnz_diag_p +
+    amat.nnz() +
+    map.hs_blocks.length() +
+    sparse_nnz +
+    p
+  let kkt = CscMatrix::spalloc(m + n + p, m + n + p, nnz_kkt)
+  // 1. Column counts (Triu form)
+  for i in 0..<kkt.colptr.length() {
+    kkt.colptr[i] = 0
+  }
+  kkt.colcount_block(pmat, 0, N)
+  kkt.colcount_missing_diag(pmat, 0)
+  kkt.colcount_block(amat, n, T)
+  let mut pcol = m + n
+  let mut sm_idx = 0
+  for i in 0..<cones.cones.length() {
+    let row = cones.rng_starts[i] + n
+    let c = cones.cones[i]
+    let blockdim = c.numel()
+    if c.hs_is_diagonal() {
+      kkt.colcount_diag(row, blockdim)
+    } else {
+      kkt.colcount_dense_triangle(row, blockdim, Triu)
+    }
+    if c.is_sparse_expandable() {
+      let sm = map.sparse_maps[sm_idx]
+      match c {
+        SOC(sc) => {
+          kkt.colcount_colvec(sc.dim, pcol)
+          kkt.colcount_colvec(sc.dim, pcol + 1)
+          kkt.colcount_diag(pcol, 2)
+        }
+        GenPow(gp) => {
+          kkt.colcount_colvec(gp.alpha.length(), pcol)
+          kkt.colcount_colvec(gp.dim2, pcol + 1)
+          kkt.colcount_colvec(gp.alpha.length() + gp.dim2, pcol + 2)
+          kkt.colcount_diag(pcol, 3)
+        }
+        _ => ()
+      }
+      pcol += sm.pdim()
+      sm_idx += 1
+    }
+  }
+  // 2. Fill entries
+  kkt.colcount_to_colptr()
+  kkt.fill_block(pmat, map.p_map, 0, 0, N)
+  kkt.fill_missing_diag(pmat, 0)
+  kkt.fill_block(amat, map.a_map, 0, n, T)
+  pcol = m + n
+  sm_idx = 0
+  let hs_slice = MutSlice::from_array(map.hs_blocks)
+  for i in 0..<cones.cones.length() {
+    let row = cones.rng_starts[i] + n
+    let c = cones.cones[i]
+    let blockdim = c.numel()
+    let b_st = cones.blk_starts[i]
+    let b_en = b_st + cones.blk_lens[i]
+    let block = hs_slice.sub(b_st, b_en)
+    if c.hs_is_diagonal() {
+      kkt.fill_diag(block, row, blockdim)
+    } else {
+      kkt.fill_dense_triangle(block, row, blockdim, Triu)
+    }
+    if c.is_sparse_expandable() {
+      let sm = map.sparse_maps[sm_idx]
+      match sm {
+        SOCMap(u_idx, v_idx, d_idx) => {
+          kkt.fill_colvec(v_idx, row, pcol)
+          kkt.fill_colvec(u_idx, row, pcol + 1)
+          kkt.fill_diag(MutSlice::from_array(d_idx), pcol, 2)
+        }
+        GenPowMap(p_idx, q_idx, r_idx, d_idx) => {
+          let dim1 = q_idx.length()
+          kkt.fill_colvec(q_idx, row, pcol)
+          kkt.fill_colvec(r_idx, row + dim1, pcol + 1)
+          kkt.fill_colvec(p_idx, row, pcol + 2)
+          kkt.fill_diag(MutSlice::from_array(d_idx), pcol, 3)
+        }
+      }
+      pcol += sm.pdim()
+      sm_idx += 1
+    }
+  }
+  kkt.backshift_colptrs()
+  for k in 0..<map.diag_full.length() {
+    map.diag_full[k] = kkt.colptr[k + 1] - 1
+  }
+  for k in 0..<n {
+    map.diag_p[k] = kkt.colptr[k + 1] - 1
+  }
+  (kkt, map)
+}
+
+///|
+priv struct DirectLDLKKTSolver {
+  m : Int32
+  n : Int32
+  p : Int32
+  x : Array[Double]
+  b : Array[Double]
+  work1 : Array[Double]
+  work2 : Array[Double]
+  map : LDLDataMap
+  dsigns : Array[Int32]
+  hs_blocks : Array[Double]
+  kkt : CscMatrix
+  ldl : QDLDLFactorisation
+}
+
+///|
+fn DirectLDLKKTSolver::new(
+  pmat : CscMatrix,
+  amat : CscMatrix,
+  cones : CompositeCone,
+  m : Int32,
+  n : Int32,
+  settings : DefaultSettings,
+) -> DirectLDLKKTSolver {
+  let (kkt, map) = assemble_kkt_matrix(pmat, amat, cones)
+  let p = map.p_dim
+  let dim = n + m + p
+  let dsigns = Array::make(dim, 1)
+  for i in n..<(n + m) {
+    dsigns[i] = -1
+  }
+  let mut p_off = n + m
+  for sm in map.sparse_maps {
+    let ds = sm.dsigns()
+    for k in 0..<ds.length() {
+      dsigns[p_off + k] = ds[k]
+    }
+    p_off += ds.length()
+  }
+  let qopts : QDLDLSettings = {
+    amd_dense_scale: 1.5,
+    perm: None,
+    logical: true,
+    dsigns: Some(dsigns),
+    regularize_enable: settings.dynamic_regularization_enable,
+    regularize_eps: settings.dynamic_regularization_eps,
+    regularize_delta: settings.dynamic_regularization_delta,
+  }
+  let ldl = QDLDLFactorisation::new(kkt, qopts) catch {
+    _ => abort("QDLDL initialization failed")
+  }
+  {
+    m,
+    n,
+    p,
+    x: Array::make(dim, 0.0),
+    b: Array::make(dim, 0.0),
+    work1: Array::make(dim, 0.0),
+    work2: Array::make(dim, 0.0),
+    map,
+    dsigns,
+    hs_blocks: Array::make(allocate_kkt_hs_len(cones), 0.0),
+    kkt,
+    ldl,
+  }
+}
+
+///|
+fn DirectLDLKKTSolver::update_values(
+  self : DirectLDLKKTSolver,
+  indices : ArrayView[Int32],
+  values : ArrayView[Double],
+) -> Unit {
+  for i in 0..<indices.length() {
+    self.kkt.nzval[indices[i]] = values[i]
+  }
+  self.ldl.update_values(indices, values)
+}
+
+///|
+fn DirectLDLKKTSolver::scale_values(
+  self : DirectLDLKKTSolver,
+  indices : ArrayView[Int32],
+  scale : Double,
+) -> Unit {
+  for i in 0..<indices.length() {
+    self.kkt.nzval[indices[i]] *= scale
+  }
+  self.ldl.scale_values(indices, scale)
+}
+
+///|
+fn DirectLDLKKTSolver::update_P(
+  self : DirectLDLKKTSolver,
+  pmat : CscMatrix,
+) -> Unit {
+  self.update_values(self.map.p_map[:], pmat.nzval[:])
+}
+
+///|
+fn DirectLDLKKTSolver::update_A(
+  self : DirectLDLKKTSolver,
+  amat : CscMatrix,
+) -> Unit {
+  self.update_values(self.map.a_map[:], amat.nzval[:])
+}
+
+///|
+fn DirectLDLKKTSolver::update(
+  self : DirectLDLKKTSolver,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  cones.get_hs(self.hs_blocks)
+  slice_negate(MutSlice::from_array(self.hs_blocks))
+  self.update_values(self.map.hs_blocks[:], self.hs_blocks[:])
+  for idx_sm in 0..<self.map.sparse_maps.length() {
+    let cone_idx = self.map.sparse_cone_indices[idx_sm]
+    let sm = self.map.sparse_maps[idx_sm]
+    match (cones.cones[cone_idx], sm) {
+      (SOC(sc), SOCMap(u_idx, v_idx, d_idx)) =>
+        match sc.sparse_data {
+          Some(sd) => {
+            let eta2 = sc.eta * sc.eta
+            self.update_values(u_idx[:], sd.u[:])
+            self.update_values(v_idx[:], sd.v[:])
+            self.scale_values(u_idx[:], -eta2)
+            self.scale_values(v_idx[:], -eta2)
+            self.update_values(d_idx[:], [-eta2, eta2][:])
+          }
+          None => ()
+        }
+      (GenPow(gp), GenPowMap(p_idx, q_idx, r_idx, d_idx)) => {
+        let sqrt_mu = gp.mu.sqrt()
+        self.update_values(q_idx[:], gp.q[:])
+        self.update_values(r_idx[:], gp.r[:])
+        self.update_values(p_idx[:], gp.p[:])
+        self.scale_values(q_idx[:], -sqrt_mu)
+        self.scale_values(r_idx[:], -sqrt_mu)
+        self.scale_values(p_idx[:], -sqrt_mu)
+        self.update_values(d_idx[:], [-1.0, -1.0, 1.0][:])
+      }
+      _ => ()
+    }
+  }
+  // Regularize and refactor
+  let diag_kkt = self.work1
+  let diag_shifted = self.work2
+  if settings.static_regularization_enable {
+    for k in 0..<self.map.diag_full.length() {
+      let dval = self.kkt.nzval[self.map.diag_full[k]]
+      diag_kkt[k] = dval
+    }
+    let maxdiag = vec_norm_inf(diag_kkt[:])
+    let eps = settings.static_regularization_constant +
+      settings.static_regularization_proportional * maxdiag
+    for k in 0..<diag_kkt.length() {
+      diag_shifted[k] = if self.dsigns[k] == 1 {
+        diag_kkt[k] + eps
+      } else {
+        diag_kkt[k] - eps
+      }
+    }
+    self.update_values(self.map.diag_full[:], diag_shifted[:])
+  }
+  let ok = try {
+    self.ldl.refactor()
+    true
+  } catch {
+    _ => false
+  }
+  if settings.static_regularization_enable {
+    for k in 0..<self.map.diag_full.length() {
+      self.kkt.nzval[self.map.diag_full[k]] = diag_kkt[k]
+    }
+  }
+  ok
+}
+
+///|
+fn DirectLDLKKTSolver::setrhs(
+  self : DirectLDLKKTSolver,
+  rhsx : Array[Double],
+  rhsz : Array[Double],
+) -> Unit {
+  for i in 0..<self.n {
+    self.b[i] = rhsx[i]
+  }
+  for i in 0..<self.m {
+    self.b[self.n + i] = rhsz[i]
+  }
+  for i in (self.n + self.m)..<(self.n + self.m + self.p) {
+    self.b[i] = 0.0
+  }
+}
+
+///|
+fn DirectLDLKKTSolver::get_refine_error(
+  self : DirectLDLKKTSolver,
+  e : Array[Double],
+  xi : Array[Double],
+) -> Double {
+  for i in 0..<e.length() {
+    e[i] = self.b[i]
+  }
+  self.kkt.symv(e, xi[:], -1.0, 1.0)
+  vec_norm_inf(e[:])
+}
+
+///|
+fn DirectLDLKKTSolver::iterative_refinement(
+  self : DirectLDLKKTSolver,
+  settings : DefaultSettings,
+) -> Bool {
+  let e = self.work1
+  let dx = self.work2
+  let normb = vec_norm_inf(self.b[:])
+  let mut norme = self.get_refine_error(e, self.x)
+  if !norme.is_finite() {
+    return false
+  }
+  for _ in 0..<settings.iterative_refinement_max_iter {
+    if norme <=
+      settings.iterative_refinement_abstol +
+      settings.iterative_refinement_reltol * normb {
+      break
+    }
+    let last_norme = norme
+    for i in 0..<dx.length() {
+      dx[i] = e[i]
+    }
+    self.ldl.solve(dx)
+    for i in 0..<dx.length() {
+      dx[i] = dx[i] + self.x[i]
+    }
+    norme = self.get_refine_error(e, dx)
+    if !norme.is_finite() {
+      return false
+    }
+    let improved_ratio = last_norme / norme
+    if improved_ratio < settings.iterative_refinement_stop_ratio {
+      if improved_ratio > 1.0 {
+        for i in 0..<self.x.length() {
+          self.x[i] = dx[i]
+        }
+      }
+      break
+    }
+    for i in 0..<self.x.length() {
+      self.x[i] = dx[i]
+    }
+  }
+  true
+}
+
+///|
+fn DirectLDLKKTSolver::solve(
+  self : DirectLDLKKTSolver,
+  lhsx : Array[Double]?,
+  lhsz : Array[Double]?,
+  settings : DefaultSettings,
+) -> Bool {
+  for i in 0..<self.x.length() {
+    self.x[i] = self.b[i]
+  }
+  self.ldl.solve(self.x)
+  let ok = if settings.iterative_refinement_enable {
+    self.iterative_refinement(settings)
+  } else {
+    vec_is_finite(self.x[:])
+  }
+  if ok {
+    match lhsx {
+      Some(vx) =>
+        for i in 0..<self.n {
+          vx[i] = self.x[i]
+        }
+      None => ()
+    }
+    match lhsz {
+      Some(vz) =>
+        for i in 0..<self.m {
+          vz[i] = self.x[self.n + i]
+        }
+      None => ()
+    }
+  }
+  ok
+}
+
+///|
+priv struct DefaultKKTSystem {
+  kktsolver : DirectLDLKKTSolver
+  x1 : Array[Double]
+  z1 : Array[Double]
+  x2 : Array[Double]
+  z2 : Array[Double]
+  workx : Array[Double]
+  workz : Array[Double]
+  work_conic : Array[Double]
+}
+
+///|
+fn DefaultKKTSystem::new(
+  pmat : CscMatrix,
+  amat : CscMatrix,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> DefaultKKTSystem {
+  let m = amat.nrows()
+  let n = amat.ncols()
+  {
+    kktsolver: DirectLDLKKTSolver::new(pmat, amat, cones, m, n, settings),
+    x1: Array::make(n, 0.0),
+    z1: Array::make(m, 0.0),
+    x2: Array::make(n, 0.0),
+    z2: Array::make(m, 0.0),
+    workx: Array::make(n, 0.0),
+    workz: Array::make(m, 0.0),
+    work_conic: Array::make(m, 0.0),
+  }
+}
+
+///|
+fn DefaultKKTSystem::update(
+  self : DefaultKKTSystem,
+  pmat : CscMatrix,
+  q : Array[Double],
+  b : Array[Double],
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  if !self.kktsolver.update(cones, settings) {
+    return false
+  }
+  for i in 0..<q.length() {
+    self.workx[i] = -q[i]
+  }
+  self.kktsolver.setrhs(self.workx, b)
+  let ok = self.kktsolver.solve(Some(self.x2), Some(self.z2), settings)
+  ignore(pmat)
+  ok
+}
+
+///|
+fn DefaultKKTSystem::update_P(
+  self : DefaultKKTSystem,
+  pmat : CscMatrix,
+) -> Unit {
+  self.kktsolver.update_P(pmat)
+}
+
+///|
+fn DefaultKKTSystem::update_A(
+  self : DefaultKKTSystem,
+  amat : CscMatrix,
+) -> Unit {
+  self.kktsolver.update_A(amat)
+}
+
+///|
+fn DefaultKKTSystem::solve_initial_point(
+  self : DefaultKKTSystem,
+  pmat : CscMatrix,
+  q : Array[Double],
+  b : Array[Double],
+  var_x : Array[Double],
+  var_s : Array[Double],
+  var_z : Array[Double],
+  settings : DefaultSettings,
+) -> Bool {
+  if pmat.nnz() == 0 {
+    slice_fill(MutSlice::from_array(self.workx), 0.0)
+    slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
+    self.kktsolver.setrhs(self.workx, self.workz)
+    if !self.kktsolver.solve(Some(var_x), Some(var_s), settings) {
+      return false
+    }
+    slice_negate(MutSlice::from_array(var_s))
+    for i in 0..<q.length() {
+      self.workx[i] = -q[i]
+    }
+    slice_fill(MutSlice::from_array(self.workz), 0.0)
+    self.kktsolver.setrhs(self.workx, self.workz)
+    self.kktsolver.solve(None, Some(var_z), settings)
+  } else {
+    for i in 0..<q.length() {
+      self.workx[i] = -q[i]
+    }
+    slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
+    self.kktsolver.setrhs(self.workx, self.workz)
+    let ok = self.kktsolver.solve(Some(var_x), Some(var_z), settings)
+    for i in 0..<var_z.length() {
+      var_s[i] = -var_z[i]
+    }
+    ok
+  }
+}
+
+///|
+fn DefaultKKTSystem::solve_step(
+  self : DefaultKKTSystem,
+  lhs_x : Array[Double],
+  lhs_s : Array[Double],
+  lhs_z : Array[Double],
+  lhs_tau : Ref[Double],
+  lhs_kappa : Ref[Double],
+  rhs_x : Array[Double],
+  rhs_s : Array[Double],
+  rhs_z : Array[Double],
+  rhs_tau : Double,
+  rhs_kappa : Double,
+  pmat : CscMatrix,
+  q : Array[Double],
+  b : Array[Double],
+  var_x : Array[Double],
+  var_s : Array[Double],
+  var_z : Array[Double],
+  var_tau : Double,
+  var_kappa : Double,
+  cones : CompositeCone,
+  step_direction : StepDirection,
+  settings : DefaultSettings,
+) -> Bool {
+  slice_copy_from(MutSlice::from_array(self.workx), MutSlice::from_array(rhs_x))
+  match step_direction {
+    Affine =>
+      slice_copy_from(
+        MutSlice::from_array(self.work_conic),
+        MutSlice::from_array(var_s),
+      )
+    Combined =>
+      cones.delta_s_from_delta_z_offset(self.work_conic, rhs_s, lhs_z, var_z)
+  }
+  slice_waxpby(
+    MutSlice::from_array(self.workz),
+    1.0,
+    MutSlice::from_array(self.work_conic),
+    -1.0,
+    MutSlice::from_array(rhs_z),
+  )
+  self.kktsolver.setrhs(self.workx, self.workz)
+  if !self.kktsolver.solve(Some(self.x1), Some(self.z1), settings) {
+    return false
+  }
+  let xi = self.workx
+  slice_axpby(
+    MutSlice::from_array(xi),
+    1.0 / var_tau,
+    MutSlice::from_array(var_x),
+    0.0,
+  )
+  let tau_num = rhs_tau -
+    rhs_kappa / var_tau +
+    vec_dot(q[:], self.x1[:]) +
+    vec_dot(b[:], self.z1[:]) +
+    2.0 * pmat.quad_form(Triu, xi[:], self.x1[:])
+  slice_axpby(
+    MutSlice::from_array(xi),
+    -1.0,
+    MutSlice::from_array(self.x2),
+    1.0,
+  )
+  let mut tau_den = var_kappa / var_tau -
+    vec_dot(q[:], self.x2[:]) -
+    vec_dot(b[:], self.z2[:])
+  tau_den += pmat.quad_form(Triu, xi[:], xi[:]) -
+    pmat.quad_form(Triu, self.x2[:], self.x2[:])
+  let dtau = tau_num / tau_den
+  lhs_tau.val = dtau
+  slice_waxpby(
+    MutSlice::from_array(lhs_x),
+    1.0,
+    MutSlice::from_array(self.x1),
+    dtau,
+    MutSlice::from_array(self.x2),
+  )
+  slice_waxpby(
+    MutSlice::from_array(lhs_z),
+    1.0,
+    MutSlice::from_array(self.z1),
+    dtau,
+    MutSlice::from_array(self.z2),
+  )
+  cones.mul_hs(lhs_s, lhs_z, self.workz)
+  slice_axpby(
+    MutSlice::from_array(lhs_s),
+    -1.0,
+    MutSlice::from_array(self.work_conic),
+    -1.0,
+  )
+  lhs_kappa.val = -(rhs_kappa + var_kappa * dtau) / var_tau
+  true
+}
