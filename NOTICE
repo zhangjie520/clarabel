@@ -1,0 +1,11 @@
+clarabel.mbt
+Copyright 2026 MoonBit Hackathon Contributors
+
+This product includes a pure-MoonBit port of Clarabel.rs (v0.11.1),
+originally developed by Paul Goulart and the Oxford Control Group:
+https://github.com/oxfordcontrol/Clarabel.rs
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+http://www.apache.org/licenses/LICENSE-2.0

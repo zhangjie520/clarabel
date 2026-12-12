@@ -1,0 +1,389 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhangjie520/clarabel"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const EPSILON : Double = 2.220446049250313e-16
+
+pub const FRAC_1_SQRT_2 : Double = 0.7071067811865476
+
+pub const INFINITY_DEFAULT : Double = 1.0e20
+
+pub const SQRT_2 : Double = 1.4142135623730951
+
+pub fn clip(Double, Double, Double) -> Double
+
+pub fn collapse_cones(ArrayView[SupportedConeT]) -> Array[SupportedConeT]
+
+pub fn default_infinity() -> Unit
+
+pub fn get_infinity() -> Double
+
+pub fn logsafe(Double) -> Double
+
+pub fn set_infinity(Double) -> Unit
+
+pub fn triangular_index(Int32) -> Int32
+
+pub fn triangular_number(Int32) -> Int32
+
+pub fn vec_dist(ArrayView[Double], ArrayView[Double]) -> Double
+
+pub fn vec_dot(ArrayView[Double], ArrayView[Double]) -> Double
+
+pub fn vec_dot_shifted(ArrayView[Double], ArrayView[Double], ArrayView[Double], ArrayView[Double], Double) -> Double
+
+pub fn vec_is_finite(ArrayView[Double]) -> Bool
+
+pub fn vec_maximum(ArrayView[Double]) -> Double
+
+pub fn vec_mean(ArrayView[Double]) -> Double
+
+pub fn vec_minimum(ArrayView[Double]) -> Double
+
+pub fn vec_norm(ArrayView[Double]) -> Double
+
+pub fn vec_norm_inf(ArrayView[Double]) -> Double
+
+pub fn vec_norm_inf_scaled(ArrayView[Double], ArrayView[Double]) -> Double
+
+pub fn vec_norm_scaled(ArrayView[Double], ArrayView[Double]) -> Double
+
+pub fn vec_sum(ArrayView[Double]) -> Double
+
+pub fn vec_sumsq(ArrayView[Double]) -> Double
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror DataUpdateError {
+  PresolveIsActive
+  DroppedStructuralZeros
+  BadFormat(SparseFormatError)
+}
+
+#derive(Eq, @debug.Debug)
+pub suberror QDLDLError {
+  IncompatibleDimension
+  EmptyColumn
+  NotUpperTriangular
+  ZeroPivot
+  InvalidPermutation
+}
+
+#derive(Eq, @debug.Debug)
+pub suberror SolverError {
+  BadInputData(String)
+  SettingsError(String)
+  JsonError(String)
+}
+pub fn SolverError::to_string(Self) -> String
+pub impl Show for SolverError
+
+#derive(Eq, @debug.Debug)
+pub suberror SparseFormatError {
+  IncompatibleDimension
+  BadRowVal
+  BadColPtr
+  BadNzVal
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CscMatrix {
+  m : Int32
+  n : Int32
+  colptr : Array[Int32]
+  rowval : Array[Int32]
+  nzval : Array[Double]
+}
+pub fn CscMatrix::backshift_colptrs(Self) -> Unit
+pub fn CscMatrix::check_equal_sparsity(Self, Self) -> Unit raise SparseFormatError
+pub fn CscMatrix::check_format(Self) -> Unit raise SparseFormatError
+pub fn CscMatrix::col_norms(Self, Array[Double]) -> Unit
+pub fn CscMatrix::col_norms_no_reset(Self, Array[Double]) -> Unit
+pub fn CscMatrix::col_norms_sym(Self, Array[Double]) -> Unit
+pub fn CscMatrix::col_norms_sym_no_reset(Self, Array[Double]) -> Unit
+pub fn CscMatrix::colcount_block(Self, Self, Int32, MatrixShape) -> Unit
+pub fn CscMatrix::colcount_colvec(Self, Int32, Int32) -> Unit
+pub fn CscMatrix::colcount_dense_triangle(Self, Int32, Int32, MatrixTriangle) -> Unit
+pub fn CscMatrix::colcount_diag(Self, Int32, Int32) -> Unit
+pub fn CscMatrix::colcount_missing_diag(Self, Self, Int32) -> Unit
+pub fn CscMatrix::colcount_rowvec(Self, Int32, Int32) -> Unit
+pub fn CscMatrix::colcount_to_colptr(Self) -> Unit
+pub fn CscMatrix::copy(Self) -> Self
+pub fn CscMatrix::count_diagonal_entries(Self, MatrixTriangle) -> Int32
+pub fn CscMatrix::dropzeros(Self) -> Int32
+pub fn CscMatrix::fill_block(Self, Self, Array[Int32], Int32, Int32, MatrixShape) -> Unit
+pub fn CscMatrix::fill_colvec(Self, Array[Int32], Int32, Int32) -> Unit
+pub fn CscMatrix::fill_dense_triangle(Self, MutSlice[Int32], Int32, Int32, MatrixTriangle) -> Unit
+pub fn CscMatrix::fill_diag(Self, MutSlice[Int32], Int32, Int32) -> Unit
+pub fn CscMatrix::fill_missing_diag(Self, Self, Int32) -> Unit
+pub fn CscMatrix::fill_rowvec(Self, Array[Int32], Int32, Int32) -> Unit
+pub fn CscMatrix::from_dense(Array[Array[Double]]) -> Self
+pub fn CscMatrix::gemv(Self, Array[Double], ArrayView[Double], Double, Double) -> Unit
+pub fn CscMatrix::gemv_t(Self, Array[Double], ArrayView[Double], Double, Double) -> Unit
+pub fn CscMatrix::get_entry(Self, Int32, Int32) -> Double?
+pub fn CscMatrix::hcat(Self, Self) -> Self raise SparseFormatError
+pub fn CscMatrix::identity(Int32) -> Self
+pub fn CscMatrix::index_to_coord(Self, Int32) -> (Int32, Int32)
+pub fn CscMatrix::is_square(Self) -> Bool
+pub fn CscMatrix::is_triu(Self) -> Bool
+pub fn CscMatrix::lrscale(Self, ArrayView[Double], ArrayView[Double]) -> Unit
+pub fn CscMatrix::lscale(Self, ArrayView[Double]) -> Unit
+pub fn CscMatrix::ncols(Self) -> Int32
+pub fn CscMatrix::negate(Self) -> Unit
+pub fn CscMatrix::new(Int32, Int32, Array[Int32], Array[Int32], Array[Double]) -> Self
+pub fn CscMatrix::new_from_triplets(Int32, Int32, Array[Int32], Array[Int32], Array[Double]) -> Self
+pub fn CscMatrix::nnz(Self) -> Int32
+pub fn CscMatrix::nrows(Self) -> Int32
+pub fn CscMatrix::quad_form(Self, MatrixTriangle, ArrayView[Double], ArrayView[Double]) -> Double
+pub fn CscMatrix::row_norms(Self, Array[Double]) -> Unit
+pub fn CscMatrix::row_norms_no_reset(Self, Array[Double]) -> Unit
+pub fn CscMatrix::rscale(Self, ArrayView[Double]) -> Unit
+pub fn CscMatrix::scale(Self, Double) -> Unit
+pub fn CscMatrix::select_rows(Self, ArrayView[Bool]) -> Self
+pub fn CscMatrix::spalloc(Int32, Int32, Int32) -> Self
+pub fn CscMatrix::symv(Self, Array[Double], ArrayView[Double], Double, Double) -> Unit
+pub fn CscMatrix::t(Self) -> Self
+pub fn CscMatrix::to_triu(Self) -> Self
+pub fn CscMatrix::vcat(Self, Self) -> Self raise SparseFormatError
+pub fn CscMatrix::zeros(Int32, Int32) -> Self
+
+#derive(@debug.Debug)
+pub(all) struct DefaultEquilibrationData {
+  d : Array[Double]
+  dinv : Array[Double]
+  e : Array[Double]
+  einv : Array[Double]
+  mut c : Double
+}
+pub fn DefaultEquilibrationData::new(Int32, Int32) -> Self
+
+#derive(@debug.Debug)
+pub(all) struct DefaultInfo {
+  mut mu : Double
+  mut sigma : Double
+  mut step_length : Double
+  mut iterations : Int32
+  mut cost_primal : Double
+  mut cost_dual : Double
+  mut res_primal : Double
+  mut res_dual : Double
+  mut res_primal_inf : Double
+  mut res_dual_inf : Double
+  mut gap_abs : Double
+  mut gap_rel : Double
+  mut ktratio : Double
+  mut prev_cost_primal : Double
+  mut prev_cost_dual : Double
+  mut prev_res_primal : Double
+  mut prev_res_dual : Double
+  mut prev_gap_abs : Double
+  mut prev_gap_rel : Double
+  mut solve_time : Double
+  mut status : SolverStatus
+  mut linsolver_threads : Int32
+  mut linsolver_nnzA : Int32
+  mut linsolver_nnzL : Int32
+  print_log : Array[String]
+}
+pub fn DefaultInfo::new() -> Self
+
+pub struct DefaultProblemData {
+  p : CscMatrix
+  q : Array[Double]
+  a : CscMatrix
+  b : Array[Double]
+  cones : Array[SupportedConeT]
+  n : Int32
+  m : Int32
+  equilibration : DefaultEquilibrationData
+  // private fields
+}
+pub fn DefaultProblemData::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], DefaultSettings) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DefaultSettings {
+  mut max_iter : Int32
+  mut time_limit : Double
+  mut verbose : Bool
+  mut max_step_fraction : Double
+  mut tol_gap_abs : Double
+  mut tol_gap_rel : Double
+  mut tol_feas : Double
+  mut tol_infeas_abs : Double
+  mut tol_infeas_rel : Double
+  mut tol_ktratio : Double
+  mut reduced_tol_gap_abs : Double
+  mut reduced_tol_gap_rel : Double
+  mut reduced_tol_feas : Double
+  mut reduced_tol_infeas_abs : Double
+  mut reduced_tol_infeas_rel : Double
+  mut reduced_tol_ktratio : Double
+  mut equilibrate_enable : Bool
+  mut equilibrate_max_iter : Int32
+  mut equilibrate_min_scaling : Double
+  mut equilibrate_max_scaling : Double
+  mut linesearch_backtrack_step : Double
+  mut min_switch_step_length : Double
+  mut min_terminate_step_length : Double
+  mut direct_kkt_solver : Bool
+  mut direct_solve_method : String
+  mut static_regularization_enable : Bool
+  mut static_regularization_constant : Double
+  mut static_regularization_proportional : Double
+  mut dynamic_regularization_enable : Bool
+  mut dynamic_regularization_eps : Double
+  mut dynamic_regularization_delta : Double
+  mut iterative_refinement_enable : Bool
+  mut iterative_refinement_reltol : Double
+  mut iterative_refinement_abstol : Double
+  mut iterative_refinement_max_iter : Int32
+  mut iterative_refinement_stop_ratio : Double
+  mut presolve_enable : Bool
+  mut input_sparse_dropzeros : Bool
+}
+pub fn DefaultSettings::copy(Self) -> Self
+pub fn DefaultSettings::default() -> Self
+pub fn DefaultSettings::validate(Self) -> Unit raise SolverError
+pub fn DefaultSettings::validate_as_update(Self, Self) -> Unit raise SolverError
+
+#derive(@debug.Debug)
+pub(all) struct DefaultSolution {
+  x : Array[Double]
+  z : Array[Double]
+  s : Array[Double]
+  mut status : SolverStatus
+  mut obj_val : Double
+  mut obj_val_dual : Double
+  mut solve_time : Double
+  mut iterations : Int32
+  mut r_prim : Double
+  mut r_dual : Double
+}
+pub fn DefaultSolution::new(Int32, Int32) -> Self
+
+pub struct DefaultSolver {
+  data : DefaultProblemData
+  variables : DefaultVariables
+  info : DefaultInfo
+  solution : DefaultSolution
+  // private fields
+}
+pub fn DefaultSolver::from_json_str(String, settings? : DefaultSettings) -> Self raise SolverError
+pub fn DefaultSolver::is_data_update_allowed(Self) -> Bool
+pub fn DefaultSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], DefaultSettings) -> Self raise SolverError
+pub fn DefaultSolver::set_termination_callback(Self, (DefaultInfo) -> Bool) -> Unit
+pub fn DefaultSolver::settings(Self) -> DefaultSettings
+pub fn DefaultSolver::solve(Self) -> Unit
+pub fn DefaultSolver::to_json_str(Self) -> String
+pub fn DefaultSolver::unset_termination_callback(Self) -> Unit
+pub fn DefaultSolver::update_A(Self, CscMatrix) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_A_partial(Self, ArrayView[Int32], ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_A_vec(Self, ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_P(Self, CscMatrix) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_P_partial(Self, ArrayView[Int32], ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_P_vec(Self, ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_b(Self, ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_b_partial(Self, ArrayView[Int32], ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_data(Self, MatrixUpdate, VectorUpdate, MatrixUpdate, VectorUpdate) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_q(Self, ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_q_partial(Self, ArrayView[Int32], ArrayView[Double]) -> Unit raise DataUpdateError
+pub fn DefaultSolver::update_settings(Self, DefaultSettings) -> Unit raise SolverError
+
+pub struct DefaultVariables {
+  x : Array[Double]
+  s : Array[Double]
+  z : Array[Double]
+  mut tau : Double
+  mut kappa : Double
+}
+pub fn DefaultVariables::new(Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MatrixShape {
+  N
+  T
+}
+pub fn MatrixShape::t(Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MatrixTriangle {
+  Triu
+  Tril
+}
+pub fn MatrixTriangle::t(Self) -> Self
+
+pub(all) enum MatrixUpdate {
+  Mat(CscMatrix)
+  Vec(Array[Double])
+  Partial(Array[Int32], Array[Double])
+  NoOp
+}
+
+type MutSlice[T]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PrimalOrDualCone {
+  PrimalCone
+  DualCone
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScalingStrategy {
+  PrimalDual
+  Dual
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SolverStatus {
+  Unsolved
+  Solved
+  PrimalInfeasible
+  DualInfeasible
+  AlmostSolved
+  AlmostPrimalInfeasible
+  AlmostDualInfeasible
+  MaxIterations
+  MaxTime
+  NumericalError
+  InsufficientProgress
+  CallbackTerminated
+}
+pub fn SolverStatus::is_errored(Self) -> Bool
+pub fn SolverStatus::is_infeasible(Self) -> Bool
+pub fn SolverStatus::to_string(Self) -> String
+pub impl Show for SolverStatus
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StepDirection {
+  Affine
+  Combined
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SupportedConeT {
+  ZeroConeT(Int32)
+  NonnegativeConeT(Int32)
+  SecondOrderConeT(Int32)
+  ExponentialConeT
+  PowerConeT(Double)
+  GenPowerConeT(Array[Double], Int32)
+  PSDTriangleConeT(Int32)
+}
+pub fn SupportedConeT::nvars(Self) -> Int32
+pub fn SupportedConeT::to_string(Self) -> String
+pub impl Show for SupportedConeT
+
+pub(all) enum VectorUpdate {
+  Full(Array[Double])
+  Partial(Array[Int32], Array[Double])
+  NoOp
+}
+
+// Type aliases
+
+// Traits
