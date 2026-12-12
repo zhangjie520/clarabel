@@ -1,0 +1,6 @@
+import {
+  "zhangjie520/clarabel",
+  "moonbitlang/core/math",
+}
+
+pkgtype(kind: "executable")
