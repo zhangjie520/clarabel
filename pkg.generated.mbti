@@ -38,6 +38,8 @@ pub fn solve_max_cut_sdp(Int32, ArrayView[(Int32, Int32, Double)], settings? : D
 
 pub fn solve_max_entropy_distribution(Int32, ArrayView[Array[Double]], ArrayView[Double], settings? : DefaultSettings) -> MaxEntropyResult raise SolverError
 
+pub fn sweep_markowitz_frontier(ArrayView[Double], ArrayView[Array[Double]], ArrayView[Double], max_weight? : Double, collect_telemetry? : Bool, settings? : DefaultSettings) -> Array[FrontierPoint] raise SolverError
+
 pub fn triangular_index(Int32) -> Int32
 
 pub fn triangular_number(Int32) -> Int32
@@ -345,6 +347,7 @@ pub fn DefaultSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Dou
 pub fn DefaultSolver::set_termination_callback(Self, (DefaultInfo) -> Bool) -> Unit
 pub fn DefaultSolver::settings(Self) -> DefaultSettings
 pub fn DefaultSolver::solve(Self) -> Unit
+pub fn DefaultSolver::solve_with_telemetry(Self, stop_predicate? : ((DefaultInfo) -> Bool)?) -> Array[IterationTelemetry]
 pub fn DefaultSolver::to_json_str(Self) -> String
 pub fn DefaultSolver::unset_termination_callback(Self) -> Unit
 pub fn DefaultSolver::update_A(Self, CscMatrix) -> Unit raise DataUpdateError
@@ -368,6 +371,36 @@ pub struct DefaultVariables {
   mut kappa : Double
 }
 pub fn DefaultVariables::new(Int32, Int32) -> Self
+
+#derive(@debug.Debug)
+pub(all) struct FrontierPoint {
+  risk_aversion : Double
+  expected_return : Double
+  volatility : Double
+  sharpe_ratio : Double
+  weights : Array[Double]
+  status : SolverStatus
+  iterations : Int32
+  solve_time : Double
+  telemetry : Array[IterationTelemetry]
+}
+
+#derive(@debug.Debug)
+pub(all) struct IterationTelemetry {
+  iteration : Int32
+  mu : Double
+  sigma : Double
+  step_length : Double
+  cost_primal : Double
+  cost_dual : Double
+  res_primal : Double
+  res_dual : Double
+  gap_abs : Double
+  gap_rel : Double
+  ktratio : Double
+  elapsed_sec : Double
+}
+pub fn IterationTelemetry::from_info(DefaultInfo) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct LogisticRegressionResult {
@@ -422,6 +455,52 @@ pub(all) struct MaxEntropyResult {
 }
 
 type MutSlice[T]
+
+#derive(@debug.Debug)
+pub(all) struct ParametricBatchReport {
+  results : Array[ParametricPointResult]
+  total_solve_time : Double
+  total_iterations : Int32
+  solved_count : Int32
+  failed_count : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct ParametricPointResult {
+  label : String
+  param_value : Double
+  status : SolverStatus
+  obj_val : Double
+  obj_val_dual : Double
+  iterations : Int32
+  solve_time : Double
+  r_prim : Double
+  r_dual : Double
+  x : Array[Double]
+  telemetry : Array[IterationTelemetry]
+}
+
+pub struct ParametricSolver {
+  // private fields
+}
+pub fn ParametricSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], settings? : DefaultSettings) -> Self raise SolverError
+pub fn ParametricSolver::solve_batch(Self, ArrayView[ParametricUpdate], collect_telemetry? : Bool) -> ParametricBatchReport raise DataUpdateError
+pub fn ParametricSolver::solve_one(Self, ParametricUpdate, collect_telemetry? : Bool) -> ParametricPointResult raise DataUpdateError
+pub fn ParametricSolver::solver(Self) -> DefaultSolver
+
+pub(all) struct ParametricUpdate {
+  label : String
+  param_value : Double
+  p : MatrixUpdate
+  q : VectorUpdate
+  a : MatrixUpdate
+  b : VectorUpdate
+}
+pub fn ParametricUpdate::for_b(Double, Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_b_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_p_vec(Double, Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_q(Double, Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_q_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct PortfolioResult {
@@ -515,6 +594,18 @@ pub(all) enum SupportedConeT {
 pub fn SupportedConeT::nvars(Self) -> Int32
 pub fn SupportedConeT::to_string(Self) -> String
 pub impl Show for SupportedConeT
+
+pub struct TelemetryCollector {
+  // private fields
+}
+pub fn TelemetryCollector::attach(Self, DefaultSolver) -> Unit
+pub fn TelemetryCollector::clear(Self) -> Unit
+pub fn TelemetryCollector::count(Self) -> Int32
+pub fn TelemetryCollector::last(Self) -> IterationTelemetry?
+pub fn TelemetryCollector::mu_reduction_ratio(Self) -> Double
+pub fn TelemetryCollector::new(stop_predicate? : ((DefaultInfo) -> Bool)?) -> Self
+pub fn TelemetryCollector::records(Self) -> Array[IterationTelemetry]
+pub fn TelemetryCollector::to_csv(Self) -> String
 
 pub(all) enum VectorUpdate {
   Full(Array[Double])
