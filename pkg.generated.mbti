@@ -30,6 +30,8 @@ pub fn triangular_index(Int32) -> Int32
 
 pub fn triangular_number(Int32) -> Int32
 
+pub fn validate_problem(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT]) -> ProblemValidationReport raise SolverError
+
 pub fn vec_dist(ArrayView[Double], ArrayView[Double]) -> Double
 
 pub fn vec_dot(ArrayView[Double], ArrayView[Double]) -> Double
@@ -91,6 +93,24 @@ pub suberror SparseFormatError {
 }
 
 // Types and methods
+pub struct CscBuilder {
+  // private fields
+}
+pub fn CscBuilder::build(Self, drop_zeros? : Bool) -> CscMatrix raise SolverError
+pub fn CscBuilder::build_triu(Self, strict? : Bool, drop_zeros? : Bool) -> CscMatrix raise SolverError
+pub fn CscBuilder::ncols(Self) -> Int32
+pub fn CscBuilder::new(Int32, Int32) -> Self raise SolverError
+pub fn CscBuilder::nnz_pending(Self) -> Int32
+pub fn CscBuilder::nrows(Self) -> Int32
+pub fn CscBuilder::push(Self, Int32, Int32, Double) -> Unit raise SolverError
+pub fn CscBuilder::push_dense_block(Self, Int32, Int32, ArrayView[Array[Double]]) -> Unit raise SolverError
+pub fn CscBuilder::push_diag(Self, Int32, Int32, ArrayView[Double]) -> Unit raise SolverError
+pub fn CscBuilder::push_identity_block(Self, Int32, Int32, Int32, scale? : Double) -> Unit raise SolverError
+pub fn CscBuilder::push_sym(Self, Int32, Int32, Double) -> Unit raise SolverError
+pub fn CscBuilder::push_triplets(Self, ArrayView[(Int32, Int32, Double)]) -> Unit raise SolverError
+pub fn CscBuilder::push_triu(Self, Int32, Int32, Double) -> Unit raise SolverError
+pub fn CscBuilder::square(Int32) -> Self raise SolverError
+
 #derive(Eq, @debug.Debug)
 pub(all) struct CscMatrix {
   m : Int32
@@ -149,6 +169,7 @@ pub fn CscMatrix::spalloc(Int32, Int32, Int32) -> Self
 pub fn CscMatrix::symv(Self, Array[Double], ArrayView[Double], Double, Double) -> Unit
 pub fn CscMatrix::t(Self) -> Self
 pub fn CscMatrix::to_triu(Self) -> Self
+pub fn CscMatrix::try_from_triplets(Int32, Int32, ArrayView[Int32], ArrayView[Int32], ArrayView[Double], drop_zeros? : Bool) -> Self raise SolverError
 pub fn CscMatrix::vcat(Self, Self) -> Self raise SparseFormatError
 pub fn CscMatrix::zeros(Int32, Int32) -> Self
 
@@ -330,6 +351,36 @@ type MutSlice[T]
 pub(all) enum PrimalOrDualCone {
   PrimalCone
   DualCone
+}
+
+pub struct ProblemBuilder {
+  // private fields
+}
+pub fn ProblemBuilder::add_box_bounds(Self, Int32, Double?, Double?) -> Unit raise SolverError
+pub fn ProblemBuilder::add_cone_block(Self, ArrayView[Array[(Int32, Double)]], ArrayView[Double], SupportedConeT) -> Unit raise SolverError
+pub fn ProblemBuilder::add_eq_constraint(Self, ArrayView[(Int32, Double)], Double) -> Unit raise SolverError
+pub fn ProblemBuilder::add_ge_constraint(Self, ArrayView[(Int32, Double)], Double) -> Unit raise SolverError
+pub fn ProblemBuilder::add_le_constraint(Self, ArrayView[(Int32, Double)], Double) -> Unit raise SolverError
+pub fn ProblemBuilder::add_linear_term(Self, Int32, Double) -> Unit raise SolverError
+pub fn ProblemBuilder::add_quad_term(Self, Int32, Int32, Double) -> Unit raise SolverError
+pub fn ProblemBuilder::build(Self, drop_zeros? : Bool) -> (CscMatrix, Array[Double], CscMatrix, Array[Double], Array[SupportedConeT]) raise SolverError
+pub fn ProblemBuilder::build_solver(Self, settings? : DefaultSettings, drop_zeros? : Bool) -> DefaultSolver raise SolverError
+pub fn ProblemBuilder::nconstraints(Self) -> Int32
+pub fn ProblemBuilder::new(Int32) -> Self raise SolverError
+pub fn ProblemBuilder::nvars(Self) -> Int32
+pub fn ProblemBuilder::set_linear_term(Self, Int32, Double) -> Unit raise SolverError
+pub fn ProblemBuilder::set_q(Self, ArrayView[Double]) -> Unit raise SolverError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ProblemValidationReport {
+  n_vars : Int32
+  n_constraints : Int32
+  p_nnz : Int32
+  a_nnz : Int32
+  p_is_triu : Bool
+  has_zero_dim_cone : Bool
+  cone_count : Int32
+  warnings : Array[String]
 }
 
 #derive(Eq, @debug.Debug)
