@@ -11,7 +11,7 @@ moon info
 echo "==> [2/6] Running strict check across all targets (wasm, wasm-gc, js, native)"
 moon check --deny-warn --target all
 
-echo "==> [3/6] Running 72 unit, upstream, and oracle golden tests across all targets (--release)"
+echo "==> [3/6] Running 95 unit, upstream, oracle, scenario, and stress tests across all targets (--release)"
 moon test --target all --release
 
 echo "==> [4/6] Running CLI demo showcase"
