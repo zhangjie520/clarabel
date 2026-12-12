@@ -1,0 +1,595 @@
+///|
+/// Independent primal-dual optimality & Farkas infeasibility certificate verifier,
+/// plus strict membership auditing for all 7 supported convex cones (primal K and dual K*).
+
+///|
+#derive(Debug)
+pub(all) struct ConeMembershipReport {
+  cone_index : Int32
+  cone : SupportedConeT
+  primal_violation : Double
+  dual_violation : Double
+  complementarity : Double
+  primal_feasible : Bool
+  dual_feasible : Bool
+}
+
+///|
+#derive(Debug)
+pub(all) struct CertificateReport {
+  status : SolverStatus
+  primal_obj : Double
+  dual_obj : Double
+  primal_residual_inf : Double
+  dual_residual_inf : Double
+  primal_residual_rel : Double
+  dual_residual_rel : Double
+  complementarity_abs : Double
+  duality_gap_abs : Double
+  duality_gap_rel : Double
+  max_primal_cone_violation : Double
+  max_dual_cone_violation : Double
+  infeasibility_residual : Double
+  cone_reports : Array[ConeMembershipReport]
+  is_certified : Bool
+}
+
+///|
+pub fn CertificateReport::summary(self : CertificateReport) -> String {
+  let cert_tag = if self.is_certified { "CERTIFIED" } else { "UNVERIFIED" }
+  "[" +
+  cert_tag +
+  "] status=" +
+  self.status.to_string() +
+  " prim_obj=" +
+  self.primal_obj.to_string() +
+  " dual_obj=" +
+  self.dual_obj.to_string() +
+  " r_prim=" +
+  self.primal_residual_inf.to_string() +
+  " r_dual=" +
+  self.dual_residual_inf.to_string() +
+  " |s'z|=" +
+  self.complementarity_abs.to_string() +
+  " cone_viol=(K:" +
+  self.max_primal_cone_violation.to_string() +
+  ", K*:" +
+  self.max_dual_cone_violation.to_string() +
+  ")"
+}
+
+///|
+fn vec_all_finite(v : ArrayView[Double]) -> Bool {
+  for x in v {
+    if !x.is_finite() {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn exp_primal_violation(s : ArrayView[Double]) -> Double {
+  let x = s[0]
+  let y = s[1]
+  let z = s[2]
+  if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+    return @double.infinity
+  }
+  // Closure boundary branch: y == 0, x <= 0, z >= 0
+  let v_bnd = @cmp.maximum(
+    y.abs(),
+    @cmp.maximum(@cmp.maximum(0.0, x), @cmp.maximum(0.0, -z)),
+  )
+  // Interior branch: y > 0, y * exp(x / y) <= z
+  let v_int = if y > 0.0 {
+    let ratio = x / y
+    let v_z = if ratio <= 700.0 {
+      @cmp.maximum(0.0, y * @math.exp(ratio) - z)
+    } else {
+      @double.infinity
+    }
+    if z > 0.0 {
+      let v_x = @cmp.maximum(0.0, x - y * @math.ln(z / y))
+      @cmp.minimum(v_x, v_z)
+    } else {
+      v_z
+    }
+  } else {
+    @double.infinity
+  }
+  @cmp.minimum(v_bnd, v_int)
+}
+
+///|
+fn exp_dual_violation(z : ArrayView[Double]) -> Double {
+  let u = z[0]
+  let v = z[1]
+  let w = z[2]
+  if !u.is_finite() || !v.is_finite() || !w.is_finite() {
+    return @double.infinity
+  }
+  // Closure boundary branch: u == 0, v >= 0, w >= 0
+  let v_bnd = @cmp.maximum(
+    u.abs(),
+    @cmp.maximum(@cmp.maximum(0.0, -v), @cmp.maximum(0.0, -w)),
+  )
+  // Interior branch: u < 0, -u * exp(v / u - 1) <= w
+  let v_int = if u < 0.0 {
+    let ratio = v / u - 1.0
+    let v_w = if ratio <= 700.0 {
+      @cmp.maximum(0.0, -u * @math.exp(ratio) - w)
+    } else {
+      @double.infinity
+    }
+    if w > 0.0 {
+      // Equivalent to v >= u + u * ln(-w / u)
+      let v_v = @cmp.maximum(0.0, u + u * @math.ln(-w / u) - v)
+      @cmp.minimum(v_v, v_w)
+    } else {
+      v_w
+    }
+  } else {
+    @double.infinity
+  }
+  @cmp.minimum(v_bnd, v_int)
+}
+
+///|
+fn power_cone_violation(
+  v : ArrayView[Double],
+  alpha : Double,
+  is_dual : Bool,
+) -> Double {
+  let x = v[0]
+  let y = v[1]
+  let z = v[2]
+  if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+    return @double.infinity
+  }
+  let v_pos = @cmp.maximum(@cmp.maximum(0.0, -x), @cmp.maximum(0.0, -y))
+  let xp = @cmp.maximum(0.0, x)
+  let yp = @cmp.maximum(0.0, y)
+  let lhs = if xp == 0.0 || yp == 0.0 {
+    0.0
+  } else if is_dual {
+    @math.pow(xp / alpha, alpha) * @math.pow(yp / (1.0 - alpha), 1.0 - alpha)
+  } else {
+    @math.pow(xp, alpha) * @math.pow(yp, 1.0 - alpha)
+  }
+  let v_pow = @cmp.maximum(0.0, z.abs() - lhs)
+  @cmp.maximum(v_pos, v_pow)
+}
+
+///|
+fn gen_power_cone_violation(
+  v : ArrayView[Double],
+  alpha : Array[Double],
+  dim2 : Int32,
+  is_dual : Bool,
+) -> Double {
+  if !vec_all_finite(v) {
+    return @double.infinity
+  }
+  let dim1 = alpha.length()
+  let mut v_pos = 0.0
+  let mut any_nonpos = false
+  let mut log_prod = 0.0
+  for i in 0..<dim1 {
+    let pi = v[i]
+    if pi < 0.0 {
+      let neg = -pi
+      if neg > v_pos {
+        v_pos = neg
+      }
+    }
+    if pi <= 0.0 {
+      any_nonpos = true
+    } else {
+      let base = if is_dual { pi / alpha[i] } else { pi }
+      log_prod += alpha[i] * @math.ln(base)
+    }
+  }
+  let lhs = if any_nonpos { 0.0 } else { @math.exp(log_prod) }
+  let norm_r = vec_norm(v[dim1:dim1 + dim2])
+  let v_pow = @cmp.maximum(0.0, norm_r - lhs)
+  @cmp.maximum(v_pos, v_pow)
+}
+
+///|
+fn psd_cone_violation(v : ArrayView[Double], n : Int32) -> Double {
+  if n == 0 {
+    return 0.0
+  }
+  if !vec_all_finite(v) {
+    return @double.infinity
+  }
+  let mat = DenseMat::zeros(n, n)
+  let tmp = Array::makei(v.length(), fn(i) { v[i] })
+  svec_to_mat(mat, MutSlice::from_array(tmp))
+  let eig = DenseEig::new(n)
+  eig.eigvals(mat)
+  let min_eig = eig.lambda[0]
+  if !min_eig.is_finite() {
+    @double.infinity
+  } else {
+    @cmp.maximum(0.0, -min_eig)
+  }
+}
+
+///|
+fn cone_violation_impl(
+  cone : SupportedConeT,
+  v : ArrayView[Double],
+  is_dual : Bool,
+) -> Double raise SolverError {
+  validate_cone_spec(cone)
+  let nv = cone.nvars()
+  if v.length() != nv {
+    raise SolverError::BadInputData(
+      "Vector length (" +
+      v.length().to_string() +
+      ") does not match cone " +
+      cone.to_string() +
+      " dimension (" +
+      nv.to_string() +
+      ")",
+    )
+  }
+  match cone {
+    ZeroConeT(d) =>
+      if is_dual {
+        if vec_all_finite(v) {
+          0.0
+        } else {
+          @double.infinity
+        }
+      } else if d == 0 {
+        0.0
+      } else if !vec_all_finite(v) {
+        @double.infinity
+      } else {
+        vec_norm_inf(v)
+      }
+    NonnegativeConeT(d) => {
+      if d == 0 {
+        return 0.0
+      }
+      if !vec_all_finite(v) {
+        return @double.infinity
+      }
+      let mut viol = 0.0
+      for x in v {
+        if -x > viol {
+          viol = -x
+        }
+      }
+      viol
+    }
+    SecondOrderConeT(d) => {
+      if d == 0 {
+        return 0.0
+      }
+      if !vec_all_finite(v) {
+        return @double.infinity
+      }
+      if d == 1 {
+        @cmp.maximum(0.0, -v[0])
+      } else {
+        let tail_norm = vec_norm(v[1:d])
+        @cmp.maximum(0.0, tail_norm - v[0])
+      }
+    }
+    ExponentialConeT =>
+      if is_dual {
+        exp_dual_violation(v)
+      } else {
+        exp_primal_violation(v)
+      }
+    PowerConeT(alpha) => power_cone_violation(v, alpha, is_dual)
+    GenPowerConeT(alpha, dim2) =>
+      gen_power_cone_violation(v, alpha, dim2, is_dual)
+    PSDTriangleConeT(dim) => psd_cone_violation(v, dim)
+  }
+}
+
+///|
+/// Compute the primal cone membership violation of `s` with respect to `cone` (0.0 means strictly in K).
+pub fn cone_primal_violation(
+  cone : SupportedConeT,
+  s : ArrayView[Double],
+) -> Double raise SolverError {
+  cone_violation_impl(cone, s, false)
+}
+
+///|
+/// Compute the dual cone membership violation of `z` with respect to `cone` (0.0 means strictly in K*).
+pub fn cone_dual_violation(
+  cone : SupportedConeT,
+  z : ArrayView[Double],
+) -> Double raise SolverError {
+  cone_violation_impl(cone, z, true)
+}
+
+///|
+/// Independently verify a `DefaultSolution` against original unscaled problem data `(P, q, A, b, cones)`.
+/// Audits primal/dual residuals, objective values, complementarity, all 7 cone memberships (`s in K`, `z in K*`),
+/// and Farkas certificates for `PrimalInfeasible` / `DualInfeasible` statuses.
+pub fn verify_solution(
+  p : CscMatrix,
+  q : ArrayView[Double],
+  a : CscMatrix,
+  b : ArrayView[Double],
+  cones : ArrayView[SupportedConeT],
+  sol : DefaultSolution,
+  tol~ : Double = 1.0e-6,
+) -> CertificateReport raise SolverError {
+  if !tol.is_finite() || tol <= 0.0 {
+    raise SolverError::SettingsError("Verification tolerance must be positive")
+  }
+  ignore(validate_problem(p, q, a, b, cones))
+  let n = q.length()
+  let m = b.length()
+  if sol.x.length() != n || sol.s.length() != m || sol.z.length() != m {
+    raise SolverError::BadInputData(
+      "Solution vector dimensions do not match problem dimensions",
+    )
+  }
+  let p_triu = if p.is_triu() { p } else { p.to_triu() }
+  let inf_thresh = (1.0 - EPSILON * 10.0) * get_infinity()
+  let eliminated = Array::make(m, false)
+  let mut offset = 0
+  for cone in cones {
+    let nv = cone.nvars()
+    match cone {
+      NonnegativeConeT(_) =>
+        for k in 0..<nv {
+          let row = offset + k
+          if b[row] >= inf_thresh {
+            eliminated[row] = true
+          }
+        }
+      _ => ()
+    }
+    offset += nv
+  }
+
+  // Audit every cone block independently
+  let cone_reports : Array[ConeMembershipReport] = []
+  let mut max_p_viol = 0.0
+  let mut max_d_viol = 0.0
+  let mut total_sz = 0.0
+  let mut row_ptr = 0
+  for idx in 0..<cones.length() {
+    let cone = cones[idx]
+    let nv = cone.nvars()
+    let s_slice = sol.s[row_ptr:row_ptr + nv]
+    let z_slice = sol.z[row_ptr:row_ptr + nv]
+    let pv = cone_primal_violation(cone, s_slice)
+    let dv = cone_dual_violation(cone, z_slice)
+    let mut blk_sz = 0.0
+    for k in 0..<nv {
+      let row = row_ptr + k
+      if !(eliminated[row] && sol.z[row] == 0.0) {
+        blk_sz += sol.s[row] * sol.z[row]
+      }
+    }
+    total_sz += blk_sz
+    if pv > max_p_viol {
+      max_p_viol = pv
+    }
+    if dv > max_d_viol {
+      max_d_viol = dv
+    }
+    cone_reports.push({
+      cone_index: idx,
+      cone,
+      primal_violation: pv,
+      dual_violation: dv,
+      complementarity: blk_sz.abs(),
+      primal_feasible: pv <= tol,
+      dual_feasible: dv <= tol,
+    })
+    row_ptr += nv
+  }
+
+  // Handle infeasibility statuses via Farkas certificate checks
+  match sol.status {
+    PrimalInfeasible | AlmostPrimalInfeasible => {
+      // Certificate: z in K*, b^T z < 0, A^T z == 0
+      let atz = Array::make(n, 0.0)
+      a.gemv_t(atz, sol.z[:], 1.0, 0.0)
+      let mut bz = 0.0
+      for i in 0..<m {
+        if !(eliminated[i] && sol.z[i] == 0.0) {
+          bz += b[i] * sol.z[i]
+        }
+      }
+      let atz_inf = vec_norm_inf(atz[:])
+      let infeas_res = if bz < 0.0 && bz.is_finite() {
+        atz_inf / -bz
+      } else {
+        @double.infinity
+      }
+      let certified = bz < 0.0 &&
+        bz.is_finite() &&
+        infeas_res <= tol &&
+        max_d_viol <= tol
+      return {
+        status: sol.status,
+        primal_obj: @double.not_a_number,
+        dual_obj: @double.not_a_number,
+        primal_residual_inf: @double.not_a_number,
+        dual_residual_inf: atz_inf,
+        primal_residual_rel: @double.not_a_number,
+        dual_residual_rel: infeas_res,
+        complementarity_abs: 0.0,
+        duality_gap_abs: @double.not_a_number,
+        duality_gap_rel: @double.not_a_number,
+        max_primal_cone_violation: 0.0,
+        max_dual_cone_violation: max_d_viol,
+        infeasibility_residual: infeas_res,
+        cone_reports,
+        is_certified: certified,
+      }
+    }
+    DualInfeasible | AlmostDualInfeasible => {
+      // Certificate: s in K, q^T x < 0, P x == 0, A x + s == 0
+      let px = Array::make(n, 0.0)
+      p_triu.symv(px, sol.x[:], 1.0, 0.0)
+      let ax = Array::make(m, 0.0)
+      a.gemv(ax, sol.x[:], 1.0, 0.0)
+      let mut ax_s_inf = 0.0
+      for i in 0..<m {
+        if !eliminated[i] {
+          let r = (ax[i] + sol.s[i]).abs()
+          if r > ax_s_inf {
+            ax_s_inf = r
+          }
+        }
+      }
+      let px_inf = vec_norm_inf(px[:])
+      let qx = vec_dot(q, sol.x[:])
+      let infeas_res = if qx < 0.0 && qx.is_finite() {
+        @cmp.maximum(px_inf, ax_s_inf) / -qx
+      } else {
+        @double.infinity
+      }
+      let certified = qx < 0.0 &&
+        qx.is_finite() &&
+        infeas_res <= tol &&
+        max_p_viol <= tol
+      return {
+        status: sol.status,
+        primal_obj: @double.not_a_number,
+        dual_obj: @double.not_a_number,
+        primal_residual_inf: ax_s_inf,
+        dual_residual_inf: px_inf,
+        primal_residual_rel: infeas_res,
+        dual_residual_rel: infeas_res,
+        complementarity_abs: 0.0,
+        duality_gap_abs: @double.not_a_number,
+        duality_gap_rel: @double.not_a_number,
+        max_primal_cone_violation: max_p_viol,
+        max_dual_cone_violation: 0.0,
+        infeasibility_residual: infeas_res,
+        cone_reports,
+        is_certified: certified,
+      }
+    }
+    _ => ()
+  }
+
+  // Standard primal-dual KKT optimality verification
+  let ax = Array::make(m, 0.0)
+  a.gemv(ax, sol.x[:], 1.0, 0.0)
+  let mut r_prim_inf = 0.0
+  let mut norm_b = 0.0
+  let mut norm_ax = 0.0
+  let mut norm_s = 0.0
+  let mut bz = 0.0
+  for i in 0..<m {
+    if eliminated[i] && sol.z[i] == 0.0 && sol.s[i] >= 0.0 {
+      continue
+    }
+    let ri = (ax[i] + sol.s[i] - b[i]).abs()
+    if ri > r_prim_inf {
+      r_prim_inf = ri
+    }
+    let bi = b[i].abs()
+    if bi > norm_b {
+      norm_b = bi
+    }
+    let axi = ax[i].abs()
+    if axi > norm_ax {
+      norm_ax = axi
+    }
+    let si = sol.s[i].abs()
+    if si > norm_s {
+      norm_s = si
+    }
+    bz += b[i] * sol.z[i]
+  }
+  let prim_scale = @cmp.maximum(
+    1.0,
+    @cmp.maximum(norm_b, @cmp.maximum(norm_ax, norm_s)),
+  )
+  let r_prim_rel = r_prim_inf / prim_scale
+
+  let px = Array::make(n, 0.0)
+  p_triu.symv(px, sol.x[:], 1.0, 0.0)
+  let atz = Array::make(n, 0.0)
+  a.gemv_t(atz, sol.z[:], 1.0, 0.0)
+  let mut r_dual_inf = 0.0
+  let mut norm_q = 0.0
+  let mut norm_px = 0.0
+  let mut norm_atz = 0.0
+  for i in 0..<n {
+    let ri = (px[i] + q[i] + atz[i]).abs()
+    if ri > r_dual_inf {
+      r_dual_inf = ri
+    }
+    let qi = q[i].abs()
+    if qi > norm_q {
+      norm_q = qi
+    }
+    let pxi = px[i].abs()
+    if pxi > norm_px {
+      norm_px = pxi
+    }
+    let atzi = atz[i].abs()
+    if atzi > norm_atz {
+      norm_atz = atzi
+    }
+  }
+  let dual_scale = @cmp.maximum(
+    1.0,
+    @cmp.maximum(norm_q, @cmp.maximum(norm_px, norm_atz)),
+  )
+  let r_dual_rel = r_dual_inf / dual_scale
+
+  let quad = 0.5 * p_triu.quad_form(Triu, sol.x[:], sol.x[:])
+  let qx = vec_dot(q, sol.x[:])
+  let primal_obj = quad + qx
+  let dual_obj = -quad - bz
+  let gap_abs = (primal_obj - dual_obj).abs()
+  let gap_scale = @cmp.maximum(
+    1.0,
+    @cmp.maximum(primal_obj.abs(), dual_obj.abs()),
+  )
+  let gap_rel = gap_abs / gap_scale
+  let comp_abs = total_sz.abs()
+  let comp_scale = @cmp.maximum(
+    1.0,
+    @cmp.maximum(norm_s, vec_norm_inf(sol.z[:])),
+  )
+  let status_ok = sol.status == Solved || sol.status == AlmostSolved
+  let is_certified = status_ok &&
+    vec_all_finite(sol.x[:]) &&
+    primal_obj.is_finite() &&
+    dual_obj.is_finite() &&
+    r_prim_rel <= tol &&
+    r_dual_rel <= tol &&
+    gap_rel <= tol &&
+    comp_abs / comp_scale <= tol &&
+    max_p_viol <= tol &&
+    max_d_viol <= tol
+
+  {
+    status: sol.status,
+    primal_obj,
+    dual_obj,
+    primal_residual_inf: r_prim_inf,
+    dual_residual_inf: r_dual_inf,
+    primal_residual_rel: r_prim_rel,
+    dual_residual_rel: r_dual_rel,
+    complementarity_abs: comp_abs,
+    duality_gap_abs: gap_abs,
+    duality_gap_rel: gap_rel,
+    max_primal_cone_violation: max_p_viol,
+    max_dual_cone_violation: max_d_viol,
+    infeasibility_residual: 0.0,
+    cone_reports,
+    is_certified,
+  }
+}

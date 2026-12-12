@@ -1,0 +1,394 @@
+///|
+/// Unit and integration tests for independent primal-dual certificate verification
+/// and all-7-cone primal/dual membership auditing.
+
+///|
+test "diagnostics_cone_membership_all_seven_cones" {
+  // 1. ZeroConeT
+  assert_eq(
+    @clarabel.cone_primal_violation(@clarabel.ZeroConeT(2), [0.0, 0.0][:]),
+    0.0,
+  )
+  assert_true(
+    @clarabel.cone_primal_violation(@clarabel.ZeroConeT(2), [0.0, -0.25][:]) ==
+    0.25,
+  )
+  assert_eq(
+    @clarabel.cone_dual_violation(@clarabel.ZeroConeT(2), [-10.0, 42.0][:]),
+    0.0,
+  )
+
+  // 2. NonnegativeConeT
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.NonnegativeConeT(3),
+      [0.0, 1.0, 5.0][:],
+    ),
+    0.0,
+  )
+  assert_true(
+    (@clarabel.cone_primal_violation(
+      @clarabel.NonnegativeConeT(3),
+      [1.0, -0.4, -0.1][:],
+    ) -
+    0.4).abs() <=
+    1.0e-15,
+  )
+  assert_true(
+    (@clarabel.cone_dual_violation(
+      @clarabel.NonnegativeConeT(2),
+      [-0.7, 2.0][:],
+    ) -
+    0.7).abs() <=
+    1.0e-15,
+  )
+
+  // 3. SecondOrderConeT
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.SecondOrderConeT(3),
+      [5.0, 3.0, 4.0][:],
+    ),
+    0.0,
+  )
+  assert_true(
+    (@clarabel.cone_primal_violation(
+      @clarabel.SecondOrderConeT(3),
+      [4.0, 3.0, 4.0][:],
+    ) -
+    1.0).abs() <=
+    1.0e-12,
+  )
+  assert_eq(
+    @clarabel.cone_dual_violation(@clarabel.SecondOrderConeT(1), [0.0][:]),
+    0.0,
+  )
+  assert_true(
+    (@clarabel.cone_dual_violation(@clarabel.SecondOrderConeT(1), [-0.5][:]) -
+    0.5).abs() <=
+    1.0e-12,
+  )
+
+  // 4. ExponentialConeT (interior, closure boundary, and violated points)
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.ExponentialConeT,
+      [1.0, 1.0, @math.exp(1.0) + 0.1][:],
+    ),
+    0.0,
+  )
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.ExponentialConeT,
+      [-2.0, 0.0, 0.0][:],
+    ),
+    0.0,
+  )
+  assert_true(
+    @clarabel.cone_primal_violation(
+      @clarabel.ExponentialConeT,
+      [2.0, 1.0, 1.0][:],
+    ) >
+    1.0,
+  )
+  assert_true(
+    @clarabel.cone_primal_violation(
+      @clarabel.ExponentialConeT,
+      [0.0, -0.5, 1.0][:],
+    ) >=
+    0.5,
+  )
+  assert_eq(
+    @clarabel.cone_dual_violation(
+      @clarabel.ExponentialConeT,
+      [-1.0, 0.0, @math.exp(-1.0) + 1.0e-6][:],
+    ),
+    0.0,
+  )
+  assert_eq(
+    @clarabel.cone_dual_violation(
+      @clarabel.ExponentialConeT,
+      [0.0, 1.0, 2.0][:],
+    ),
+    0.0,
+  )
+  assert_true(
+    @clarabel.cone_dual_violation(
+      @clarabel.ExponentialConeT,
+      [0.5, 1.0, 2.0][:],
+    ) >=
+    0.5,
+  )
+
+  // 5. PowerConeT(0.5)
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.PowerConeT(0.5),
+      [4.0, 9.0, 6.0][:],
+    ),
+    0.0,
+  )
+  assert_true(
+    (@clarabel.cone_primal_violation(
+      @clarabel.PowerConeT(0.5),
+      [4.0, 9.0, 7.5][:],
+    ) -
+    1.5).abs() <=
+    1.0e-12,
+  )
+  // Dual K*(0.5): (u/0.5)^0.5 * (v/0.5)^0.5 = 2 * sqrt(u*v) >= |w|
+  assert_eq(
+    @clarabel.cone_dual_violation(@clarabel.PowerConeT(0.5), [1.0, 4.0, 4.0][:]),
+    0.0,
+  )
+  assert_true(
+    (@clarabel.cone_dual_violation(
+      @clarabel.PowerConeT(0.5),
+      [1.0, 4.0, 5.0][:],
+    ) -
+    1.0).abs() <=
+    1.0e-12,
+  )
+
+  // 6. GenPowerConeT([0.5, 0.5], 2)
+  let gpc = @clarabel.GenPowerConeT([0.5, 0.5], 2)
+  assert_eq(@clarabel.cone_primal_violation(gpc, [4.0, 9.0, 3.0, 4.0][:]), 0.0)
+  assert_true(
+    (@clarabel.cone_primal_violation(gpc, [4.0, 9.0, 6.0, 8.0][:]) - 4.0).abs() <=
+    1.0e-12,
+  )
+  assert_eq(@clarabel.cone_dual_violation(gpc, [1.0, 4.0, 3.0, 0.0][:]), 0.0)
+  assert_true(
+    (@clarabel.cone_dual_violation(gpc, [1.0, 4.0, 5.0, 0.0][:]) - 1.0).abs() <=
+    1.0e-12,
+  )
+
+  // 7. PSDTriangleConeT(2): svec = [a00, sqrt(2)*a01, a11]
+  // [[2, 1], [1, 2]] has eigenvalues 1, 3 -> PSD
+  assert_eq(
+    @clarabel.cone_primal_violation(
+      @clarabel.PSDTriangleConeT(2),
+      [2.0, @clarabel.SQRT_2, 2.0][:],
+    ),
+    0.0,
+  )
+  // [[1, 2], [2, 1]] has eigenvalues -1, 3 -> violation == 1.0
+  assert_true(
+    (@clarabel.cone_primal_violation(
+      @clarabel.PSDTriangleConeT(2),
+      [1.0, 2.0 * @clarabel.SQRT_2, 1.0][:],
+    ) -
+    1.0).abs() <=
+    1.0e-10,
+  )
+}
+
+///|
+test "diagnostics_verify_unified_all_seven_cones_and_detect_corruption" {
+  // Build a single conic optimization problem using all 7 cone types simultaneously via ProblemBuilder:
+  // Variables x[0..14]:
+  //   x0, x1: QP + ZeroCone + NonnegativeCone
+  //   x2, x3, x4: SOCP (x2 >= ||(x3, x4)||_2)
+  //   x5, x6, x7: ExponentialCone (x6 * exp(x5 / x6) <= x7)
+  //   x8, x9, x10: PowerCone(0.6) (x8^0.6 * x9^0.4 >= |x10|)
+  //   x11, x12, x13, x14: GenPowerCone([0.5, 0.5], 2)
+  //   x15, x16, x17: PSDTriangleCone(2) ([[x15, x16/sqrt2], [x16/sqrt2, x17]] >= 0)
+  let pb = @clarabel.ProblemBuilder::new(18)
+  pb.add_quad_term(0, 0, 2.0)
+  pb.add_quad_term(1, 1, 2.0)
+  pb.set_linear_term(0, -2.0)
+  pb.set_linear_term(1, -1.0)
+  pb.set_linear_term(2, 1.0) // min t in SOC
+  pb.set_linear_term(5, -1.0) // max x in ExpCone
+  pb.set_linear_term(10, -1.0) // max z in PowerCone
+  pb.set_linear_term(13, -1.0) // max r0 in GenPowerCone
+  pb.set_linear_term(14, -0.5) // max r1 in GenPowerCone
+  pb.set_linear_term(15, 1.0) // min trace(X) in PSD
+  pb.set_linear_term(17, 1.0)
+
+  // 1. ZeroConeT: x0 + x1 == 1, x3 == 0.6, x4 == 0.8, x6 == 1, x7 == e^2,
+  //               x8 + x9 == 2, x11 == 2, x12 == 2, x16 == sqrt(2)
+  pb.add_eq_constraint([(0, 1.0), (1, 1.0)][:], 1.0)
+  pb.add_eq_constraint([(3, 1.0)][:], 0.6)
+  pb.add_eq_constraint([(4, 1.0)][:], 0.8)
+  pb.add_eq_constraint([(6, 1.0)][:], 1.0)
+  pb.add_eq_constraint([(7, 1.0)][:], @math.exp(2.0))
+  pb.add_eq_constraint([(8, 1.0), (9, 1.0)][:], 2.0)
+  pb.add_eq_constraint([(11, 1.0)][:], 2.0)
+  pb.add_eq_constraint([(12, 1.0)][:], 2.0)
+  pb.add_eq_constraint([(16, 1.0)][:], @clarabel.SQRT_2)
+
+  // 2. NonnegativeConeT: x0 >= 0, x1 >= 0
+  pb.add_ge_constraint([(0, 1.0)][:], 0.0)
+  pb.add_ge_constraint([(1, 1.0)][:], 0.0)
+
+  // 3. SecondOrderConeT(3): s = [x2, x3, x4] in SOC
+  pb.add_cone_block(
+    [[(2, -1.0)], [(3, -1.0)], [(4, -1.0)]][:],
+    [0.0, 0.0, 0.0][:],
+    @clarabel.SecondOrderConeT(3),
+  )
+  // 4. ExponentialConeT: s = [x5, x6, x7] in K_exp
+  pb.add_cone_block(
+    [[(5, -1.0)], [(6, -1.0)], [(7, -1.0)]][:],
+    [0.0, 0.0, 0.0][:],
+    @clarabel.ExponentialConeT,
+  )
+  // 5. PowerConeT(0.6): s = [x8, x9, x10] in K_pow(0.6)
+  pb.add_cone_block(
+    [[(8, -1.0)], [(9, -1.0)], [(10, -1.0)]][:],
+    [0.0, 0.0, 0.0][:],
+    @clarabel.PowerConeT(0.6),
+  )
+  // 6. GenPowerConeT([0.5, 0.5], 2): s = [x11, x12, x13, x14] in K_gpow
+  pb.add_cone_block(
+    [[(11, -1.0)], [(12, -1.0)], [(13, -1.0)], [(14, -1.0)]][:],
+    [0.0, 0.0, 0.0, 0.0][:],
+    @clarabel.GenPowerConeT([0.5, 0.5], 2),
+  )
+  // 7. PSDTriangleConeT(2): s = [x15, x16, x17] in S_+^2
+  pb.add_cone_block(
+    [[(15, -1.0)], [(16, -1.0)], [(17, -1.0)]][:],
+    [0.0, 0.0, 0.0][:],
+    @clarabel.PSDTriangleConeT(2),
+  )
+
+  let (p, q, a, b, cones) = pb.build()
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    b[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  solver.solve()
+  assert_eq(solver.solution.status, @clarabel.SolverStatus::Solved)
+
+  let cert = @clarabel.verify_solution(
+    p,
+    q[:],
+    a,
+    b[:],
+    cones[:],
+    solver.solution,
+  )
+  assert_true(cert.is_certified)
+  assert_eq(cert.cone_reports.length(), 7)
+  assert_true(cert.primal_residual_rel <= 1.0e-7)
+  assert_true(cert.dual_residual_rel <= 1.0e-7)
+  assert_true(cert.duality_gap_rel <= 1.0e-7)
+  assert_true(cert.max_primal_cone_violation <= 1.0e-7)
+  assert_true(cert.max_dual_cone_violation <= 1.0e-7)
+  for cr in cert.cone_reports {
+    assert_true(cr.primal_feasible)
+    assert_true(cr.dual_feasible)
+  }
+  assert_true(cert.summary().contains("CERTIFIED"))
+
+  // Corrupt solution slack to violate PSD cone and confirm verifier rejects it
+  let bad_sol : @clarabel.DefaultSolution = {
+    x: solver.solution.x.copy(),
+    z: solver.solution.z.copy(),
+    s: solver.solution.s.copy(),
+    status: solver.solution.status,
+    obj_val: solver.solution.obj_val,
+    obj_val_dual: solver.solution.obj_val_dual,
+    solve_time: solver.solution.solve_time,
+    iterations: solver.solution.iterations,
+    r_prim: solver.solution.r_prim,
+    r_dual: solver.solution.r_dual,
+  }
+  let m_last = bad_sol.s.length() - 1
+  bad_sol.s[m_last] = -2.0 // breaks PSD cone and primal feasibility
+  let bad_cert = @clarabel.verify_solution(p, q[:], a, b[:], cones[:], bad_sol)
+  assert_false(bad_cert.is_certified)
+  assert_true(bad_cert.max_primal_cone_violation > 1.0)
+  assert_true(bad_cert.summary().contains("UNVERIFIED"))
+}
+
+///|
+test "diagnostics_verify_farkas_infeasibility_and_presolved_bounds" {
+  // 1. Primal infeasible LP: x0 >= 1 and x0 <= 0
+  let pb_pi = @clarabel.ProblemBuilder::new(1)
+  pb_pi.set_linear_term(0, 1.0)
+  pb_pi.add_ge_constraint([(0, 1.0)][:], 1.0)
+  pb_pi.add_le_constraint([(0, 1.0)][:], 0.0)
+  let (p1, q1, a1, b1, c1) = pb_pi.build()
+  let s1 = @clarabel.DefaultSolver::new(
+    p1,
+    q1[:],
+    a1,
+    b1[:],
+    c1[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  s1.solve()
+  assert_eq(s1.solution.status, @clarabel.SolverStatus::PrimalInfeasible)
+  let cert_pi = @clarabel.verify_solution(
+    p1,
+    q1[:],
+    a1,
+    b1[:],
+    c1[:],
+    s1.solution,
+  )
+  assert_true(cert_pi.is_certified)
+  assert_true(cert_pi.infeasibility_residual <= 1.0e-7)
+  assert_true(cert_pi.max_dual_cone_violation <= 1.0e-7)
+
+  // 2. Dual infeasible (unbounded) LP: min -x0 s.t. x0 >= 0
+  let pb_di = @clarabel.ProblemBuilder::new(1)
+  pb_di.set_linear_term(0, -1.0)
+  pb_di.add_ge_constraint([(0, 1.0)][:], 0.0)
+  let (p2, q2, a2, b2, c2) = pb_di.build()
+  let s2 = @clarabel.DefaultSolver::new(
+    p2,
+    q2[:],
+    a2,
+    b2[:],
+    c2[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  s2.solve()
+  assert_eq(s2.solution.status, @clarabel.SolverStatus::DualInfeasible)
+  let cert_di = @clarabel.verify_solution(
+    p2,
+    q2[:],
+    a2,
+    b2[:],
+    c2[:],
+    s2.solution,
+  )
+  assert_true(cert_di.is_certified)
+  assert_true(cert_di.infeasibility_residual <= 1.0e-7)
+  assert_true(cert_di.max_primal_cone_violation <= 1.0e-7)
+
+  // 3. Presolved problem with unbounded nonnegative RHS (1.0e25)
+  let pb_pre = @clarabel.ProblemBuilder::new(2)
+  pb_pre.add_quad_term(0, 0, 2.0)
+  pb_pre.add_quad_term(1, 1, 2.0)
+  pb_pre.set_q([-2.0, -4.0][:])
+  pb_pre.add_le_constraint([(0, 1.0)][:], 1.0e25) // presolved away
+  pb_pre.add_le_constraint([(0, 1.0), (1, 1.0)][:], 2.0)
+  let (p3, q3, a3, b3, c3) = pb_pre.build()
+  let s3 = @clarabel.DefaultSolver::new(
+    p3,
+    q3[:],
+    a3,
+    b3[:],
+    c3[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  s3.solve()
+  assert_eq(s3.solution.status, @clarabel.SolverStatus::Solved)
+  let cert_pre = @clarabel.verify_solution(
+    p3,
+    q3[:],
+    a3,
+    b3[:],
+    c3[:],
+    s3.solution,
+  )
+  assert_true(cert_pre.is_certified)
+}

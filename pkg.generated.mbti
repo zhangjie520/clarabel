@@ -18,6 +18,10 @@ pub fn clip(Double, Double, Double) -> Double
 
 pub fn collapse_cones(ArrayView[SupportedConeT]) -> Array[SupportedConeT]
 
+pub fn cone_dual_violation(SupportedConeT, ArrayView[Double]) -> Double raise SolverError
+
+pub fn cone_primal_violation(SupportedConeT, ArrayView[Double]) -> Double raise SolverError
+
 pub fn default_infinity() -> Unit
 
 pub fn get_infinity() -> Double
@@ -58,6 +62,8 @@ pub fn vec_sum(ArrayView[Double]) -> Double
 
 pub fn vec_sumsq(ArrayView[Double]) -> Double
 
+pub fn verify_solution(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], DefaultSolution, tol? : Double) -> CertificateReport raise SolverError
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub suberror DataUpdateError {
@@ -93,6 +99,37 @@ pub suberror SparseFormatError {
 }
 
 // Types and methods
+#derive(@debug.Debug)
+pub(all) struct CertificateReport {
+  status : SolverStatus
+  primal_obj : Double
+  dual_obj : Double
+  primal_residual_inf : Double
+  dual_residual_inf : Double
+  primal_residual_rel : Double
+  dual_residual_rel : Double
+  complementarity_abs : Double
+  duality_gap_abs : Double
+  duality_gap_rel : Double
+  max_primal_cone_violation : Double
+  max_dual_cone_violation : Double
+  infeasibility_residual : Double
+  cone_reports : Array[ConeMembershipReport]
+  is_certified : Bool
+}
+pub fn CertificateReport::summary(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct ConeMembershipReport {
+  cone_index : Int32
+  cone : SupportedConeT
+  primal_violation : Double
+  dual_violation : Double
+  complementarity : Double
+  primal_feasible : Bool
+  dual_feasible : Bool
+}
+
 pub struct CscBuilder {
   // private fields
 }
