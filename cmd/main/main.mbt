@@ -1,166 +1,139 @@
 ///|
-/// Interactive / showcase executable for Pure-MoonBit Clarabel.
+/// Interactive CLI showcase for Pure-MoonBit Clarabel (`zhangjie520/clarabel`).
+/// Demonstrates 3 complete real-world conic optimization scenarios plus
+/// independent primal-dual certificate auditing.
 /// Run with: `moon run cmd/main`
 
 ///|
 fn main {
-  println("==============================================================")
-  println("  clarabel.mbt v0.1.0 - Pure-MoonBit Conic IPM Solver Demo    ")
-  println("==============================================================")
+  println("===================================================================")
+  println("  clarabel.mbt - Pure-MoonBit Conic IPM Solver Real-World Showcase ")
+  println("===================================================================")
 
-  // 1. Quadratic Program (QP)
-  let p_qp = @clarabel.CscMatrix::from_dense([[4.0, 1.0], [1.0, 2.0]])
-  let q_qp = [1.0, 1.0]
-  let a_qp = @clarabel.CscMatrix::from_dense([
-    [-1.0, -1.0],
-    [-1.0, 0.0],
-    [0.0, -1.0],
-    [1.0, 1.0],
-    [1.0, 0.0],
-    [0.0, 1.0],
-  ])
-  let b_qp = [-1.0, 0.0, 0.0, 1.0, 0.7, 0.7]
-  let s_qp = @clarabel.DefaultSolver::new(
-    p_qp,
-    q_qp[:],
-    a_qp,
-    b_qp[:],
-    [@clarabel.NonnegativeConeT(6)][:],
-    @clarabel.DefaultSettings::default(),
+  // -----------------------------------------------------------------------
+  // Scenario 1: Quantitative Finance — Markowitz Portfolio Optimization (SOCP)
+  // -----------------------------------------------------------------------
+  let returns = [0.11, 0.13, 0.06, 0.035, 0.075]
+  let risk_factor = [
+    [0.14, 0.17, 0.05, -0.02, 0.02],
+    [0.10, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.14, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.05, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.03, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.12],
+  ]
+  let port = @clarabel.solve_markowitz_portfolio(
+    returns[:],
+    risk_factor[:],
+    risk_aversion=0.25,
+    max_volatility=Some(0.12),
+    max_weight=0.45,
   ) catch {
-    e => abort("QP setup failed: " + e.to_string())
+    e => abort("Scenario 1 failed: " + e.to_string())
   }
-  s_qp.solve()
   println(
-    "[1] QP              status=" +
-    s_qp.solution.status.to_string() +
-    " iters=" +
-    s_qp.solution.iterations.to_string() +
-    " obj=" +
-    s_qp.solution.obj_val.to_string(),
+    "\n[Scenario 1] Markowitz Portfolio Optimization (SOCP, 5 assets, vol<=12%)",
   )
+  println(
+    "  status=" +
+    port.status.to_string() +
+    " iters=" +
+    port.iterations.to_string() +
+    " ret=" +
+    port.expected_return.to_string() +
+    " vol=" +
+    port.volatility.to_string() +
+    " sharpe=" +
+    port.sharpe_ratio.to_string(),
+  )
+  println("  audit:  " + port.certificate.summary())
 
-  // 2. Markowitz Portfolio SOCP (with sparse SOC expansion)
-  let p_soc = @clarabel.CscMatrix::from_dense([[0.0, 0.0], [0.0, 2.0]])
-  let a_soc = @clarabel.CscMatrix::from_dense([
-    [0.0, 0.0],
-    [-2.0, 0.0],
-    [0.0, -1.0],
-  ])
-  let s_soc = @clarabel.DefaultSolver::new(
-    p_soc,
-    [0.0, 0.0][:],
-    a_soc,
-    [1.0, -2.0, -2.0][:],
-    [@clarabel.SecondOrderConeT(3)][:],
-    @clarabel.DefaultSettings::default(),
+  // -----------------------------------------------------------------------
+  // Scenario 2A: Information Theory — Maximum-Entropy Distribution (ExpCone)
+  // -----------------------------------------------------------------------
+  let maxent = @clarabel.solve_max_entropy_distribution(
+    5,
+    [[1.0, 2.0, 3.0, 4.0, 5.0]][:],
+    [4.0][:],
   ) catch {
-    _ => abort("SOCP setup failed")
+    e => abort("Scenario 2A failed: " + e.to_string())
   }
-  s_soc.solve()
   println(
-    "[2] SOCP            status=" +
-    s_soc.solution.status.to_string() +
-    " iters=" +
-    s_soc.solution.iterations.to_string() +
-    " obj=" +
-    s_soc.solution.obj_val.to_string(),
+    "\n[Scenario 2A] Maximum-Entropy Distribution (ExponentialCone, E[X]=4.0)",
   )
+  println(
+    "  status=" +
+    maxent.status.to_string() +
+    " iters=" +
+    maxent.iterations.to_string() +
+    " entropy=" +
+    maxent.entropy.to_string(),
+  )
+  println("  audit:  " + maxent.certificate.summary())
 
-  // 3. Exponential Cone Optimization: max x s.t. y*exp(x/y)<=z, y=1, z=e^5
-  let p_exp = @clarabel.CscMatrix::zeros(3, 3)
-  let a_exp = @clarabel.CscMatrix::from_dense([
-    [-1.0, 0.0, 0.0],
-    [0.0, -1.0, 0.0],
-    [0.0, 0.0, -1.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-  ])
-  let s_exp = @clarabel.DefaultSolver::new(
-    p_exp,
-    [-1.0, 0.0, 0.0][:],
-    a_exp,
-    [0.0, 0.0, 0.0, 1.0, @math.exp(5.0)][:],
-    [@clarabel.ExponentialConeT, @clarabel.ZeroConeT(2)][:],
-    @clarabel.DefaultSettings::default(),
+  // -----------------------------------------------------------------------
+  // Scenario 2B: Machine Learning — L2-Regularized Logistic Regression (ExpCone)
+  // -----------------------------------------------------------------------
+  let features = [
+    [2.0, 1.5],
+    [1.8, 2.2],
+    [2.5, 0.8],
+    [1.2, 1.9],
+    [3.0, 2.0],
+    [-1.5, -1.0],
+    [-2.0, -1.8],
+    [-1.2, -2.4],
+    [-2.5, -0.5],
+    [-0.9, -1.7],
+  ]
+  let labels = [1.0, 1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+  let logreg = @clarabel.solve_logistic_regression(
+    features[:],
+    labels[:],
+    l2_reg=0.05,
   ) catch {
-    _ => abort("ExpCone setup failed")
+    e => abort("Scenario 2B failed: " + e.to_string())
   }
-  s_exp.solve()
   println(
-    "[3] ExponentialCone status=" +
-    s_exp.solution.status.to_string() +
-    " iters=" +
-    s_exp.solution.iterations.to_string() +
-    " obj=" +
-    s_exp.solution.obj_val.to_string(),
+    "\n[Scenario 2B] L2-Regularized Logistic Regression (ExponentialCone, 10 samples)",
   )
+  println(
+    "  status=" +
+    logreg.status.to_string() +
+    " iters=" +
+    logreg.iterations.to_string() +
+    " loss=" +
+    logreg.loss.to_string() +
+    " train_acc=" +
+    logreg.train_accuracy.to_string(),
+  )
+  println("  audit:  " + logreg.certificate.summary())
 
-  // 4. Power Cone Optimization
-  let p_pow = @clarabel.CscMatrix::zeros(6, 6)
-  let a_pow = @clarabel.CscMatrix::from_dense([
-    [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-    [0.0, -1.0, 0.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, -1.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, -1.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, 0.0, -1.0, 0.0],
-    [0.0, 0.0, 0.0, 0.0, 0.0, -1.0],
-    [1.0, 2.0, 0.0, 3.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-  ])
-  let s_pow = @clarabel.DefaultSolver::new(
-    p_pow,
-    [0.0, 0.0, -1.0, 0.0, 0.0, -1.0][:],
-    a_pow,
-    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 1.0][:],
-    [
-      @clarabel.PowerConeT(0.6),
-      @clarabel.PowerConeT(0.1),
-      @clarabel.ZeroConeT(2),
-    ][:],
-    @clarabel.DefaultSettings::default(),
-  ) catch {
-    _ => abort("PowerCone setup failed")
+  // -----------------------------------------------------------------------
+  // Scenario 3: Graph Theory — Goemans-Williamson Max-Cut SDP (PSDTriangleCone)
+  // -----------------------------------------------------------------------
+  let c5_edges = [
+    (0, 1, 1.0),
+    (1, 2, 1.0),
+    (2, 3, 1.0),
+    (3, 4, 1.0),
+    (4, 0, 1.0),
+  ]
+  let maxcut = @clarabel.solve_max_cut_sdp(5, c5_edges[:]) catch {
+    e => abort("Scenario 3 failed: " + e.to_string())
   }
-  s_pow.solve()
   println(
-    "[4] PowerCone       status=" +
-    s_pow.solution.status.to_string() +
-    " iters=" +
-    s_pow.solution.iterations.to_string() +
-    " obj=" +
-    s_pow.solution.obj_val.to_string(),
+    "\n[Scenario 3] Graph Max-Cut Semidefinite Relaxation (PSDTriangleCone, C5)",
   )
-
-  // 5. Semidefinite Program (PSD 3x3)
-  let sq2 = @clarabel.SQRT_2
-  let p_sdp = @clarabel.CscMatrix::zeros(6, 6)
-  let a_sdp = @clarabel.CscMatrix::from_dense([
-    [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-    [0.0, -sq2, 0.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, -1.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 0.0, -sq2, 0.0, 0.0],
-    [0.0, 0.0, 0.0, 0.0, -sq2, 0.0],
-    [0.0, 0.0, 0.0, 0.0, 0.0, -1.0],
-    [1.0, 4.0, 3.0, 8.0, 10.0, 6.0],
-  ])
-  let s_sdp = @clarabel.DefaultSolver::new(
-    p_sdp,
-    [1.0, 0.0, 1.0, 0.0, 0.0, 1.0][:],
-    a_sdp,
-    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0][:],
-    [@clarabel.PSDTriangleConeT(3), @clarabel.ZeroConeT(1)][:],
-    @clarabel.DefaultSettings::default(),
-  ) catch {
-    _ => abort("SDP setup failed")
-  }
-  s_sdp.solve()
   println(
-    "[5] SDP (PSD 3x3)   status=" +
-    s_sdp.solution.status.to_string() +
+    "  status=" +
+    maxcut.status.to_string() +
     " iters=" +
-    s_sdp.solution.iterations.to_string() +
-    " obj=" +
-    s_sdp.solution.obj_val.to_string(),
+    maxcut.iterations.to_string() +
+    " sdp_bound=" +
+    maxcut.sdp_upper_bound.to_string() +
+    " rounded_cut=" +
+    maxcut.rounded_cut_value.to_string(),
   )
+  println("  audit:  " + maxcut.certificate.summary())
 }
