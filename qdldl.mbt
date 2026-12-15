@@ -19,13 +19,14 @@ priv struct QDLDLSettings {
 ///|
 priv struct QDLDLWorkspace {
   etree : Array[Int32]
-  lnz : Array[Int32]
-  iwork : Array[Int32] // size 3 * n: [y_idx | elim_buffer | next_colspace]
+  y_idx : Array[Int32]
+  elim_buf : Array[Int32]
+  next_col : Array[Int32]
   bwork : Array[Bool] // size n: y_markers
   fwork : Array[Double] // size n: y_vals / temp rhs
   triua : CscMatrix
   ato_papt : Array[Int32]
-  dsigns : Array[Int32]
+  dsigns_f : Array[Double]
   regularize_enable : Bool
   regularize_eps : Double
   regularize_delta : Double
@@ -72,7 +73,9 @@ fn qdldl_etree(
   }
   for j in 0..<n {
     work[j] = j
-    for p in ap[j]..<ap[j + 1] {
+    let start = ap[j]
+    let stop = ap[j + 1]
+    for p in start..<stop {
       let mut i = ai[p]
       while work[i] != j {
         if etree[i] == QDLDL_UNKNOWN {
@@ -87,7 +90,75 @@ fn qdldl_etree(
 }
 
 ///|
-fn qdldl_factor_inner(
+fn qdldl_factor_symbolic(
+  n : Int32,
+  ap : Array[Int32],
+  ai : Array[Int32],
+  lp : Array[Int32],
+  li : Array[Int32],
+  lnz : Array[Int32],
+  etree : Array[Int32],
+  bwork : Array[Bool],
+  y_idx : Array[Int32],
+  elim_buf : Array[Int32],
+  next_col : Array[Int32],
+) -> Unit {
+  if n == 0 {
+    lp[0] = 0
+    return
+  }
+  lp[0] = 0
+  let mut acc = 0
+  for k in 0..<n {
+    acc += lnz[k]
+    lp[k + 1] = acc
+    bwork[k] = false
+    next_col[k] = lp[k]
+  }
+  for k in 1..<n {
+    let mut nnz_y = 0
+    let start = ap[k]
+    let stop = ap[k + 1]
+    for i in start..<stop {
+      let bidx = ai[i]
+      if bidx == k {
+        continue
+      }
+      if !bwork[bidx] {
+        bwork[bidx] = true
+        elim_buf[0] = bidx
+        let mut nnz_e = 1
+        let mut next_idx = etree[bidx]
+        while next_idx != QDLDL_UNKNOWN && next_idx < k {
+          if bwork[next_idx] {
+            break
+          }
+          bwork[next_idx] = true
+          elim_buf[nnz_e] = next_idx
+          next_idx = etree[next_idx]
+          nnz_e += 1
+        }
+        while nnz_e != 0 {
+          nnz_e -= 1
+          y_idx[nnz_y] = elim_buf[nnz_e]
+          nnz_y += 1
+        }
+      }
+    }
+    let mut idx = nnz_y - 1
+    while idx >= 0 {
+      let cidx = y_idx[idx]
+      let tmp_idx = next_col[cidx]
+      li[tmp_idx] = k
+      next_col[cidx] = tmp_idx + 1
+      bwork[cidx] = false
+      idx -= 1
+    }
+  }
+}
+
+///|
+fn qdldl_factor_numeric(
   n : Int32,
   ap : Array[Int32],
   ai : Array[Int32],
@@ -97,68 +168,54 @@ fn qdldl_factor_inner(
   lx : Array[Double],
   d : Array[Double],
   dinv : Array[Double],
-  lnz : Array[Int32],
   etree : Array[Int32],
   bwork : Array[Bool],
-  iwork : Array[Int32],
+  y_idx : Array[Int32],
+  elim_buf : Array[Int32],
+  next_col : Array[Int32],
   fwork : Array[Double],
-  logical_factor : Bool,
-  dsigns : Array[Int32],
+  dsigns_f : Array[Double],
   regularize_enable : Bool,
   regularize_eps : Double,
   regularize_delta : Double,
-) -> (Int32, Int32) raise QDLDLError {
+) -> Unit raise QDLDLError {
   if n == 0 {
-    lp[0] = 0
-    return (0, 0)
-  }
-  let mut regularize_count = 0
-  let mut positive_values_in_d = 0
-  // Offsets in iwork:
-  // y_idx: [0, n)
-  // elim_buffer: [n, 2n)
-  // next_colspace: [2n, 3n)
-  lp[0] = 0
-  let mut acc = 0
-  for k in 0..<n {
-    acc += lnz[k]
-    lp[k + 1] = acc
+    return
   }
   for k in 0..<n {
     bwork[k] = false
     fwork[k] = 0.0
     d[k] = 0.0
-    iwork[2 * n + k] = lp[k]
+    next_col[k] = lp[k]
   }
-  if !logical_factor {
-    d[0] = ax[0]
-    if regularize_enable {
-      let sign = dsigns[0].to_double()
-      if d[0] * sign < regularize_eps {
-        d[0] = regularize_delta * sign
-        regularize_count += 1
-      }
+  let mut d0 = ax[0]
+  if regularize_enable {
+    let sign = dsigns_f[0]
+    if d0 * sign < regularize_eps {
+      d0 = regularize_delta * sign
     }
-    if d[0] == 0.0 {
-      raise QDLDLError::ZeroPivot
-    }
-    if d[0] > 0.0 {
-      positive_values_in_d += 1
-    }
-    dinv[0] = 1.0 / d[0]
   }
+  if d0 == 0.0 {
+    raise QDLDLError::ZeroPivot
+  }
+  d[0] = d0
+  dinv[0] = 1.0 / d0
+
   for k in 1..<n {
     let mut nnz_y = 0
-    for i in ap[k]..<ap[k + 1] {
+    let mut dk = 0.0
+    let start = ap[k]
+    let stop = ap[k + 1]
+    for i in start..<stop {
       let bidx = ai[i]
       if bidx == k {
-        d[k] = ax[i]
+        dk = ax[i]
         continue
       }
       fwork[bidx] = ax[i]
       if !bwork[bidx] {
         bwork[bidx] = true
-        iwork[n] = bidx
+        elim_buf[0] = bidx
         let mut nnz_e = 1
         let mut next_idx = etree[bidx]
         while next_idx != QDLDL_UNKNOWN && next_idx < k {
@@ -166,95 +223,46 @@ fn qdldl_factor_inner(
             break
           }
           bwork[next_idx] = true
-          iwork[n + nnz_e] = next_idx
+          elim_buf[nnz_e] = next_idx
           next_idx = etree[next_idx]
           nnz_e += 1
         }
         while nnz_e != 0 {
           nnz_e -= 1
-          iwork[nnz_y] = iwork[n + nnz_e]
+          y_idx[nnz_y] = elim_buf[nnz_e]
           nnz_y += 1
         }
       }
     }
     let mut idx = nnz_y - 1
     while idx >= 0 {
-      let cidx = iwork[idx]
-      let tmp_idx = iwork[2 * n + cidx]
-      if !logical_factor {
-        let y_vals_cidx = fwork[cidx]
-        let f = lp[cidx]
-        let l = tmp_idx
-        for p in f..<l {
-          fwork[li[p]] -= lx[p] * y_vals_cidx
-        }
-        let lx_tmp = y_vals_cidx * dinv[cidx]
-        lx[tmp_idx] = lx_tmp
-        d[k] -= y_vals_cidx * lx_tmp
+      let cidx = y_idx[idx]
+      let tmp_idx = next_col[cidx]
+      let y_vals_cidx = fwork[cidx]
+      let f = lp[cidx]
+      for p in f..<tmp_idx {
+        fwork[li[p]] -= lx[p] * y_vals_cidx
       }
-      li[tmp_idx] = k
-      iwork[2 * n + cidx] = tmp_idx + 1
+      let lx_tmp = y_vals_cidx * dinv[cidx]
+      lx[tmp_idx] = lx_tmp
+      dk -= y_vals_cidx * lx_tmp
+      next_col[cidx] = tmp_idx + 1
       fwork[cidx] = 0.0
       bwork[cidx] = false
       idx -= 1
     }
-    if !logical_factor {
-      if regularize_enable {
-        let sign = dsigns[k].to_double()
-        if d[k] * sign < regularize_eps {
-          d[k] = regularize_delta * sign
-          regularize_count += 1
-        }
+    if regularize_enable {
+      let sign = dsigns_f[k]
+      if dk * sign < regularize_eps {
+        dk = regularize_delta * sign
       }
-      if d[k] == 0.0 {
-        raise QDLDLError::ZeroPivot
-      }
-      if d[k] > 0.0 {
-        positive_values_in_d += 1
-      }
-      dinv[k] = 1.0 / d[k]
     }
+    if dk == 0.0 {
+      raise QDLDLError::ZeroPivot
+    }
+    d[k] = dk
+    dinv[k] = 1.0 / dk
   }
-  (positive_values_in_d, regularize_count)
-}
-
-///|
-fn qdldl_factor(
-  l : CscMatrix,
-  d : Array[Double],
-  dinv : Array[Double],
-  workspace : QDLDLWorkspace,
-  logical : Bool,
-) -> Unit raise QDLDLError {
-  if logical {
-    slice_fill(MutSlice::from_array(l.nzval), 1.0)
-    slice_fill(MutSlice::from_array(d), 1.0)
-    slice_fill(MutSlice::from_array(dinv), 1.0)
-  }
-  let a = workspace.triua
-  let (pos_d, reg_cnt) = qdldl_factor_inner(
-    a.n,
-    a.colptr,
-    a.rowval,
-    a.nzval,
-    l.colptr,
-    l.rowval,
-    l.nzval,
-    d,
-    dinv,
-    workspace.lnz,
-    workspace.etree,
-    workspace.bwork,
-    workspace.iwork,
-    workspace.fwork,
-    logical,
-    workspace.dsigns,
-    workspace.regularize_enable,
-    workspace.regularize_eps,
-    workspace.regularize_delta,
-  )
-  ignore(pos_d)
-  ignore(reg_cnt)
 }
 
 ///|
@@ -269,31 +277,34 @@ fn QDLDLFactorisation::new(
     None => amd_order(ain, opts.amd_dense_scale)
   }
   let (a, ato_papt) = permute_symmetric(ain, iperm)
-  let dsigns = match opts.dsigns {
+  let dsigns_f = match opts.dsigns {
     Some(ds) => {
-      let pds = Array::make(n, 1)
+      let pds = Array::make(n, 1.0)
       for i in 0..<n {
-        pds[i] = ds[perm[i]]
+        pds[i] = ds[perm[i]].to_double()
       }
       pds
     }
-    None => Array::make(n, 1)
+    None => Array::make(n, 1.0)
   }
   let etree = Array::make(n, 0)
   let lnz = Array::make(n, 0)
-  let iwork = Array::make(3 * n, 0)
+  let y_idx = Array::make(n, 0)
+  let elim_buf = Array::make(n, 0)
+  let next_col = Array::make(n, 0)
   let bwork = Array::make(n, false)
   let fwork = Array::make(n, 0.0)
-  qdldl_etree(n, a.colptr, a.rowval, iwork, lnz, etree)
+  qdldl_etree(n, a.colptr, a.rowval, y_idx, lnz, etree)
   let workspace : QDLDLWorkspace = {
     etree,
-    lnz,
-    iwork,
+    y_idx,
+    elim_buf,
+    next_col,
     bwork,
     fwork,
     triua: a,
     ato_papt,
-    dsigns,
+    dsigns_f,
     regularize_enable: opts.regularize_enable,
     regularize_eps: opts.regularize_eps,
     regularize_delta: opts.regularize_delta,
@@ -303,36 +314,82 @@ fn QDLDLFactorisation::new(
     sum_lnz += c
   }
   let l = CscMatrix::spalloc(n, n, sum_lnz)
-  let d = Array::make(n, 0.0)
-  let dinv = Array::make(n, 0.0)
-  qdldl_factor(l, d, dinv, workspace, opts.logical)
+  let d = Array::make(n, 1.0)
+  let dinv = Array::make(n, 1.0)
+  // Always populate symbolic pattern (lp and li) once
+  qdldl_factor_symbolic(
+    n,
+    a.colptr,
+    a.rowval,
+    l.colptr,
+    l.rowval,
+    lnz,
+    etree,
+    bwork,
+    y_idx,
+    elim_buf,
+    next_col,
+  )
+  if opts.logical {
+    for i in 0..<l.nzval.length() {
+      l.nzval[i] = 1.0
+    }
+  } else {
+    qdldl_factor_numeric(
+      n,
+      a.colptr,
+      a.rowval,
+      a.nzval,
+      l.colptr,
+      l.rowval,
+      l.nzval,
+      d,
+      dinv,
+      etree,
+      bwork,
+      y_idx,
+      elim_buf,
+      next_col,
+      fwork,
+      dsigns_f,
+      opts.regularize_enable,
+      opts.regularize_eps,
+      opts.regularize_delta,
+    )
+  }
   { perm, l, d, dinv, workspace, is_symbolic: opts.logical, }
 }
 
 ///|
 fn qdldl_solve_permuted(
+  n : Int32,
   lp : Array[Int32],
   li : Array[Int32],
   lx : Array[Double],
   dinv : Array[Double],
-  b : MutSlice[Double],
+  b : Array[Double],
 ) -> Unit {
-  let n = b.length()
   // Forward solve (L + I) y = b
   for i in 0..<n {
     let xi = b[i]
-    for p in lp[i]..<lp[i + 1] {
-      b[li[p]] -= lx[p] * xi
+    if xi != 0.0 {
+      let start = lp[i]
+      let stop = lp[i + 1]
+      for p in start..<stop {
+        b[li[p]] -= lx[p] * xi
+      }
     }
   }
   // Combined D^-1 and (L + I)^T solve
   let mut i = n - 1
   while i >= 0 {
-    let mut s = 0.0
-    for p in lp[i]..<lp[i + 1] {
-      s += lx[p] * b[li[p]]
+    let mut s = b[i] * dinv[i]
+    let start = lp[i]
+    let stop = lp[i + 1]
+    for p in start..<stop {
+      s -= lx[p] * b[li[p]]
     }
-    b[i] = b[i] * dinv[i] - s
+    b[i] = s
     i -= 1
   }
 }
@@ -345,17 +402,23 @@ fn QDLDLFactorisation::solve(
   if self.is_symbolic {
     abort("Cannot solve with symbolic-only QDLDL factorisation")
   }
-  let tmp = MutSlice::from_array(self.workspace.fwork)
-  let bslice = MutSlice::from_array(b)
-  permute_vec(tmp, bslice, self.perm)
+  let n = b.length()
+  let tmp = self.workspace.fwork
+  let perm = self.perm
+  for i in 0..<n {
+    tmp[i] = b[perm[i]]
+  }
   qdldl_solve_permuted(
+    n,
     self.l.colptr,
     self.l.rowval,
     self.l.nzval,
     self.dinv,
     tmp,
   )
-  ipermute_vec(bslice, tmp, self.perm)
+  for i in 0..<n {
+    b[perm[i]] = tmp[i]
+  }
 }
 
 ///|
@@ -372,24 +435,33 @@ fn QDLDLFactorisation::update_values(
 }
 
 ///|
-fn QDLDLFactorisation::scale_values(
-  self : QDLDLFactorisation,
-  indices : ArrayView[Int32],
-  scale : Double,
-) -> Unit {
-  let nzval = self.workspace.triua.nzval
-  let map = self.workspace.ato_papt
-  for i in 0..<indices.length() {
-    nzval[map[indices[i]]] *= scale
-  }
-}
-
-///|
 fn QDLDLFactorisation::refactor(
   self : QDLDLFactorisation,
 ) -> Unit raise QDLDLError {
   self.is_symbolic = false
-  qdldl_factor(self.l, self.d, self.dinv, self.workspace, false)
+  let ws = self.workspace
+  let a = ws.triua
+  qdldl_factor_numeric(
+    a.n,
+    a.colptr,
+    a.rowval,
+    a.nzval,
+    self.l.colptr,
+    self.l.rowval,
+    self.l.nzval,
+    self.d,
+    self.dinv,
+    ws.etree,
+    ws.bwork,
+    ws.y_idx,
+    ws.elim_buf,
+    ws.next_col,
+    ws.fwork,
+    ws.dsigns_f,
+    ws.regularize_enable,
+    ws.regularize_eps,
+    ws.regularize_delta,
+  )
 }
 
 ///|

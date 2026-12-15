@@ -215,16 +215,71 @@ fn DenseMat::mul(
   let m = self.nrows
   let n = self.ncols
   let k = if ta { a.nrows } else { a.ncols }
-  for c in 0..<n {
-    for r in 0..<m {
-      let mut sum = 0.0
+  let ydata = self.data
+  let adata = a.data
+  let bdata = b.data
+  let anrows = a.nrows
+  let bnrows = b.nrows
+  if beta == 0.0 {
+    for i in 0..<ydata.length() {
+      ydata[i] = 0.0
+    }
+  } else if beta != 1.0 {
+    for i in 0..<ydata.length() {
+      ydata[i] *= beta
+    }
+  }
+  if !ta && !tb {
+    for c in 0..<n {
+      let ycol = c * m
+      let bcol = c * bnrows
       for p in 0..<k {
-        let av = if ta { a.get(p, r) } else { a.get(r, p) }
-        let bv = if tb { b.get(c, p) } else { b.get(p, c) }
-        sum += av * bv
+        let ab = alpha * bdata[bcol + p]
+        if ab != 0.0 {
+          let acol = p * anrows
+          for r in 0..<m {
+            ydata[ycol + r] += adata[acol + r] * ab
+          }
+        }
       }
-      let prev = if beta == 0.0 { 0.0 } else { beta * self.get(r, c) }
-      self.set(r, c, alpha * sum + prev)
+    }
+  } else if !ta && tb {
+    for c in 0..<n {
+      let ycol = c * m
+      for p in 0..<k {
+        let ab = alpha * bdata[p * bnrows + c]
+        if ab != 0.0 {
+          let acol = p * anrows
+          for r in 0..<m {
+            ydata[ycol + r] += adata[acol + r] * ab
+          }
+        }
+      }
+    }
+  } else if ta && !tb {
+    for c in 0..<n {
+      let ycol = c * m
+      let bcol = c * bnrows
+      for r in 0..<m {
+        let acol = r * anrows
+        let mut sum = 0.0
+        for p in 0..<k {
+          sum += adata[acol + p] * bdata[bcol + p]
+        }
+        ydata[ycol + r] += alpha * sum
+      }
+    }
+  } else {
+    for c in 0..<n {
+      let ycol = c * m
+      for r in 0..<m {
+        let acol = r * anrows
+        let mut sum = 0.0
+        for p in 0..<k {
+          sum += adata[acol + p] * bdata[p * bnrows + c]
+        }
+        ydata[ycol + r] += alpha * sum
+      }
     }
   }
 }

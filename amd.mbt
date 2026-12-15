@@ -18,28 +18,6 @@ fn invperm(p : ArrayView[Int32]) -> Array[Int32] raise QDLDLError {
 }
 
 ///|
-fn permute_vec(
-  x : MutSlice[Double],
-  b : MutSlice[Double],
-  p : Array[Int32],
-) -> Unit {
-  for i in 0..<p.length() {
-    x[i] = b[p[i]]
-  }
-}
-
-///|
-fn ipermute_vec(
-  x : MutSlice[Double],
-  b : MutSlice[Double],
-  p : Array[Int32],
-) -> Unit {
-  for i in 0..<p.length() {
-    x[p[i]] = b[i]
-  }
-}
-
-///|
 /// Given upper-triangular symmetric CSC matrix A and inverse permutation `iperm`,
 /// returns upper-triangular permuted matrix P*A*P^T and entry mapping `AtoPAPt`.
 fn permute_symmetric(

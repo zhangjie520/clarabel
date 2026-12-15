@@ -226,7 +226,8 @@ priv struct DirectLDLKKTSolver {
   work1 : Array[Double]
   work2 : Array[Double]
   map : LDLDataMap
-  dsigns : Array[Int32]
+  dsigns_f : Array[Double]
+  diag_ldl_idx : Array[Int32]
   hs_blocks : Array[Double]
   kkt : CscMatrix
   ldl : QDLDLFactorisation
@@ -268,6 +269,11 @@ fn DirectLDLKKTSolver::new(
   let ldl = QDLDLFactorisation::new(kkt, qopts) catch {
     _ => abort("QDLDL initialization failed")
   }
+  let dsigns_f = Array::makei(dim, fn(i) { dsigns[i].to_double() })
+  let ato_papt = ldl.workspace.ato_papt
+  let diag_ldl_idx = Array::makei(map.diag_full.length(), fn(k) {
+    ato_papt[map.diag_full[k]]
+  })
   {
     m,
     n,
@@ -277,7 +283,8 @@ fn DirectLDLKKTSolver::new(
     work1: Array::make(dim, 0.0),
     work2: Array::make(dim, 0.0),
     map,
-    dsigns,
+    dsigns_f,
+    diag_ldl_idx,
     hs_blocks: Array::make(allocate_kkt_hs_len(cones), 0.0),
     kkt,
     ldl,
@@ -290,22 +297,39 @@ fn DirectLDLKKTSolver::update_values(
   indices : ArrayView[Int32],
   values : ArrayView[Double],
 ) -> Unit {
+  let kkt_nz = self.kkt.nzval
   for i in 0..<indices.length() {
-    self.kkt.nzval[indices[i]] = values[i]
+    kkt_nz[indices[i]] = values[i]
   }
   self.ldl.update_values(indices, values)
 }
 
 ///|
-fn DirectLDLKKTSolver::scale_values(
+fn DirectLDLKKTSolver::update_values_scaled(
   self : DirectLDLKKTSolver,
   indices : ArrayView[Int32],
+  values : ArrayView[Double],
   scale : Double,
 ) -> Unit {
+  let kkt_nz = self.kkt.nzval
+  let ldl_nz = self.ldl.workspace.triua.nzval
+  let map = self.ldl.workspace.ato_papt
   for i in 0..<indices.length() {
-    self.kkt.nzval[indices[i]] *= scale
+    let idx = indices[i]
+    let v = values[i] * scale
+    kkt_nz[idx] = v
+    ldl_nz[map[idx]] = v
   }
-  self.ldl.scale_values(indices, scale)
+}
+
+///|
+fn DirectLDLKKTSolver::update_value_at(
+  self : DirectLDLKKTSolver,
+  idx : Int32,
+  val : Double,
+) -> Unit {
+  self.kkt.nzval[idx] = val
+  self.ldl.workspace.triua.nzval[self.ldl.workspace.ato_papt[idx]] = val
 }
 
 ///|
@@ -331,8 +355,7 @@ fn DirectLDLKKTSolver::update(
   settings : DefaultSettings,
 ) -> Bool {
   cones.get_hs(self.hs_blocks)
-  slice_negate(MutSlice::from_array(self.hs_blocks))
-  self.update_values(self.map.hs_blocks[:], self.hs_blocks[:])
+  self.update_values_scaled(self.map.hs_blocks[:], self.hs_blocks[:], -1.0)
   for idx_sm in 0..<self.map.sparse_maps.length() {
     let cone_idx = self.map.sparse_cone_indices[idx_sm]
     let sm = self.map.sparse_maps[idx_sm]
@@ -341,59 +364,56 @@ fn DirectLDLKKTSolver::update(
         match sc.sparse_data {
           Some(sd) => {
             let eta2 = sc.eta * sc.eta
-            self.update_values(u_idx[:], sd.u[:])
-            self.update_values(v_idx[:], sd.v[:])
-            self.scale_values(u_idx[:], -eta2)
-            self.scale_values(v_idx[:], -eta2)
-            self.update_values(d_idx[:], [-eta2, eta2][:])
+            self.update_values_scaled(u_idx[:], sd.u[:], -eta2)
+            self.update_values_scaled(v_idx[:], sd.v[:], -eta2)
+            self.update_value_at(d_idx[0], -eta2)
+            self.update_value_at(d_idx[1], eta2)
           }
           None => ()
         }
       (GenPow(gp), GenPowMap(p_idx, q_idx, r_idx, d_idx)) => {
-        let sqrt_mu = gp.mu.sqrt()
-        self.update_values(q_idx[:], gp.q[:])
-        self.update_values(r_idx[:], gp.r[:])
-        self.update_values(p_idx[:], gp.p[:])
-        self.scale_values(q_idx[:], -sqrt_mu)
-        self.scale_values(r_idx[:], -sqrt_mu)
-        self.scale_values(p_idx[:], -sqrt_mu)
-        self.update_values(d_idx[:], [-1.0, -1.0, 1.0][:])
+        let neg_sqrt_mu = -gp.mu.sqrt()
+        self.update_values_scaled(q_idx[:], gp.q[:], neg_sqrt_mu)
+        self.update_values_scaled(r_idx[:], gp.r[:], neg_sqrt_mu)
+        self.update_values_scaled(p_idx[:], gp.p[:], neg_sqrt_mu)
+        self.update_value_at(d_idx[0], -1.0)
+        self.update_value_at(d_idx[1], -1.0)
+        self.update_value_at(d_idx[2], 1.0)
       }
       _ => ()
     }
   }
-  // Regularize and refactor
-  let diag_kkt = self.work1
-  let diag_shifted = self.work2
+  // Apply static regularization directly to LDL's triua diagonal without mutating self.kkt
+  let diag_full = self.map.diag_full
+  let diag_ldl = self.diag_ldl_idx
+  let kkt_nz = self.kkt.nzval
+  let ldl_nz = self.ldl.workspace.triua.nzval
+  let nd = diag_full.length()
   if settings.static_regularization_enable {
-    for k in 0..<self.map.diag_full.length() {
-      let dval = self.kkt.nzval[self.map.diag_full[k]]
-      diag_kkt[k] = dval
-    }
-    let maxdiag = vec_norm_inf(diag_kkt[:])
-    let eps = settings.static_regularization_constant +
-      settings.static_regularization_proportional * maxdiag
-    for k in 0..<diag_kkt.length() {
-      diag_shifted[k] = if self.dsigns[k] == 1 {
-        diag_kkt[k] + eps
-      } else {
-        diag_kkt[k] - eps
+    let mut maxdiag = 0.0
+    for k in 0..<nd {
+      let av = kkt_nz[diag_full[k]].abs()
+      if av > maxdiag {
+        maxdiag = av
       }
     }
-    self.update_values(self.map.diag_full[:], diag_shifted[:])
+    let eps = settings.static_regularization_constant +
+      settings.static_regularization_proportional * maxdiag
+    let dsigns_f = self.dsigns_f
+    for k in 0..<nd {
+      ldl_nz[diag_ldl[k]] = kkt_nz[diag_full[k]] + eps * dsigns_f[k]
+    }
+  } else {
+    for k in 0..<nd {
+      ldl_nz[diag_ldl[k]] = kkt_nz[diag_full[k]]
+    }
   }
-  let ok = try {
+  try {
     self.ldl.refactor()
     true
   } catch {
     _ => false
   }
-  if settings.static_regularization_enable {
-    for k in 0..<self.map.diag_full.length() {
-      self.kkt.nzval[self.map.diag_full[k]] = diag_kkt[k]
-    }
-  }
-  ok
 }
 
 ///|

@@ -71,9 +71,13 @@ pub fn triangular_index(k : Int32) -> Int32 {
 
 ///|
 fn slice_dot(a : MutSlice[Double], b : MutSlice[Double]) -> Double {
+  let ad = a.data
+  let bd = b.data
+  let aoff = a.off
+  let boff = b.off
   let mut sum = 0.0
   for i in 0..<a.len {
-    sum += a[i] * b[i]
+    sum += ad[aoff + i] * bd[boff + i]
   }
   sum
 }
@@ -113,9 +117,11 @@ pub fn vec_sum(a : ArrayView[Double]) -> Double {
 
 ///|
 fn slice_sum(a : MutSlice[Double]) -> Double {
+  let ad = a.data
+  let aoff = a.off
   let mut sum = 0.0
   for i in 0..<a.len {
-    sum += a[i]
+    sum += ad[aoff + i]
   }
   sum
 }
@@ -132,9 +138,11 @@ pub fn vec_sumsq(a : ArrayView[Double]) -> Double {
 
 ///|
 fn slice_sumsq(a : MutSlice[Double]) -> Double {
+  let ad = a.data
+  let aoff = a.off
   let mut sum = 0.0
   for i in 0..<a.len {
-    let v = a[i]
+    let v = ad[aoff + i]
     sum += v * v
   }
   sum
@@ -156,9 +164,13 @@ fn slice_norm_shifted(
   da : MutSlice[Double],
   alpha : Double,
 ) -> Double {
+  let ad = a.data
+  let dad = da.data
+  let aoff = a.off
+  let daoff = da.off
   let mut sum = 0.0
   for i in 0..<a.len {
-    let v = a[i] + alpha * da[i]
+    let v = ad[aoff + i] + alpha * dad[daoff + i]
     sum += v * v
   }
   sum.sqrt()
@@ -273,50 +285,68 @@ pub fn vec_dist(a : ArrayView[Double], b : ArrayView[Double]) -> Double {
 
 ///|
 fn slice_fill(a : MutSlice[Double], v : Double) -> Unit {
+  let ad = a.data
+  let aoff = a.off
   for i in 0..<a.len {
-    a[i] = v
+    ad[aoff + i] = v
   }
 }
 
 ///|
 fn slice_copy_from(dst : MutSlice[Double], src : MutSlice[Double]) -> Unit {
+  let dd = dst.data
+  let sd = src.data
+  let doff = dst.off
+  let soff = src.off
   for i in 0..<dst.len {
-    dst[i] = src[i]
+    dd[doff + i] = sd[soff + i]
   }
 }
 
 ///|
 fn slice_scale(a : MutSlice[Double], c : Double) -> Unit {
+  let ad = a.data
+  let aoff = a.off
   for i in 0..<a.len {
-    a[i] = a[i] * c
+    ad[aoff + i] *= c
   }
 }
 
 ///|
 fn slice_negate(a : MutSlice[Double]) -> Unit {
+  let ad = a.data
+  let aoff = a.off
   for i in 0..<a.len {
-    a[i] = -a[i]
+    ad[aoff + i] = -ad[aoff + i]
   }
 }
 
 ///|
 fn slice_translate(a : MutSlice[Double], c : Double) -> Unit {
+  let ad = a.data
+  let aoff = a.off
   for i in 0..<a.len {
-    a[i] = a[i] + c
+    ad[aoff + i] += c
   }
 }
 
 ///|
 fn slice_recip(a : MutSlice[Double]) -> Unit {
+  let ad = a.data
+  let aoff = a.off
   for i in 0..<a.len {
-    a[i] = 1.0 / a[i]
+    ad[aoff + i] = 1.0 / ad[aoff + i]
   }
 }
 
 ///|
 fn slice_hadamard(y : MutSlice[Double], x : MutSlice[Double]) -> Unit {
+  let yd = y.data
+  let xd = x.data
+  let yoff = y.off
+  let xoff = x.off
   for i in 0..<y.len {
-    y[i] = y[i] * x[i]
+    yd[yoff + i] *= xd[xoff + i]
   }
 }
 
@@ -327,8 +357,12 @@ fn slice_axpby(
   x : MutSlice[Double],
   b : Double,
 ) -> Unit {
+  let yd = y.data
+  let xd = x.data
+  let yoff = y.off
+  let xoff = x.off
   for i in 0..<y.len {
-    y[i] = a * x[i] + b * y[i]
+    yd[yoff + i] = a * xd[xoff + i] + b * yd[yoff + i]
   }
 }
 
@@ -340,8 +374,14 @@ fn slice_waxpby(
   b : Double,
   y : MutSlice[Double],
 ) -> Unit {
+  let wd = w.data
+  let xd = x.data
+  let yd = y.data
+  let woff = w.off
+  let xoff = x.off
+  let yoff = y.off
   for i in 0..<w.len {
-    w[i] = a * x[i] + b * y[i]
+    wd[woff + i] = a * xd[xoff + i] + b * yd[yoff + i]
   }
 }
 

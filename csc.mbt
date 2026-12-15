@@ -427,15 +427,28 @@ pub fn CscMatrix::gemv(
   a : Double,
   b : Double,
 ) -> Unit {
+  let m = y.length()
   if b == 0.0 {
-    slice_fill(MutSlice::from_array(y), 0.0)
+    for i in 0..<m {
+      y[i] = 0.0
+    }
   } else if b != 1.0 {
-    slice_scale(MutSlice::from_array(y), b)
+    for i in 0..<m {
+      y[i] *= b
+    }
   }
+  let colptr = self.colptr
+  let rowval = self.rowval
+  let nzval = self.nzval
   for col in 0..<self.n {
-    let axj = a * x[col]
-    for j in self.colptr[col]..<self.colptr[col + 1] {
-      y[self.rowval[j]] += self.nzval[j] * axj
+    let xj = x[col]
+    if xj != 0.0 {
+      let axj = a * xj
+      let start = colptr[col]
+      let stop = colptr[col + 1]
+      for j in start..<stop {
+        y[rowval[j]] += nzval[j] * axj
+      }
     }
   }
 }
@@ -449,17 +462,40 @@ pub fn CscMatrix::gemv_t(
   a : Double,
   b : Double,
 ) -> Unit {
+  let n = self.n
+  let colptr = self.colptr
+  let rowval = self.rowval
+  let nzval = self.nzval
   if b == 0.0 {
-    slice_fill(MutSlice::from_array(y), 0.0)
-  } else if b != 1.0 {
-    slice_scale(MutSlice::from_array(y), b)
-  }
-  for col in 0..<self.n {
-    let mut acc = 0.0
-    for j in self.colptr[col]..<self.colptr[col + 1] {
-      acc += self.nzval[j] * x[self.rowval[j]]
+    for col in 0..<n {
+      let mut acc = 0.0
+      let start = colptr[col]
+      let stop = colptr[col + 1]
+      for j in start..<stop {
+        acc += nzval[j] * x[rowval[j]]
+      }
+      y[col] = a * acc
     }
-    y[col] += a * acc
+  } else if b == 1.0 {
+    for col in 0..<n {
+      let mut acc = 0.0
+      let start = colptr[col]
+      let stop = colptr[col + 1]
+      for j in start..<stop {
+        acc += nzval[j] * x[rowval[j]]
+      }
+      y[col] += a * acc
+    }
+  } else {
+    for col in 0..<n {
+      let mut acc = 0.0
+      let start = colptr[col]
+      let stop = colptr[col + 1]
+      for j in start..<stop {
+        acc += nzval[j] * x[rowval[j]]
+      }
+      y[col] = b * y[col] + a * acc
+    }
   }
 }
 
@@ -472,20 +508,34 @@ pub fn CscMatrix::symv(
   a : Double,
   b : Double,
 ) -> Unit {
+  let m = y.length()
   if b == 0.0 {
-    slice_fill(MutSlice::from_array(y), 0.0)
+    for i in 0..<m {
+      y[i] = 0.0
+    }
   } else if b != 1.0 {
-    slice_scale(MutSlice::from_array(y), b)
+    for i in 0..<m {
+      y[i] *= b
+    }
   }
+  let colptr = self.colptr
+  let rowval = self.rowval
+  let nzval = self.nzval
   for col in 0..<self.n {
-    let xcol = x[col]
-    for j in self.colptr[col]..<self.colptr[col + 1] {
-      let row = self.rowval[j]
-      let aij = self.nzval[j]
-      y[row] += a * aij * xcol
+    let axcol = a * x[col]
+    let mut ycol_acc = 0.0
+    let start = colptr[col]
+    let stop = colptr[col + 1]
+    for j in start..<stop {
+      let row = rowval[j]
+      let aij = nzval[j]
+      y[row] += aij * axcol
       if row != col {
-        y[col] += a * aij * x[row]
+        ycol_acc += aij * x[row]
       }
+    }
+    if ycol_acc != 0.0 {
+      y[col] += a * ycol_acc
     }
   }
 }
@@ -501,17 +551,23 @@ pub fn CscMatrix::quad_form(
   if self.n == 0 {
     return 0.0
   }
+  let colptr = self.colptr
+  let rowval = self.rowval
+  let nzval = self.nzval
+  let is_triu = match uplo {
+    Triu => true
+    Tril => false
+  }
   let mut out = 0.0
   for col in 0..<self.n {
     let mut tmp1 = 0.0
     let mut tmp2 = 0.0
-    for j in self.colptr[col]..<self.colptr[col + 1] {
-      let row = self.rowval[j]
-      let mv = self.nzval[j]
-      let in_off_tri = match uplo {
-        Triu => row < col
-        Tril => row > col
-      }
+    let start = colptr[col]
+    let stop = colptr[col + 1]
+    for j in start..<stop {
+      let row = rowval[j]
+      let mv = nzval[j]
+      let in_off_tri = if is_triu { row < col } else { row > col }
       if in_off_tri {
         tmp1 += mv * x[row]
         tmp2 += mv * y[row]
