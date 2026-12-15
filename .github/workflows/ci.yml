@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify 4 Targets (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Show MoonBit toolchain version
+        run: moon version --all
+
+      - name: Sync MoonBit registry metadata
+        run: moon update
+
+      - name: Check formatting (moon fmt --check)
+        run: moon fmt --check
+
+      - name: Strict 0-warning check across all 4 targets
+        run: moon check --deny-warn --target all
+
+      - name: Run full test suite across wasm, wasm-gc, js, native (--release)
+        run: moon test --target all --release
+
+      - name: Verify real-world CLI showcase
+        run: moon run cmd/main
+
+      - name: Verify Mooncakes package manifest
+        run: moon package --list
