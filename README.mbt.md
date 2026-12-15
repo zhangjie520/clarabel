@@ -1,9 +1,10 @@
 # clarabel.mbt — Pure-MoonBit Conic Interior-Point Solver
 
+[![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Targets: wasm | wasm-gc | js | native](https://img.shields.io/badge/Targets-wasm%20%7C%20wasm--gc%20%7C%20js%20%7C%20native-success.svg)](#verification--benchmarks)
 
-[中文文档 (Chinese README)](./README_zh.md)
+[中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Demo**](https://zhangjie520.github.io/clarabel/demo/) · [**Benchmarks vs Clarabel.rs 0.11.1**](./BENCHMARKS.md) · [**Mooncakes Release Checklist**](./RELEASE_CHECKLIST.md)
 
 **`clarabel.mbt`** (`zhangjie520/clarabel`) is a **100% pure-MoonBit, zero-FFI** port of [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs) (`v0.11.1`, Oxford Control Group, Apache-2.0) — a fast interior-point solver for convex conic optimization problems in standard form:
 
@@ -224,29 +225,37 @@ let csv = collector.to_csv()
 
 ## Verification & Benchmarks
 
-Verified on Apple Silicon macOS with MoonBit toolchain `moon 0.1.20261207`:
+Verified on Apple Silicon macOS with MoonBit toolchain `moon 0.1.20261207` (see full 10-case accuracy parity & optimization report in [**`BENCHMARKS.md`**](./BENCHMARKS.md)):
 
 - **`moon check --deny-warn --target all`**: **`0` warnings, `0` errors** across `wasm`, `wasm-gc`, `js`, and `native`.
-- **`moon test --target all --release`**: **`95 / 95` passed (`0` failed)** across all 4 targets:
+- **`moon test --target all --release`**: **`97 / 97` passed (`0` failed)** across all 4 targets:
   - **4** white-box dense/sparse/QDLDL/AMD/Wright-$\omega$ kernel invariant tests (`clarabel_wbtest.mbt`)
-  - **43** full port of official `Clarabel.rs` integration suites (`clarabel_test.mbt`: all 7 cones, equilibration, presolve, data updating, `hs35.json`, callbacks, API checks)
-  - **25** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`, verified against `clarabel==0.11.1`)
+  - **43** full port of official `Clarabel.rs` integration suites (`clarabel_test.mbt`)
+  - **26** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`, including **10 / 10 exact iteration-count parity** and `≤ 1e-7` objective agreement vs `clarabel==0.11.1`)
   - **5** `CscBuilder`, `ProblemBuilder`, and `validate_problem` unit tests (`builder_test.mbt`)
   - **3** independent primal-dual certificate, all-7-cone membership, and Farkas infeasibility verifier tests (`diagnostics_test.mbt`)
   - **4** real-world scenario end-to-end tests (`scenarios_test.mbt`: Portfolio SOCP, Max-Entropy, Logistic Regression, Max-Cut SDP)
   - **3** parametric batch solver, efficient frontier sweep, MPC tracking, and telemetry callback tests (`parametric_test.mbt`)
-  - **8** numerical stress & regression tests (`stress_test.mbt`: $\kappa = 10^8$ diagonal & Hilbert QP, $n = 400$ sparse LP, $n = 120$ multi-SOCP, zero-dim/degenerate boundary cones, multi-cone Farkas certificates, extreme nonsymmetric exponents, 8×8 SDP, and 7-cone JSON double round-trips)
-- **Code Coverage (`moon coverage analyze`)**: **`3899 / 4502` (`86.6%` overall, `87.5%` library)** — including `cones.mbt` (`95.5%`), `kkt.mbt` (`96.1%`), `variables_residuals.mbt` (`94.3%`), `parametric.mbt` (`90.9%`), `json_io.mbt` (`90.1%`), and `diagnostics.mbt` (`87.5%`).
+  - **8** numerical stress & regression tests (`stress_test.mbt`)
+  - **1** WebAssembly JSON bridge test (`cmd/wasm_demo/wasm_demo_test.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
+- **Pure-Wasm Interactive Browser Demo ([`docs/demo/`](./docs/demo/))**: Zero-dependency `306.5 KB` pure-MoonBit WebAssembly binary solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, and custom Clarabel JSON live in the browser with log-scale convergence curves and KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
 
 ### Release Benchmarks (`moon bench --release` vs upstream `Clarabel.rs v0.11.1`)
 
-| Benchmark Case | Upstream `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` Native (`--release`) | `clarabel.mbt` Wasm (`--release`) |
-| :--- | ---: | ---: | ---: |
-| `qp_3x3` (`bench_qp_3x3_full_solve`) | 14.45 us (warm re-solve) | **45.29 us ± 3.13 us** (full setup+solve) | 132.37 us ± 11.06 us (full setup+solve) |
-| `socp_portfolio_10d` | 35.81 us | **93.11 us ± 5.34 us** | 248.62 us ± 21.69 us |
-| `expcone_max_entropy_5` | 41.10 us | **120.09 us ± 5.72 us** | 311.21 us ± 5.79 us |
-| `sdp_maxcut_4x4` | 70.68 us | **112.66 us ± 7.66 us** | 292.57 us ± 29.53 us |
-| `box_qp_n200` (n=200, m=400) | 496.36 us | **1.78 ms ± 113.38 us** | 4.75 ms ± 1.03 ms |
+| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` Native (`--release`) | Native / Rust | `clarabel.mbt` Wasm (`--release`) |
+| :--- | ---: | ---: | :---: | ---: |
+| `bench_sparse_lp_n200` *(LP, n=200)* | `1.01 ms` | **`1.34 ms`** | **1.33×** | `3.21 ms` |
+| `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.21 µs` | **`26.92 µs`** | **1.07×** | `93.08 µs` |
+| `bench_box_qp_n200` *(QP, n=200, m=400)* | `513.41 µs` | **`904.58 µs`** | **1.76×** | `2.39 ms` |
+| `bench_sparse_socp_portfolio_10d` *(SOCP)* | `37.84 µs` | **`52.74 µs`** | **1.39×** | `157.26 µs` |
+| `bench_sparse_multi_socp_n65` *(5×13D SOCP)* | `393.80 µs` | **`599.47 µs`** | **1.52×** | `1.61 ms` |
+| `bench_expcone_max_entropy_5` *(ExpCone)* | `43.44 µs` | **`84.43 µs`** | **1.94×** | `241.54 µs` |
+| `bench_powercone_pnorm_10` *(PowerCone)* | `133.49 µs` | **`323.97 µs`** | **2.43×** | `856.12 µs` |
+| `bench_sdp_maxcut_4x4` *(SDP 4×4)* | `76.30 µs` | **`79.16 µs`** | **1.04×** | `201.72 µs` |
+| `bench_sdp_maxcut_6x6` *(SDP 6×6)* | `144.22 µs` | **`166.09 µs`** | **1.15×** | `466.43 µs` |
+| `bench_parametric_frontier_10pt` *(10 solves)* | `381.88 µs` | **`564.89 µs`** | **1.48×** | `1.82 ms` |
+
+See [`BENCHMARKS.md`](./BENCHMARKS.md) for JS timings, iteration parity tables, and Before-vs-After hot-path optimization speedups (up to **1.30×** on Wasm and **1.13×** on Native).
 
 ---
 

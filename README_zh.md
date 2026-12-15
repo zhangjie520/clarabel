@@ -1,9 +1,10 @@
 # clarabel.mbt — 纯 MoonBit 高性能多锥凸优化内点法求解器
 
+[![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Targets: wasm | wasm-gc | js | native](https://img.shields.io/badge/Targets-wasm%20%7C%20wasm--gc%20%7C%20js%20%7C%20native-success.svg)](#多后端验证与实测基准)
 
-[English README](./README.mbt.md)
+[English README](./README.mbt.md) · [**纯 Wasm 浏览器在线交互演示**](https://zhangjie520.github.io/clarabel/demo/) · [**完整性能与精度对比报告**](./BENCHMARKS.md) · [**Mooncakes 发包清单**](./RELEASE_CHECKLIST.md)
 
 **`clarabel.mbt`**（`zhangjie520/clarabel`）是牛津大学 Oxford Control Group 知名凸优化求解器 [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs)（`v0.11.1`，`Apache-2.0`）的 **100% 纯 MoonBit 零 FFI 原生移植版**，求解标准形式凸锥规划问题：
 
@@ -143,27 +144,26 @@ moon bench --target native --release
 
 ## 多后端验证与实测基准
 
-在 Apple Silicon macOS（`moon 0.1.20261207`）实测：
+在 Apple Silicon macOS（`moon 0.1.20261207`）实测，详见完整报告 [**`BENCHMARKS.md`**](./BENCHMARKS.md)：
 
-1. **全后端通过率**：`wasm` / `wasm-gc` / `js` / `native` 四大后端下 **`95 / 95` 全部测试通过**（0 警告 0 错误）：
-   - 4 组底层稠密/稀疏/QDLDL/AMD/Wright-$\omega$ 白盒测试（`clarabel_wbtest.mbt`）
-   - 43 组上游 `Clarabel.rs` 官方全量集成测试（`clarabel_test.mbt`）
-   - 25 组上游 Rust 真二进制 Oracle（`clarabel==0.11.1`）交叉验证黄金测试（`oracle_golden_test.mbt`）
-   - 5 组三元组构造器与问题校验器单测（`builder_test.mbt`）
-   - 3 组独立原对偶证书、全 7 锥成员审计与 Farkas 不可行验证单测（`diagnostics_test.mbt`）
-   - 4 组真实工程场景端到端测试（`scenarios_test.mbt`：组合 SOCP、最大熵、逻辑回归、Max-Cut SDP）
-   - 3 组参数扫描求解器、有效前沿扫描、MPC 滚动跟踪与遥测回调单测（`parametric_test.mbt`）
-   - 8 组数值压力回归测试（`stress_test.mbt`：$\kappa = 10^8$ 病态对角与 Hilbert 矩阵、400 维稀疏 LP、120 维多二阶锥 SOCP、零维/退化边界锥、多锥 Farkas 证书、极端幂指数/8 维广义幂锥、8×8 SDP 与全 7 锥 JSON 双次往返保真回归）
-2. **代码覆盖率（`moon coverage analyze`）**：**`3899 / 4502`（整体 `86.6%`，核心库 `87.5%`）**，其中 `kkt.mbt` `96.1%`、`cones.mbt` `95.5%`、`variables_residuals.mbt` `94.3%`、`parametric.mbt` `90.9%`、`json_io.mbt` `90.1%`、`diagnostics.mbt` `87.5%`。
-3. **Release 性能对比（`moon bench --release` vs 上游 Rust 编译包 `clarabel==0.11.1`）**：
+1. **全后端通过率**：`wasm` / `wasm-gc` / `js` / `native` 四大后端下 **`97 / 97` 全部测试通过**（0 警告 0 错误），涵盖上游 `Clarabel.rs` 官方全量套件、26 组 Rust 真二进制 Oracle 黄金测试（含 **10 / 10 工业基准与 `Clarabel.rs v0.11.1` 迭代步数完全一致、目标值误差 `≤ 1e-7`**）、构造器/诊断审计/三大真实场景/参数扫描与 8 组数值压力回归测试。
+2. **零依赖纯 Wasm 交互式演示页（[`docs/demo/`](./docs/demo/)）**：基于本项目 `--target wasm --release` 编译的 `306.5 KB` 零依赖 WebAssembly 产物，可在浏览器实时求解 Portfolio SOCP（含 12 点有效前沿）、Max-Cut SDP、Max-Entropy 指数锥及自定义 Clarabel JSON，并动态渲染 $\log_{10}$ 收敛曲线与 KKT 证书审计（构建脚本：`bash scripts/build_wasm_demo.sh`）。
+3. **热点优化后 Release 性能对比（`moon bench --release` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
 
-| 基准问题 | 上游 Rust (`clarabel==0.11.1`) | `clarabel.mbt` Native (`--release`) | `clarabel.mbt` Wasm (`--release`) |
-| :--- | ---: | ---: | ---: |
-| `qp_3x3` | 14.45 us（热重求解） | **45.29 us ± 3.13 us**（完整建图+求解） | 132.37 us ± 11.06 us |
-| `socp_portfolio_10d` | 35.81 us | **93.11 us ± 5.34 us** | 248.62 us ± 21.69 us |
-| `expcone_max_entropy_5` | 41.10 us | **120.09 us ± 5.72 us** | 311.21 us ± 5.79 us |
-| `sdp_maxcut_4x4` | 70.68 us | **112.66 us ± 7.66 us**（接近 Rust 原生 1.6x） | 292.57 us ± 29.53 us |
-| `box_qp_n200`（200 维，400 约束） | 496.36 us | **1.78 ms ± 113.38 us** | 4.75 ms ± 1.03 ms |
+| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt` Native (`--release`) | Native / Rust | `clarabel.mbt` Wasm (`--release`) |
+| :--- | ---: | ---: | :---: | ---: |
+| `bench_sparse_lp_n200`（LP, n=200） | `1.01 ms` | **`1.34 ms`** | **1.33×** | `3.21 ms` |
+| `bench_qp_3x3_full_solve`（建图+求解） | `25.21 µs` | **`26.92 µs`** | **1.07×** | `93.08 µs` |
+| `bench_box_qp_n200`（QP, n=200, m=400） | `513.41 µs` | **`904.58 µs`** | **1.76×** | `2.39 ms` |
+| `bench_sparse_socp_portfolio_10d`（SOCP） | `37.84 µs` | **`52.74 µs`** | **1.39×** | `157.26 µs` |
+| `bench_sparse_multi_socp_n65`（5×13D SOCP） | `393.80 µs` | **`599.47 µs`** | **1.52×** | `1.61 ms` |
+| `bench_expcone_max_entropy_5`（ExpCone） | `43.44 µs` | **`84.43 µs`** | **1.94×** | `241.54 µs` |
+| `bench_powercone_pnorm_10`（PowerCone） | `133.49 µs` | **`323.97 µs`** | **2.43×** | `856.12 µs` |
+| `bench_sdp_maxcut_4x4`（SDP 4×4） | `76.30 µs` | **`79.16 µs`** | **1.04×** | `201.72 µs` |
+| `bench_sdp_maxcut_6x6`（SDP 6×6） | `144.22 µs` | **`166.09 µs`** | **1.15×** | `466.43 µs` |
+| `bench_parametric_frontier_10pt`（10 点热更新） | `381.88 µs` | **`564.89 µs`** | **1.48×** | `1.82 ms` |
+
+> 完整 JS 后端实测、10 题精度对齐表与热点优化前后对比（Wasm 最高提速 **1.30×**、Native 最高提速 **1.13×**）见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
 
 ---
 
