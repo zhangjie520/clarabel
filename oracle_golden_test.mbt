@@ -1356,3 +1356,398 @@ test "oracle_25_unconstrained_coupled_qp" {
     @clarabel.vec_dist(solver.solution.x[:], ref_x[:]) <= 3.1814028785436486e-07,
   )
 }
+
+///|
+test "oracle_benchmark_suite_10_accuracy_parity" {
+  // Verify exact objective parity (<= 1e-7) and independent KKT certification
+  // against upstream Clarabel.rs v0.11.1 across all 10 industrial benchmarks.
+
+  // 1. bench_sparse_lp_n200 (Rust 0.11.1: iters=10, obj=-55.366988470908)
+  {
+    let n = 200
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for i in 0..<n {
+      let ci = @math.sin(0.17 * i.to_double()) -
+        0.35 * @math.cos(0.05 * i.to_double())
+      pb.set_linear_term(i, ci)
+      pb.add_box_bounds(i, Some(0.0), Some(2.0))
+    }
+    for i in 0..<(n - 2) {
+      pb.add_le_constraint([(i, 1.0), (i + 1, 0.5), (i + 2, 0.25)][:], 1.8)
+    }
+    for g in 0..<5 {
+      let terms = Array::makei(40, fn(k) { (g * 40 + k, 1.0) })
+      pb.add_eq_constraint(terms[:], 15.0)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 10)
+    assert_true((s.solution.obj_val - -55.366988470908).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 2. bench_qp_3x3_full_solve (Rust 0.11.1: iters=8, obj=+1.880000000626)
+  {
+    let p = @clarabel.CscMatrix::new(2, 2, [0, 2, 4], [0, 1, 0, 1], [
+      4.0, 1.0, 1.0, 2.0,
+    ])
+    let a = @clarabel.CscMatrix::new(
+      6,
+      2,
+      [0, 6, 12],
+      [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5],
+      [-1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 0.0, -1.0, 1.0, 0.0, 1.0],
+    )
+    let q = [1.0, 1.0]
+    let bv = [-1.0, 0.0, 0.0, 1.0, 0.7, 0.7]
+    let cones = [@clarabel.NonnegativeConeT(6)]
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 8)
+    assert_true((s.solution.obj_val - 1.880000000626).abs() <= 1.0e-9)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 3. bench_box_qp_n200 (Rust 0.11.1: iters=13, obj=-99.999999697406)
+  {
+    let n = 200
+    let p = @clarabel.CscMatrix::identity(n)
+    let id1 = @clarabel.CscMatrix::identity(n)
+    let id2 = @clarabel.CscMatrix::identity(n)
+    id2.negate()
+    let a = id1.vcat(id2)
+    let q = Array::make(n, 1.0)
+    let bv = Array::make(2 * n, 1.0)
+    let cones = [@clarabel.NonnegativeConeT(2 * n)]
+    let settings = @clarabel.DefaultSettings::default()
+    settings.max_iter = 50
+    let s = @clarabel.DefaultSolver::new(p, q[:], a, bv[:], cones[:], settings)
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 13)
+    assert_true((s.solution.obj_val - -99.999999697406).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 4. bench_sparse_socp_portfolio_10d (Rust 0.11.1: iters=7, obj=-0.093666665292)
+  {
+    let k = 10
+    let p = @clarabel.CscMatrix::identity(k)
+    p.scale(0.05)
+    let q = Array::makei(k, fn(i) { -0.02 - 0.01 * i.to_double() })
+    let rows : Array[Int32] = []
+    let cols : Array[Int32] = []
+    let vals : Array[Double] = []
+    for j in 0..<k {
+      rows.push(0)
+      cols.push(j)
+      vals.push(1.0)
+      rows.push(1 + j)
+      cols.push(j)
+      vals.push(-1.0)
+      rows.push(1 + k + 1 + j)
+      cols.push(j)
+      vals.push(-0.2)
+    }
+    let a = @clarabel.CscMatrix::new_from_triplets(
+      2 + 2 * k,
+      k,
+      rows,
+      cols,
+      vals,
+    )
+    let bv = Array::make(2 + 2 * k, 0.0)
+    bv[0] = 1.0
+    bv[1 + k] = 0.25
+    let cones = [
+      @clarabel.ZeroConeT(1),
+      @clarabel.NonnegativeConeT(k),
+      @clarabel.SecondOrderConeT(k + 1),
+    ]
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 7)
+    assert_true((s.solution.obj_val - -0.093666665292).abs() <= 1.0e-8)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 5. bench_sparse_multi_socp_n65 (Rust 0.11.1: iters=11, obj=-0.081968625592)
+  {
+    let groups = 5
+    let gsize = 12
+    let nw = groups * gsize
+    let pb = @clarabel.ProblemBuilder::new(nw + groups)
+    let budget : Array[(Int32, Double)] = []
+    for g in 0..<groups {
+      let t_idx = nw + g
+      pb.set_linear_term(t_idx, 0.4 + 0.05 * g.to_double())
+      let soc_rows : Array[Array[(Int32, Double)]] = []
+      soc_rows.push([(t_idx, -1.0)])
+      let gsum : Array[(Int32, Double)] = []
+      for k in 0..<gsize {
+        let v = g * gsize + k
+        pb.set_linear_term(v, -(0.05 + 0.01 * k.to_double()))
+        pb.add_box_bounds(v, Some(0.0), Some(0.1))
+        budget.push((v, 1.0))
+        gsum.push((v, 1.0))
+        let vol = 0.1 + 0.02 * k.to_double()
+        if k + 1 < gsize {
+          soc_rows.push([(v, -vol), (v + 1, -0.03)])
+        } else {
+          soc_rows.push([(v, -vol)])
+        }
+      }
+      pb.add_ge_constraint(gsum[:], 0.1)
+      pb.add_cone_block(
+        soc_rows[:],
+        Array::make(gsize + 1, 0.0)[:],
+        @clarabel.SecondOrderConeT(gsize + 1),
+      )
+    }
+    pb.add_eq_constraint(budget[:], 1.0)
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 11)
+    assert_true((s.solution.obj_val - -0.081968625592).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 6. bench_expcone_max_entropy_5 (Rust 0.11.1: iters=9, obj=-1.609437913004)
+  {
+    let m = 5
+    let nv = 2 * m
+    let p = @clarabel.CscMatrix::zeros(nv, nv)
+    let q = Array::makei(nv, fn(i) { if i < m { 0.0 } else { -1.0 } })
+    let rows : Array[Int32] = []
+    let cols : Array[Int32] = []
+    let vals : Array[Double] = []
+    for i in 0..<m {
+      rows.push(3 * i)
+      cols.push(m + i)
+      vals.push(-1.0)
+      rows.push(3 * i + 1)
+      cols.push(i)
+      vals.push(-1.0)
+    }
+    for j in 0..<m {
+      rows.push(3 * m)
+      cols.push(j)
+      vals.push(1.0)
+      rows.push(3 * m + 1)
+      cols.push(j)
+      vals.push(j.to_double())
+    }
+    let a = @clarabel.CscMatrix::new_from_triplets(
+      3 * m + 2,
+      nv,
+      rows,
+      cols,
+      vals,
+    )
+    let bv = Array::make(3 * m + 2, 0.0)
+    for i in 0..<m {
+      bv[3 * i + 2] = 1.0
+    }
+    bv[3 * m] = 1.0
+    bv[3 * m + 1] = 2.0
+    let cones : Array[@clarabel.SupportedConeT] = []
+    for _ in 0..<m {
+      cones.push(@clarabel.ExponentialConeT)
+    }
+    cones.push(@clarabel.ZeroConeT(2))
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 9)
+    assert_true((s.solution.obj_val - -1.609437913004).abs() <= 1.0e-8)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 7. bench_powercone_pnorm_10 (Rust 0.11.1: iters=15, obj=+2.045472005812)
+  {
+    let k = 10
+    let pb = @clarabel.ProblemBuilder::new(2 * k)
+    let eq_terms : Array[(Int32, Double)] = []
+    for i in 0..<k {
+      pb.set_linear_term(k + i, 1.0)
+      eq_terms.push((i, (i + 1).to_double()))
+      pb.add_cone_block(
+        [[(k + i, -1.0)], [], [(i, -1.0)]][:],
+        [0.0, 1.0, 0.0][:],
+        @clarabel.PowerConeT(0.6),
+      )
+    }
+    pb.add_eq_constraint(eq_terms[:], 25.0)
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 15)
+    assert_true((s.solution.obj_val - 2.045472005812).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 8. bench_sdp_maxcut_4x4 (Rust 0.11.1: iters=6, obj=-9.499999939235)
+  {
+    let s2 = @clarabel.SQRT_2
+    let p = @clarabel.CscMatrix::zeros(10, 10)
+    let q = [
+      -0.875,
+      0.5 * s2,
+      -1.5,
+      0.25 * s2,
+      0.75 * s2,
+      -2.0,
+      0.125 * s2,
+      0.25 * s2,
+      1.0 * s2,
+      -1.375,
+    ]
+    let rows : Array[Int32] = []
+    let cols : Array[Int32] = []
+    let vals : Array[Double] = []
+    for i in 0..<10 {
+      rows.push(i)
+      cols.push(i)
+      vals.push(-1.0)
+    }
+    let diag_cols = [0, 2, 5, 9]
+    for k in 0..<4 {
+      rows.push(10 + k)
+      cols.push(diag_cols[k])
+      vals.push(1.0)
+    }
+    let a = @clarabel.CscMatrix::new_from_triplets(14, 10, rows, cols, vals)
+    let bv = Array::make(14, 0.0)
+    for k in 0..<4 {
+      bv[10 + k] = 1.0
+    }
+    let cones = [@clarabel.PSDTriangleConeT(4), @clarabel.ZeroConeT(4)]
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_eq(s.solution.iterations, 6)
+    assert_true((s.solution.obj_val - -9.499999939235).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 9. bench_sdp_maxcut_6x6 (Rust 0.11.1: iters=6, obj=-5.999999998824)
+  {
+    let edges = [
+      (0, 1, 2.0),
+      (1, 2, 2.0),
+      (2, 0, 2.0),
+      (3, 4, 3.0),
+      (4, 5, 3.0),
+      (5, 3, 3.0),
+      (0, 3, 1.5),
+      (1, 4, 1.5),
+      (2, 5, 1.5),
+    ]
+    let res = @clarabel.solve_max_cut_sdp(6, edges[:])
+    assert_eq(res.status, @clarabel.SolverStatus::Solved)
+    assert_eq(res.iterations, 6)
+    // Half edge weight sum = 0.5 * (6 + 9 + 4.5) = 9.75 => sdp_upper_bound = 9.75 - (-6.0) = 15.75
+    assert_true((res.sdp_upper_bound - 15.75).abs() <= 1.0e-7)
+    assert_true(res.certificate.is_certified)
+  }
+
+  // 10. bench_parametric_frontier_10pt (Rust 0.11.1: tot_iters=86, last_obj=+0.071573028320)
+  let returns = [0.11, 0.13, 0.06, 0.035, 0.075]
+  let risk_factor = [
+    [0.14, 0.17, 0.05, -0.02, 0.02],
+    [0.10, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.14, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.05, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.03, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.12],
+  ]
+  let gammas = [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0, 1.5, 2.5, 4.0]
+  let frontier = @clarabel.sweep_markowitz_frontier(
+    returns[:],
+    risk_factor[:],
+    gammas[:],
+    max_weight=0.5,
+  )
+  assert_eq(frontier.length(), 10)
+  let mut tot_iters = 0
+  for pt in frontier {
+    assert_eq(pt.status, @clarabel.SolverStatus::Solved)
+    tot_iters += pt.iterations
+  }
+  assert_eq(tot_iters, 86)
+  let last = frontier[9]
+  let last_obj = -last.expected_return + 4.0 * last.volatility
+  assert_true((last_obj - 0.071573028320).abs() <= 1.0e-7)
+}
