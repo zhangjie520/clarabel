@@ -1,0 +1,7 @@
+import {
+  "zhangjie520/clarabel",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+
+pkgtype(kind: "foreign_library")

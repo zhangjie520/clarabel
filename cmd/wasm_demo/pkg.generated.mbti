@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhangjie520/clarabel/cmd/wasm_demo"
+
+// Values
+pub fn input_push_byte(Int32) -> Unit
+
+pub fn input_reset() -> Unit
+
+pub fn output_byte_at(Int32) -> Int32
+
+pub fn solve_request() -> Int32
+
+pub fn wasm_version() -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
