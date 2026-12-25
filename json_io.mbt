@@ -298,6 +298,22 @@ fn parse_settings_json(j : Json) -> DefaultSettings raise SolverError {
     Some(v) => s.input_sparse_dropzeros = json_to_bool(v)
     None => ()
   }
+  match m.get("chordal_decomposition_enable") {
+    Some(v) => s.chordal_decomposition_enable = json_to_bool(v)
+    None => ()
+  }
+  match m.get("chordal_decomposition_merge_method") {
+    Some(v) => s.chordal_decomposition_merge_method = json_to_string(v)
+    None => ()
+  }
+  match m.get("chordal_decomposition_compact") {
+    Some(v) => s.chordal_decomposition_compact = json_to_bool(v)
+    None => ()
+  }
+  match m.get("chordal_decomposition_complete_dual") {
+    Some(v) => s.chordal_decomposition_complete_dual = json_to_bool(v)
+    None => ()
+  }
   if s.time_limit >= @double.max_value * 0.999999 {
     s.time_limit = @double.infinity
   }
@@ -481,6 +497,22 @@ fn settings_to_json(settings : DefaultSettings) -> Json {
   )
   m.set("presolve_enable", Json::boolean(s.presolve_enable))
   m.set("input_sparse_dropzeros", Json::boolean(s.input_sparse_dropzeros))
+  m.set(
+    "chordal_decomposition_enable",
+    Json::boolean(s.chordal_decomposition_enable),
+  )
+  m.set(
+    "chordal_decomposition_merge_method",
+    Json::string(s.chordal_decomposition_merge_method),
+  )
+  m.set(
+    "chordal_decomposition_compact",
+    Json::boolean(s.chordal_decomposition_compact),
+  )
+  m.set(
+    "chordal_decomposition_complete_dual",
+    Json::boolean(s.chordal_decomposition_complete_dual),
+  )
   Json::object(m)
 }
 

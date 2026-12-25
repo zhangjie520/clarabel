@@ -476,9 +476,44 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
     self.info.record_status(self.settings)
   }
   self.info.post_process(self.residuals, self.settings)
-  self.solution.post_process(self.data, self.variables, self.info)
+  self.solution.post_process(
+    self.data,
+    self.variables,
+    self.info,
+    self.settings,
+  )
   self.info.solve_time = @bench.monotonic_clock_end(solve_start) * 1.0e-6
   self.solution.solve_time = self.info.solve_time
+}
+
+///|
+/// Return read-only summary statistics about sparse SDP chordal decomposition
+/// applied when constructing this solver.
+pub fn DefaultSolver::chordal_summary(self : DefaultSolver) -> ChordalSummary {
+  match self.data.chordal_info {
+    Some(ci) => ci.summary(self.data.n, self.data.m)
+    None => {
+      let mut psd_cnt = 0
+      for c in self.data.cones {
+        match c {
+          PSDTriangleConeT(_) => psd_cnt += 1
+          _ => ()
+        }
+      }
+      {
+        is_decomposed: false,
+        init_psd_cones: psd_cnt,
+        decomposable_psd_cones: 0,
+        premerge_psd_cones: psd_cnt,
+        final_psd_cones: psd_cnt,
+        original_n: self.data.n,
+        original_m: self.data.m,
+        decomposed_n: self.data.n,
+        decomposed_m: self.data.m,
+        clique_dims: [],
+      }
+    }
+  }
 }
 
 ///|
@@ -488,6 +523,9 @@ fn DefaultSolver::check_data_update_allowed(
   if self.data.is_presolved() {
     raise DataUpdateError::PresolveIsActive
   }
+  if self.data.is_chordal_decomposed() {
+    raise DataUpdateError::ChordalDecompositionIsActive
+  }
   if self.data.is_dropped_zeros() {
     raise DataUpdateError::DroppedStructuralZeros
   }
@@ -495,7 +533,9 @@ fn DefaultSolver::check_data_update_allowed(
 
 ///|
 pub fn DefaultSolver::is_data_update_allowed(self : DefaultSolver) -> Bool {
-  !self.data.is_presolved() && !self.data.is_dropped_zeros()
+  !self.data.is_presolved() &&
+  !self.data.is_chordal_decomposed() &&
+  !self.data.is_dropped_zeros()
 }
 
 ///|
