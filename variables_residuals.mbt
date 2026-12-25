@@ -15,6 +15,7 @@ pub struct DefaultProblemData {
   priv mut normq : Double?
   priv mut normb : Double?
   priv presolver : Presolver?
+  priv chordal_info : ChordalInfo?
   priv dropped_zeros : Int32
 }
 
@@ -28,8 +29,8 @@ pub fn DefaultProblemData::new(
   settings : DefaultSettings,
 ) -> DefaultProblemData {
   let cones_collapsed = collapse_cones(cones)
-  let p_new = if !p.is_triu() { p.to_triu() } else { p.copy() }
-  let q_new = q.to_owned()
+  let mut p_new = if !p.is_triu() { p.to_triu() } else { p.copy() }
+  let mut q_new = q.to_owned()
   let mut a_new = a.copy()
   let mut b_new = b.to_owned()
   let mut cones_new = cones_collapsed
@@ -43,6 +44,29 @@ pub fn DefaultProblemData::new(
     }
     None => ()
   }
+  let mut dropped_zeros = 0
+  if settings.input_sparse_dropzeros {
+    dropped_zeros += p_new.dropzeros() + a_new.dropzeros()
+  }
+  let chordal_info = ChordalInfo::try_new(
+    a_new,
+    b_new[:],
+    cones_new[:],
+    settings,
+  )
+  match chordal_info {
+    Some(ci) => {
+      let (cp, cq, ca, cb, cc) = ci.decomp_augment(
+        p_new, q_new, a_new, b_new, settings,
+      )
+      p_new = cp
+      q_new = cq
+      a_new = ca
+      b_new = cb
+      cones_new = cc
+    }
+    None => ()
+  }
   let infbound = get_infinity()
   for i in 0..<b_new.length() {
     if b_new[i] > infbound {
@@ -51,10 +75,6 @@ pub fn DefaultProblemData::new(
   }
   let m = a_new.nrows()
   let n = a_new.ncols()
-  let mut dropped_zeros = 0
-  if settings.input_sparse_dropzeros {
-    dropped_zeros += p_new.dropzeros() + a_new.dropzeros()
-  }
   let equilibration = DefaultEquilibrationData::new(n, m)
   let normq = Some(vec_norm_inf(q_new[:]))
   let normb = Some(vec_norm_inf(b_new[:]))
@@ -70,6 +90,7 @@ pub fn DefaultProblemData::new(
     normq,
     normb,
     presolver,
+    chordal_info,
     dropped_zeros,
   }
 }
@@ -112,6 +133,11 @@ fn DefaultProblemData::clear_normb(self : DefaultProblemData) -> Unit {
 ///|
 fn DefaultProblemData::is_presolved(self : DefaultProblemData) -> Bool {
   self.presolver is Some(_)
+}
+
+///|
+fn DefaultProblemData::is_chordal_decomposed(self : DefaultProblemData) -> Bool {
+  self.chordal_info is Some(_)
 }
 
 ///|
@@ -754,6 +780,7 @@ fn DefaultSolution::post_process(
   data : DefaultProblemData,
   variables : DefaultVariables,
   info : DefaultInfo,
+  settings : DefaultSettings,
 ) -> Unit {
   self.status = info.status
   let is_infeasible = info.status.is_infeasible()
@@ -768,20 +795,24 @@ fn DefaultSolution::post_process(
   self.r_prim = info.res_primal
   self.r_dual = info.res_dual
   variables.unscale(data, is_infeasible)
+  let eff_vars = match data.chordal_info {
+    Some(ci) => ci.decomp_reverse(variables, data.cones, settings)
+    None => variables
+  }
   match data.presolver {
-    Some(ps) => ps.reverse_presolve(self, variables.x, variables.s, variables.z)
+    Some(ps) => ps.reverse_presolve(self, eff_vars.x, eff_vars.s, eff_vars.z)
     None => {
       slice_copy_from(
         MutSlice::from_array(self.x),
-        MutSlice::from_array(variables.x),
+        MutSlice::from_array(eff_vars.x),
       )
       slice_copy_from(
         MutSlice::from_array(self.z),
-        MutSlice::from_array(variables.z),
+        MutSlice::from_array(eff_vars.z),
       )
       slice_copy_from(
         MutSlice::from_array(self.s),
-        MutSlice::from_array(variables.s),
+        MutSlice::from_array(eff_vars.s),
       )
     }
   }

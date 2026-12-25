@@ -422,6 +422,37 @@ fn DenseCholesky::logdet(self : DenseCholesky) -> Double {
 }
 
 ///|
+/// Solve (L * L^T) * X = B in-place on column-major B (n x nrhs).
+fn DenseCholesky::solve_mat(self : DenseCholesky, b : DenseMat) -> Unit {
+  let n = self.n
+  let nrhs = b.ncols
+  let ldata = self.l.data
+  let bdata = b.data
+  for col in 0..<nrhs {
+    let bcol = col * n
+    // Forward substitution: L * y = b
+    for i in 0..<n {
+      let mut sum = bdata[bcol + i]
+      for k in 0..<i {
+        sum -= ldata[k * n + i] * bdata[bcol + k]
+      }
+      bdata[bcol + i] = sum / ldata[i * n + i]
+    }
+    // Backward substitution: L^T * x = y
+    let mut i = n - 1
+    while i >= 0 {
+      let mut sum = bdata[bcol + i]
+      let icol = i * n
+      for k in (i + 1)..<n {
+        sum -= ldata[icol + k] * bdata[bcol + k]
+      }
+      bdata[bcol + i] = sum / ldata[icol + i]
+      i -= 1
+    }
+  }
+}
+
+///|
 /// Cyclic Jacobi eigenvalue solver for real symmetric n x n matrices.
 /// Writes sorted ascending eigenvalues into `lambda`.
 priv struct DenseEig {
@@ -756,6 +787,53 @@ fn DenseSVD::factor(self : DenseSVD, a : DenseMat) -> Unit {
     let ccol = c * n
     for r in 0..<n {
       vtdata[r * n + c] = vw[ccol + r]
+    }
+  }
+}
+
+///|
+/// Minimum-norm pseudoinverse solve A^+ * B in-place on column-major B (n x nrhs)
+/// using a previously computed SVD A = U * diag(s) * V^T.
+fn DenseSVD::solve_pinv_mat(self : DenseSVD, b : DenseMat) -> Unit {
+  let n = self.n
+  let nrhs = b.ncols
+  if n == 0 || nrhs == 0 {
+    return
+  }
+  let s = self.s
+  let udata = self.u.data
+  let vtdata = self.vt.data
+  let bdata = b.data
+  let mut smax = 0.0
+  for i in 0..<n {
+    if s[i] > smax {
+      smax = s[i]
+    }
+  }
+  let tol = n.to_double() * EPSILON * smax
+  let tmp = Array::make(n, 0.0)
+  for col in 0..<nrhs {
+    let bcol = col * n
+    for j in 0..<n {
+      if s[j] > tol {
+        let ucol = j * n
+        let mut dot = 0.0
+        for r in 0..<n {
+          dot += udata[ucol + r] * bdata[bcol + r]
+        }
+        tmp[j] = dot / s[j]
+      } else {
+        tmp[j] = 0.0
+      }
+    }
+    for r in 0..<n {
+      let mut sum = 0.0
+      let rcol = r * n
+      for j in 0..<n {
+        // V[r, j] = Vt[j, r] = vtdata[r * n + j]
+        sum += vtdata[rcol + j] * tmp[j]
+      }
+      bdata[bcol + r] = sum
     }
   }
 }

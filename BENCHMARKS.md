@@ -11,7 +11,7 @@ This report documents an apples-to-apples **accuracy**, **iteration-count parity
 - **Platform**: Apple Silicon macOS (single-threaded execution, default Clarabel tolerances `tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`)
 - **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2` locally; CI verified on `moonc v1.0.0-rc3` across Linux, macOS, and Windows)
 - **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build, single-threaded QDLDL)
-- **Benchmarks Covered**: **18 industrial sparse conic benchmarks** + **2 parsed file-format oracle checks (QPS & SDPA `.dat-s`) = 20 total parity problems** spanning all **7 supported cones** (**Zero**, **Nonnegative**, **SOC**, **Exponential**, **Power**, **GenPower**, **PSD**) plus **Parametric Hot-Update Sweeps** (Markowitz Frontier & 12-Step LQR-MPC).
+- **Benchmarks Covered**: **22 industrial sparse conic benchmarks** (including 4 Sparse SDP Chordal Decomposition benchmarks up to `100×100` PSD) + **2 parsed file-format oracle checks (QPS & SDPA `.dat-s`) = 24 total parity problems** spanning all **7 supported cones** (**Zero**, **Nonnegative**, **SOC**, **Exponential**, **Power**, **GenPower**, **PSD**) plus **Parametric Hot-Update Sweeps** (Markowitz Frontier & 12-Step LQR-MPC).
 
 Reproduce locally:
 
@@ -82,8 +82,14 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 | `bench_genpowercone_pnorm_8` *(8×4D)* | `138.61 µs ± 6.50 µs` | **`266.92 µs ± 2.86 µs`** | **1.93×** | `681.77 µs ± 13.7 µs` | `412.42 µs ± 4.02 µs` |
 | `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs ± 9.63 µs` | **`325.96 µs ± 3.38 µs`** | **1.21×** | `799.88 µs ± 2.50 µs` | `913.78 µs ± 56.7 µs` |
 | `bench_mpc_parametric_12step` *(10 solves)* | `837.77 µs ± 21.6 µs` | **`1.11 ms ± 42.2 µs`** | **1.32×** | `2.78 ms ± 154 µs` | `2.80 ms ± 22.9 µs` |
+| `bench_sdp_dense_chain_n30` *(30×30 dense, chordal=off)* | `43.45 ms ± 1.90 ms` | `211.99 ms ± 6.78 ms` | `4.88×` | — | — |
+| `bench_sdp_chordal_chain_n30` *(30×30, **176.7× speedup!**)* | `1.17 ms ± 83 µs` | **`1.20 ms ± 7.85 µs`** | **1.02×** | **`2.50 ms ± 20.7 µs`** | `2.40 ms ± 75.7 µs` |
+| `bench_sdp_chordal_ladder_n60` *(60×60 power-grid SDP)* | `1.87 ms ± 62 µs` | **`1.98 ms ± 39.9 µs`** | **1.06×** | **`4.21 ms ± 82.3 µs`** | `3.88 ms ± 49.1 µs` |
+| `bench_sdp_chordal_chain_n100` *(100×100 PSD, 5,050 svec)* | `4.12 ms ± 58 µs` | **`4.42 ms ± 255 µs`** | **1.07×** | **`9.22 ms ± 518 µs`** | `8.35 ms ± 78.6 µs` |
 
 ### Highlights
+
+- **Sparse SDP Chordal Decomposition Breakthrough (`176.7×` Speedup & `1.02×–1.07×` of Rust up to `100×100` PSD!)**: Pure-MoonBit Chordal Decomposition (`chordal.mbt`: AMD + symbolic QDLDL elimination tree + Habib-Stacho clique-graph merge + compact decomposition + Vandenberghe-Andersen dual PSD completion) collapses a `30×30` sparse SDP from `211.99 ms` down to **`1.20 ms` (`176.7×` faster, `1.02×` of Rust!)** and solves a **`100×100` SDP (`5,050` svec rows) in `4.42 ms` Native (`1.07×` of Rust) and `9.22 ms` inside pure WebAssembly**!
 
 - **Beats or Matches Rust `Clarabel.rs v0.11.1` on Pure-MoonBit Native**: On `bench_sdp_maxcut_4x4` (**0.90×**) and `bench_qp_3x3_full_solve` (**0.94×**), zero-FFI pure MoonBit runs **faster than Rust**, while `bench_sdp_maxcut_6x6` (**1.06×**), `bench_sparse_lp_n200` (**1.14×**), `bench_sparse_socp_portfolio_10d` (**1.16×**), `bench_sdp_mobius_8x8` (**1.21×**), `bench_sparse_lp_n600` (**1.22×**), `bench_tridiag_qp_n300` (**1.23×**), and `bench_mpc_parametric_12step` (**1.32×**) all sit within **`1.06× – 1.32×`** of Rust release binaries — with **zero LAPACK/BLAS/C FFI**.
 - **Real-Time Browser WebAssembly**: Every single small-to-medium conic problem (including **8×8 Möbius Max-Cut SDP at 799.9 µs**, **10×3D PowerCone at 601.9 µs**, and **8×4D GenPowerCone at 681.8 µs**) solves in **under 1 millisecond** inside pure WebAssembly. A 12-step receding-horizon LQR-MPC QP runs at **`278 µs` per control step (>3,500 Hz)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.53 ms`**.

@@ -232,6 +232,7 @@ pub suberror SparseFormatError {
 pub suberror DataUpdateError {
   PresolveIsActive
   DroppedStructuralZeros
+  ChordalDecompositionIsActive
   BadFormat(SparseFormatError)
 }
 
@@ -286,6 +287,10 @@ pub(all) struct DefaultSettings {
   mut iterative_refinement_stop_ratio : Double
   mut presolve_enable : Bool
   mut input_sparse_dropzeros : Bool
+  mut chordal_decomposition_enable : Bool
+  mut chordal_decomposition_merge_method : String
+  mut chordal_decomposition_compact : Bool
+  mut chordal_decomposition_complete_dual : Bool
 }
 
 ///|
@@ -329,6 +334,10 @@ pub fn DefaultSettings::default() -> DefaultSettings {
     iterative_refinement_stop_ratio: 5.0,
     presolve_enable: true,
     input_sparse_dropzeros: false,
+    chordal_decomposition_enable: true,
+    chordal_decomposition_merge_method: "clique_graph",
+    chordal_decomposition_compact: true,
+    chordal_decomposition_complete_dual: true,
   }
 }
 
@@ -373,6 +382,10 @@ pub fn DefaultSettings::copy(self : DefaultSettings) -> DefaultSettings {
     iterative_refinement_stop_ratio: self.iterative_refinement_stop_ratio,
     presolve_enable: self.presolve_enable,
     input_sparse_dropzeros: self.input_sparse_dropzeros,
+    chordal_decomposition_enable: self.chordal_decomposition_enable,
+    chordal_decomposition_merge_method: self.chordal_decomposition_merge_method,
+    chordal_decomposition_compact: self.chordal_decomposition_compact,
+    chordal_decomposition_complete_dual: self.chordal_decomposition_complete_dual,
   }
 }
 
@@ -397,6 +410,14 @@ pub fn DefaultSettings::validate(
   }
   if self.max_step_fraction <= 0.0 || self.max_step_fraction >= 1.0 {
     raise SolverError::SettingsError("max_step_fraction must be in (0, 1)")
+  }
+  match self.chordal_decomposition_merge_method {
+    "none" | "parent_child" | "clique_graph" => ()
+    _ =>
+      raise SolverError::SettingsError(
+        "Bad field value: chordal_decomposition_merge_method=" +
+        self.chordal_decomposition_merge_method,
+      )
   }
 }
 
@@ -436,6 +457,44 @@ pub fn DefaultSettings::validate_as_update(
       "Immutable setting: input_sparse_dropzeros",
     )
   }
+  if self.chordal_decomposition_enable != prev.chordal_decomposition_enable {
+    raise SolverError::SettingsError(
+      "Immutable setting: chordal_decomposition_enable",
+    )
+  }
+  if self.chordal_decomposition_merge_method !=
+    prev.chordal_decomposition_merge_method {
+    raise SolverError::SettingsError(
+      "Immutable setting: chordal_decomposition_merge_method",
+    )
+  }
+  if self.chordal_decomposition_compact != prev.chordal_decomposition_compact {
+    raise SolverError::SettingsError(
+      "Immutable setting: chordal_decomposition_compact",
+    )
+  }
+  if self.chordal_decomposition_complete_dual !=
+    prev.chordal_decomposition_complete_dual {
+    raise SolverError::SettingsError(
+      "Immutable setting: chordal_decomposition_complete_dual",
+    )
+  }
+}
+
+///|
+/// Read-only summary of sparse SDP chordal decomposition applied by `DefaultSolver`.
+#derive(Debug)
+pub(all) struct ChordalSummary {
+  is_decomposed : Bool
+  init_psd_cones : Int32
+  decomposable_psd_cones : Int32
+  premerge_psd_cones : Int32
+  final_psd_cones : Int32
+  original_n : Int32
+  original_m : Int32
+  decomposed_n : Int32
+  decomposed_m : Int32
+  clique_dims : Array[Int32]
 }
 
 ///|

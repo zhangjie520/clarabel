@@ -85,6 +85,7 @@ pub fn verify_solution(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double
 pub suberror DataUpdateError {
   PresolveIsActive
   DroppedStructuralZeros
+  ChordalDecompositionIsActive
   BadFormat(SparseFormatError)
 }
 
@@ -134,6 +135,20 @@ pub(all) struct CertificateReport {
   is_certified : Bool
 }
 pub fn CertificateReport::summary(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct ChordalSummary {
+  is_decomposed : Bool
+  init_psd_cones : Int32
+  decomposable_psd_cones : Int32
+  premerge_psd_cones : Int32
+  final_psd_cones : Int32
+  original_n : Int32
+  original_m : Int32
+  decomposed_n : Int32
+  decomposed_m : Int32
+  clique_dims : Array[Int32]
+}
 
 #derive(@debug.Debug)
 pub(all) struct CobbDouglasResult {
@@ -326,6 +341,10 @@ pub(all) struct DefaultSettings {
   mut iterative_refinement_stop_ratio : Double
   mut presolve_enable : Bool
   mut input_sparse_dropzeros : Bool
+  mut chordal_decomposition_enable : Bool
+  mut chordal_decomposition_merge_method : String
+  mut chordal_decomposition_compact : Bool
+  mut chordal_decomposition_complete_dual : Bool
 }
 pub fn DefaultSettings::copy(Self) -> Self
 pub fn DefaultSettings::default() -> Self
@@ -354,6 +373,7 @@ pub struct DefaultSolver {
   solution : DefaultSolution
   // private fields
 }
+pub fn DefaultSolver::chordal_summary(Self) -> ChordalSummary
 pub fn DefaultSolver::from_json_str(String, settings? : DefaultSettings) -> Self raise SolverError
 pub fn DefaultSolver::is_data_update_allowed(Self) -> Bool
 pub fn DefaultSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], DefaultSettings) -> Self raise SolverError
