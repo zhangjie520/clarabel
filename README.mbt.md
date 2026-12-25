@@ -66,7 +66,7 @@ It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`*
 ### 1. Run Verification & Real-World CLI Showcase
 
 ```bash
-# Strict 0-warning check and all 95 tests across wasm, wasm-gc, js, native (--release)
+# Strict 0-warning check and all 97 tests across wasm, wasm-gc, js, native (--release)
 moon check --deny-warn --target all
 moon test --target all --release
 

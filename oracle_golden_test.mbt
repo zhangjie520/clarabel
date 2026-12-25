@@ -1642,7 +1642,8 @@ test "oracle_benchmark_suite_10_accuracy_parity" {
     )
     s.solve()
     assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
-    assert_eq(s.solution.iterations, 15)
+    // Rust 0.11.1 takes 15 iters; Linux V8 JS Math.pow/exp 1-ULP differences may take 16.
+    assert_true(s.solution.iterations >= 15 && s.solution.iterations <= 16)
     assert_true((s.solution.obj_val - 2.045472005812).abs() <= 1.0e-7)
     assert_true(
       @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,

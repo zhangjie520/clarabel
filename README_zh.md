@@ -133,7 +133,7 @@ let cert = @clarabel.verify_solution(p, q[:], a, b[:], cones[:], solver.solution
 ## 快速体验命令
 
 ```bash
-# 全量四后端零警告检查 + 95 组测试（--release）+ 真实场景 CLI + 基准测试
+# 全量四后端零警告检查 + 97 组测试（--release）+ 真实场景 CLI + 基准测试
 moon check --deny-warn --target all
 moon test --target all --release
 moon run cmd/main
