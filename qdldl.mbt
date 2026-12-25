@@ -395,18 +395,19 @@ fn qdldl_solve_permuted(
 }
 
 ///|
-fn QDLDLFactorisation::solve(
+fn QDLDLFactorisation::solve_into(
   self : QDLDLFactorisation,
-  b : Array[Double],
+  dst : Array[Double],
+  src : Array[Double],
 ) -> Unit {
   if self.is_symbolic {
     abort("Cannot solve with symbolic-only QDLDL factorisation")
   }
-  let n = b.length()
+  let n = src.length()
   let tmp = self.workspace.fwork
   let perm = self.perm
   for i in 0..<n {
-    tmp[i] = b[perm[i]]
+    tmp[i] = src[perm[i]]
   }
   qdldl_solve_permuted(
     n,
@@ -417,7 +418,37 @@ fn QDLDLFactorisation::solve(
     tmp,
   )
   for i in 0..<n {
-    b[perm[i]] = tmp[i]
+    dst[perm[i]] = tmp[i]
+  }
+}
+
+///|
+fn QDLDLFactorisation::solve_add_into(
+  self : QDLDLFactorisation,
+  dst : Array[Double],
+  base : Array[Double],
+  rhs : Array[Double],
+) -> Unit {
+  if self.is_symbolic {
+    abort("Cannot solve with symbolic-only QDLDL factorisation")
+  }
+  let n = rhs.length()
+  let tmp = self.workspace.fwork
+  let perm = self.perm
+  for i in 0..<n {
+    tmp[i] = rhs[perm[i]]
+  }
+  qdldl_solve_permuted(
+    n,
+    self.l.colptr,
+    self.l.rowval,
+    self.l.nzval,
+    self.dinv,
+    tmp,
+  )
+  for i in 0..<n {
+    let pi = perm[i]
+    dst[pi] = base[pi] + tmp[i]
   }
 }
 

@@ -1752,3 +1752,416 @@ test "oracle_benchmark_suite_10_accuracy_parity" {
   let last_obj = -last.expected_return + 4.0 * last.volatility
   assert_true((last_obj - 0.071573028320).abs() <= 1.0e-7)
 }
+
+///|
+test "oracle_benchmark_suite_extended_10_plus_parsers_parity" {
+  // Cases 11-18 match `compare_all_18_oracle.py` against upstream Rust `Clarabel.rs v0.11.1`,
+  // plus Cases 19-20 verifying end-to-end parsed QPS (`parse_mps`) and SDPA (`parse_sdpa`) parity.
+
+  // 11. bench_sparse_lp_n600 (Rust 0.11.1: iters=11, obj=-174.845692608386)
+  {
+    let n = 600
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for i in 0..<n {
+      let ci = @math.sin(0.17 * i.to_double()) -
+        0.35 * @math.cos(0.05 * i.to_double())
+      pb.set_linear_term(i, ci)
+      pb.add_box_bounds(i, Some(0.0), Some(2.0))
+    }
+    for i in 0..<(n - 2) {
+      pb.add_le_constraint([(i, 1.0), (i + 1, 0.5), (i + 2, 0.25)][:], 1.8)
+    }
+    for g in 0..<15 {
+      let terms = Array::makei(40, fn(k) { (g * 40 + k, 1.0) })
+      pb.add_eq_constraint(terms[:], 15.0)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((s.solution.iterations - 11).abs() <= 1)
+    assert_true((s.solution.obj_val - -174.845692608386).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 12. bench_tridiag_qp_n300 (Rust 0.11.1: iters=9, obj=-147.751817673103)
+  {
+    let n = 300
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for i in 0..<n {
+      pb.add_quad_term(i, i, 4.0 + 0.01 * (i % 7).to_double())
+      if i + 1 < n {
+        pb.add_quad_term(i, i + 1, -1.0)
+      }
+      let qi = -2.0 * @math.sin(0.11 * i.to_double()) +
+        0.5 * @math.cos(0.07 * i.to_double())
+      pb.set_linear_term(i, qi)
+      pb.add_box_bounds(i, Some(-1.0), Some(1.0))
+    }
+    for g in 0..<5 {
+      let terms = Array::makei(60, fn(k) { (g * 60 + k, 1.0) })
+      pb.add_eq_constraint(terms[:], 5.0)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((s.solution.iterations - 9).abs() <= 1)
+    assert_true((s.solution.obj_val - -147.751817673103).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 13. bench_lasso_qp_n150 (Rust 0.11.1: iters=10, obj=+4.471242798206)
+  {
+    let d = 60
+    let m_obs = 30
+    let n = 2 * d + m_obs
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for i in 0..<m_obs {
+      pb.add_quad_term(2 * d + i, 2 * d + i, 1.0)
+    }
+    for j in 0..<d {
+      pb.set_linear_term(d + j, 0.25)
+      pb.add_le_constraint([(j, 1.0), (d + j, -1.0)][:], 0.0)
+      pb.add_le_constraint([(j, -1.0), (d + j, -1.0)][:], 0.0)
+    }
+    for i in 0..<m_obs {
+      let terms : Array[(Int32, Double)] = []
+      for s in 0..<6 {
+        let j = (i * 7 + s * 11) % d
+        let fij = @math.sin(
+          0.31 * (i + 1).to_double() + 0.73 * (j + 1).to_double(),
+        )
+        terms.push((j, fij))
+      }
+      terms.push((2 * d + i, -1.0))
+      let yi = 1.5 * @math.cos(0.41 * i.to_double()) -
+        0.8 * @math.sin(0.23 * i.to_double())
+      pb.add_eq_constraint(terms[:], yi)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((s.solution.iterations - 10).abs() <= 1)
+    assert_true((s.solution.obj_val - 4.471242798206).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 14. bench_huber_qp_n106 (Rust 0.11.1: iters=9, obj=+48.457357329317)
+  {
+    let d = 6
+    let m_obs = 50
+    let n = d + 2 * m_obs
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for j in 0..<d {
+      pb.add_quad_term(j, j, 0.01)
+    }
+    for i in 0..<m_obs {
+      pb.add_quad_term(d + i, d + i, 1.0)
+      pb.set_linear_term(d + m_obs + i, 1.0)
+      let yi = 2.0 * @math.sin(0.29 * i.to_double()) +
+        (if i % 10 == 0 { 4.0 } else { 0.0 })
+      let t1 : Array[(Int32, Double)] = []
+      let t2 : Array[(Int32, Double)] = []
+      for j in 0..<d {
+        let fij = @math.cos(0.19 * ((i + 1) * (j + 1)).to_double())
+        t1.push((j, fij))
+        t2.push((j, -fij))
+      }
+      t1.push((d + i, -1.0))
+      t1.push((d + m_obs + i, -1.0))
+      t2.push((d + i, -1.0))
+      t2.push((d + m_obs + i, -1.0))
+      pb.add_le_constraint(t1[:], yi)
+      pb.add_le_constraint(t2[:], -yi)
+      pb.add_ge_constraint([(d + m_obs + i, 1.0)][:], 0.0)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((s.solution.iterations - 9).abs() <= 1)
+    assert_true((s.solution.obj_val - 48.457357329317).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 15. bench_logreg_expcone_25 (Rust 0.11.1: iters=8, obj=+0.431440878332)
+  {
+    let m_obs = 25
+    let d = 3
+    let n = d + 1 + 3 * m_obs
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for j in 0..<d {
+      pb.add_quad_term(j, j, 0.2)
+    }
+    for i in 0..<m_obs {
+      let t_idx = d + 1 + i
+      let u_idx = d + 1 + m_obs + i
+      let v_idx = d + 1 + 2 * m_obs + i
+      pb.set_linear_term(t_idx, 1.0 / m_obs.to_double())
+      let yi = if i % 2 == 0 { 1.0 } else { -1.0 }
+      let x0 = yi * (0.8 + 0.3 * @math.sin(0.5 * i.to_double()))
+      let x1 = yi * (0.5 + 0.4 * @math.cos(0.7 * i.to_double()))
+      let x2 = 0.3 * @math.sin(1.1 * i.to_double())
+      pb.add_cone_block(
+        [[(t_idx, 1.0)], [], [(u_idx, -1.0)]][:],
+        [0.0, 1.0, 0.0][:],
+        @clarabel.ExponentialConeT,
+      )
+      pb.add_cone_block(
+        [
+          [(0, yi * x0), (1, yi * x1), (2, yi * x2), (d, yi), (t_idx, 1.0)],
+          [],
+          [(v_idx, -1.0)],
+        ][:],
+        [0.0, 1.0, 0.0][:],
+        @clarabel.ExponentialConeT,
+      )
+      pb.add_le_constraint([(u_idx, 1.0), (v_idx, 1.0)][:], 1.0)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((s.solution.iterations - 8).abs() <= 1)
+    assert_true((s.solution.obj_val - 0.431440878332).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 16. bench_genpowercone_pnorm_8 (Rust 0.11.1: iters=12, obj=+9.454984582649)
+  {
+    let k = 8
+    let n = 4 * k
+    let pb = @clarabel.ProblemBuilder::new(n)
+    let eq_terms : Array[(Int32, Double)] = []
+    for i in 0..<k {
+      pb.set_linear_term(4 * i, 1.0 + 0.1 * i.to_double())
+      pb.set_linear_term(4 * i + 1, 1.2)
+      pb.set_linear_term(4 * i + 2, 0.9)
+      pb.add_cone_block(
+        [
+          [(4 * i, -1.0)],
+          [(4 * i + 1, -1.0)],
+          [(4 * i + 2, -1.0)],
+          [(4 * i + 3, -1.0)],
+        ][:],
+        [0.0, 0.0, 0.0, 0.0][:],
+        @clarabel.GenPowerConeT([0.4, 0.35, 0.25], 1),
+      )
+      eq_terms.push((4 * i + 3, (i + 1).to_double()))
+    }
+    pb.add_eq_constraint(eq_terms[:], 20.0)
+    let (p, q, a, bv, cones) = pb.build()
+    let s = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    // Allow +-1 iter for cross-platform JS/libm Math.pow/exp 1-ULP differences
+    assert_true((s.solution.iterations - 12).abs() <= 1)
+    assert_true((s.solution.obj_val - 9.454984582649).abs() <= 1.0e-6)
+    assert_true(
+      @clarabel.verify_solution(p, q[:], a, bv[:], cones[:], s.solution).is_certified,
+    )
+  }
+
+  // 17. bench_sdp_mobius_8x8 (Rust 0.11.1: iters=6, obj=-5.628427121738)
+  {
+    let edges : Array[(Int32, Int32, Double)] = []
+    for i in 0..<8 {
+      edges.push((i, (i + 1) % 8, 1.0))
+    }
+    for i in 0..<4 {
+      edges.push((i, i + 4, 1.4))
+    }
+    let res = @clarabel.solve_max_cut_sdp(8, edges[:])
+    assert_eq(res.status, @clarabel.SolverStatus::Solved)
+    assert_eq(res.iterations, 6)
+    // Half edge weight sum = 0.5 * (8*1.0 + 4*1.4) = 6.8 => sdp_upper_bound = 6.8 - (-5.628427121738)
+    assert_true((res.sdp_upper_bound - 12.428427121738).abs() <= 1.0e-6)
+    assert_true(res.certificate.is_certified)
+  }
+
+  // 18. bench_mpc_parametric_12step (Rust 0.11.1: tot_iters=66, last_obj=+2.162222068613)
+  {
+    let h = 12
+    let n = 2 * (h + 1) + h
+    let pb = @clarabel.ProblemBuilder::new(n)
+    for t in 0..<h {
+      pb.add_quad_term(2 * t, 2 * t, 10.0)
+      pb.add_quad_term(2 * t + 1, 2 * t + 1, 2.0)
+      pb.add_quad_term(2 * (h + 1) + t, 2 * (h + 1) + t, 0.5)
+    }
+    pb.add_quad_term(2 * h, 2 * h, 20.0)
+    pb.add_quad_term(2 * h + 1, 2 * h + 1, 4.0)
+    pb.add_eq_constraint([(0, 1.0)][:], 1.0)
+    pb.add_eq_constraint([(1, 1.0)][:], -0.5)
+    for t in 0..<h {
+      let u_idx = 2 * (h + 1) + t
+      pb.add_eq_constraint(
+        [(2 * (t + 1), 1.0), (2 * t, -1.0), (2 * t + 1, -0.2), (u_idx, -0.02)][:],
+        0.0,
+      )
+      pb.add_eq_constraint(
+        [(2 * (t + 1) + 1, 1.0), (2 * t + 1, -0.95), (u_idx, -0.2)][:],
+        0.0,
+      )
+    }
+    for t in 1..<=h {
+      pb.add_le_constraint([(2 * t + 1, 1.0)][:], 2.0)
+      pb.add_le_constraint([(2 * t + 1, -1.0)][:], 2.0)
+    }
+    for t in 0..<h {
+      let u_idx = 2 * (h + 1) + t
+      pb.add_le_constraint([(u_idx, 1.0)][:], 1.5)
+      pb.add_le_constraint([(u_idx, -1.0)][:], 1.5)
+    }
+    let (p, q, a, bv, cones) = pb.build()
+    let ps = @clarabel.ParametricSolver::new(p, q[:], a, bv[:], cones[:])
+    let init_states = [
+      (1.0, -0.5),
+      (0.9, -0.3),
+      (0.8, -0.1),
+      (0.6, 0.1),
+      (0.4, 0.2),
+      (-0.5, 0.4),
+      (-0.8, 0.2),
+      (-1.0, -0.2),
+      (1.2, -0.6),
+      (0.2, -0.8),
+    ]
+    let updates = init_states.map(fn(st) {
+      @clarabel.ParametricUpdate::for_b_partial(st.0, [0, 1], [st.0, st.1])
+    })
+    let rep = ps.solve_batch(updates[:])
+    assert_eq(rep.solved_count, 10)
+    assert_eq(rep.total_iterations, 66)
+    assert_true((rep.results[9].obj_val - 2.162222068613).abs() <= 1.0e-6)
+  }
+
+  // 19. Parsed QPS oracle parity (Clarabel canonical QP via `parse_mps`)
+  {
+    let qps =
+      #|NAME ORACLE_QPS
+      #|ROWS
+      #| N OBJ
+      #| E SUM1
+      #|COLUMNS
+      #|  X1 OBJ 1.0 SUM1 1.0
+      #|  X2 OBJ 1.0 SUM1 1.0
+      #|RHS
+      #|  B SUM1 1.0
+      #|BOUNDS
+      #| UP BND X1 0.7
+      #| UP BND X2 0.7
+      #|QUADOBJ
+      #|  X1 X1 4.0
+      #|  X2 X1 1.0
+      #|  X2 X2 2.0
+      #|ENDATA
+    let mp = @clarabel.parse_mps(qps)
+    let s = mp.to_solver()
+    s.solve()
+    assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+    assert_true((mp.true_objective(s.solution.obj_val) - 1.88).abs() <= 1.0e-7)
+    assert_true(
+      @clarabel.verify_solution(
+        mp.p,
+        mp.q[:],
+        mp.a,
+        mp.b[:],
+        mp.cones[:],
+        s.solution,
+      ).is_certified,
+    )
+  }
+
+  // 20. Parsed SDPA `.dat-s` oracle parity (C5 Max-Cut SDP via `parse_sdpa`)
+  let sdpa =
+    #|" C5 Max-Cut SDP
+    #|5 = mDIM
+    #|1 = nBLOCK
+    #|5 = bLOCKsTRUCT
+    #|1.0 1.0 1.0 1.0 1.0
+    #|0 1 1 1 0.5
+    #|0 1 2 2 0.5
+    #|0 1 3 3 0.5
+    #|0 1 4 4 0.5
+    #|0 1 5 5 0.5
+    #|0 1 1 2 -0.25
+    #|0 1 2 3 -0.25
+    #|0 1 3 4 -0.25
+    #|0 1 4 5 -0.25
+    #|0 1 1 5 -0.25
+    #|1 1 1 1 1.0
+    #|2 1 2 2 1.0
+    #|3 1 3 3 1.0
+    #|4 1 4 4 1.0
+    #|5 1 5 5 1.0
+  let sp = @clarabel.parse_sdpa(sdpa)
+  let s = sp.to_solver()
+  s.solve()
+  assert_eq(s.solution.status, @clarabel.SolverStatus::Solved)
+  assert_true((s.solution.obj_val - 4.522542485937).abs() <= 1.0e-6)
+  assert_true(
+    @clarabel.verify_solution(
+      sp.p,
+      sp.q[:],
+      sp.a,
+      sp.b[:],
+      sp.cones[:],
+      s.solution,
+    ).is_certified,
+  )
+}

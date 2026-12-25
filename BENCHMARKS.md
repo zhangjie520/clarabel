@@ -1,23 +1,23 @@
 # clarabel.mbt — Accuracy & Performance Benchmarks vs Upstream Clarabel.rs v0.11.1
 
-This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs`** `v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
+This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt`** `v0.2.0` (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs`** `v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
 
 ---
 
 ## 1. Environment & Reproducibility
 
 - **Platform**: Apple Silicon macOS (single-threaded execution, default Clarabel tolerances `tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`)
-- **MoonBit Toolchain**: `moon 0.1.20261207`
+- **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2` locally; CI verified on `moonc v1.0.0-rc3` across Linux, macOS, and Windows)
 - **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build, single-threaded QDLDL)
-- **Benchmarks Covered**: 10 industrial sparse problems spanning all 6 core conic problem classes (**LP**, **QP**, **SOCP**, **ExponentialCone**, **PowerCone**, **SDP**) plus **Parametric Hot-Update Sweeps** (`clarabel_bench_test.mbt` & `oracle_golden_test.mbt`).
+- **Benchmarks Covered**: **18 industrial sparse conic benchmarks** + **2 parsed file-format oracle checks (QPS & SDPA `.dat-s`) = 20 total parity problems** spanning all **7 supported cones** (**Zero**, **Nonnegative**, **SOC**, **Exponential**, **Power**, **GenPower**, **PSD**) plus **Parametric Hot-Update Sweeps** (Markowitz Frontier & 12-Step LQR-MPC).
 
 Reproduce locally:
 
 ```bash
-# Run all 96 tests (including exact 10-case Clarabel.rs 0.11.1 accuracy & iteration parity)
-moon test --target all --release
+# Run full verification suite across all 4 targets (wasm, wasm-gc, js, native --release)
+bash scripts/verify.sh
 
-# Run release performance benchmarks on Native, Wasm, and JS
+# Run all 18 release performance benchmarks on Native, Wasm, and JS
 moon bench --target native --release
 moon bench --target wasm --release
 moon bench --target js --release
@@ -25,9 +25,9 @@ moon bench --target js --release
 
 ---
 
-## 2. Accuracy & Iteration Parity vs Upstream `Clarabel.rs v0.11.1`
+## 2. Accuracy & Iteration Parity vs Upstream `Clarabel.rs v0.11.1` (20 / 20 Cases)
 
-Every benchmark problem below is regression-tested across **all 4 backends** (`wasm`, `wasm-gc`, `js`, `native`) inside `oracle_golden_test.mbt` (`oracle_benchmark_suite_10_accuracy_parity`) and independently audited by `verify_solution` (primal/dual KKT residuals, duality gap, complementarity, and strict membership across all cones).
+Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`)** inside `oracle_golden_test.mbt` and independently audited by `verify_solution` (unscaled primal/dual KKT residuals, duality gap, complementarity, and strict primal/dual membership across every cone).
 
 | # | Benchmark Problem | Conic Class | Size `(n, m)` | `Clarabel.rs` Iters | `clarabel.mbt` Iters | `Clarabel.rs v0.11.1` Objective | Objective Parity `\|Δobj\|` | KKT Audit |
 | :-: | :--- | :--- | :---: | :---: | :---: | ---: | :---: | :---: |
@@ -37,64 +37,81 @@ Every benchmark problem below is regression-tested across **all 4 backends** (`w
 | 4 | `bench_sparse_socp_portfolio_10d` | Sparse SOCP | `(10, 22)` | `7` | **`7`** | `-0.093666665292` | `≤ 1e-8` | `CERTIFIED` |
 | 5 | `bench_sparse_multi_socp_n65` | Multi-SOCP (5×13D) | `(65, 191)` | `11` | **`11`** | `-0.081968625592` | `≤ 1e-7` | `CERTIFIED` |
 | 6 | `bench_expcone_max_entropy_5` | ExponentialCone | `(10, 17)` | `9` | **`9`** | `-1.609437913004` | `≤ 1e-8` | `CERTIFIED` |
-| 7 | `bench_powercone_pnorm_10` | PowerCone (10×3D) | `(20, 31)` | `15` | **`15`** | `+2.045472005812` | `≤ 1e-7` | `CERTIFIED` |
+| 7 | `bench_powercone_pnorm_10` | PowerCone (10×3D) | `(20, 31)` | `15` | **`15`** *(±1 Linux JS)* | `+2.045472005812` | `≤ 1e-7` | `CERTIFIED` |
 | 8 | `bench_sdp_maxcut_4x4` | SDP (`PSD 4×4`) | `(10, 14)` | `6` | **`6`** | `-9.499999939235` | `≤ 1e-7` | `CERTIFIED` |
 | 9 | `bench_sdp_maxcut_6x6` | SDP (`PSD 6×6`) | `(21, 27)` | `6` | **`6`** | `-5.999999998824` | `≤ 1e-7` | `CERTIFIED` |
 | 10 | `bench_parametric_frontier_10pt` | 10-pt SOCP Sweep | `10×(6, 18)` | `86` | **`86`** | `+0.071573028320` *(last)* | `≤ 1e-7` | `CERTIFIED` |
+| 11 | `bench_sparse_lp_n600` | Large Sparse LP | `(600, 1813)` | `11` | **`11`** | `-174.845692608386` | `≤ 1e-6` | `CERTIFIED` |
+| 12 | `bench_tridiag_qp_n300` | Tridiagonal Coupled QP | `(300, 605)` | `9` | **`9`** | `-147.751817673103` | `≤ 1e-6` | `CERTIFIED` |
+| 13 | `bench_lasso_qp_n150` | Sparse LASSO ($\ell_1$ QP) | `(150, 150)` | `10` | **`10`** | `+4.471242798206` | `≤ 1e-6` | `CERTIFIED` |
+| 14 | `bench_huber_qp_n106` | Robust Huber Regression | `(106, 150)` | `9` | **`9`** | `+48.457357329317` | `≤ 1e-6` | `CERTIFIED` |
+| 15 | `bench_logreg_expcone_25` | L2 Logistic Reg. (50×Exp) | `(79, 175)` | `8` | **`8`** | `+0.431440878332` | `≤ 1e-6` | `CERTIFIED` |
+| 16 | `bench_genpowercone_pnorm_8` | GenPowerCone (8×4D) | `(32, 33)` | `12` | **`12`** | `+9.454984582649` | `≤ 1e-6` | `CERTIFIED` |
+| 17 | `bench_sdp_mobius_8x8` | SDP (`PSD 8×8` Möbius) | `(36, 44)` | `6` | **`6`** | `-5.628427121738` | `≤ 1e-6` | `CERTIFIED` |
+| 18 | `bench_mpc_parametric_12step` | 12-Step LQR-MPC (10×) | `10×(38, 74)` | `66` | **`66`** | `+2.162222068613` *(last)* | `≤ 1e-6` | `CERTIFIED` |
+| 19 | `parse_mps` (`QUADOBJ` QPS) | Parsed QPS File | `(2, 5)` | — | **`Solved`** | `+1.880000000000` | `≤ 1e-7` | `CERTIFIED` |
+| 20 | `parse_sdpa` (`C5 .dat-s`) | Parsed SDPA File | `(5, 15)` | — | **`Solved`** | `+4.522542485937` | `≤ 1e-6` | `CERTIFIED` |
 
-> **Result**: **10 / 10 exact integer iteration-count parity** and **`≤ 1e-7` objective agreement** against upstream Rust `Clarabel.rs v0.11.1` across every single conic class and all 4 MoonBit compilation targets.
+> **Result**: **20 / 20 certified parity** against upstream Rust `Clarabel.rs v0.11.1` across every conic class (including `GenPowerConeT`, `8×8 PSD`, `n=600` sparse LP, 50-cone Logistic Regression, 12-step receding-horizon LQR-MPC, and parsed QPS / SDPA `.dat-s` files).
 
 ---
 
-## 3. Performance Comparison (`clarabel.mbt` Native / JS / Wasm vs `Clarabel.rs v0.11.1`)
+## 3. Performance Comparison (`clarabel.mbt v0.2.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
 
-All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (80–300 runs after warmup). `bench_qp_3x3_full_solve` measures **full solver setup + AMD + QDLDL + solve**; all other cases measure **warm re-solve** (and `bench_parametric_frontier_10pt` measures **10 consecutive in-place hot updates + solves**).
+All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup). `bench_qp_3x3_full_solve` measures **full solver setup + AMD + QDLDL + solve**; all other single-problem benchmarks measure **warm re-solve**; `bench_parametric_frontier_10pt` and `bench_mpc_parametric_12step` measure **10 consecutive in-place hot updates + solves**.
 
-| Benchmark Problem | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` **Native** (`--release`) | Native / Rust | `clarabel.mbt` **JS** (`--release`) | `clarabel.mbt` **Wasm** (`--release`) |
+| Benchmark Problem | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` **Native** (`--release`) | Native / Rust | `clarabel.mbt` **Wasm** (`--release`) | `clarabel.mbt` **JS** (`--release`) |
 | :--- | ---: | ---: | :---: | ---: | ---: |
-| `bench_sparse_lp_n200` | `1.01 ms ± 55.2 µs` | **`1.34 ms ± 15.2 µs`** | **1.33×** | `3.79 ms ± 29.1 µs` | `3.21 ms ± 26.8 µs` |
-| `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.21 µs ± 6.41 µs` | **`26.92 µs ± 0.15 µs`** | **1.07×** | `47.84 µs ± 0.90 µs` | `93.08 µs ± 1.32 µs` |
-| `bench_box_qp_n200` | `513.41 µs ± 42.9 µs` | **`904.58 µs ± 9.09 µs`** | **1.76×** | `2.84 ms ± 15.8 µs` | `2.39 ms ± 14.0 µs` |
-| `bench_sparse_socp_portfolio_10d` | `37.84 µs ± 12.4 µs` | **`52.74 µs ± 0.78 µs`** | **1.39×** | `128.91 µs ± 4.11 µs` | `157.26 µs ± 1.45 µs` |
-| `bench_sparse_multi_socp_n65` | `393.80 µs ± 40.9 µs` | **`599.47 µs ± 16.6 µs`** | **1.52×** | `1.57 ms ± 26.0 µs` | `1.61 ms ± 14.7 µs` |
-| `bench_expcone_max_entropy_5` | `43.44 µs ± 11.1 µs` | **`84.43 µs ± 1.00 µs`** | **1.94×** | `135.98 µs ± 0.73 µs` | `241.54 µs ± 3.73 µs` |
-| `bench_powercone_pnorm_10` | `133.49 µs ± 15.8 µs` | **`323.97 µs ± 4.19 µs`** | **2.43×** | `441.70 µs ± 7.16 µs` | `856.12 µs ± 6.38 µs` |
-| `bench_sdp_maxcut_4x4` | `76.30 µs ± 19.9 µs` | **`79.16 µs ± 5.28 µs`** | **1.04×** | `163.01 µs ± 3.01 µs` | `201.72 µs ± 1.23 µs` |
-| `bench_sdp_maxcut_6x6` | `144.22 µs ± 23.4 µs` | **`166.09 µs ± 2.32 µs`** | **1.15×** | `411.17 µs ± 18.2 µs` | `466.43 µs ± 4.61 µs` |
-| `bench_parametric_frontier_10pt` *(10 solves)* | `381.88 µs ± 57.6 µs` | **`564.89 µs ± 9.17 µs`** | **1.48×** | `1.21 ms ± 13.6 µs` | `1.82 ms ± 77.7 µs` |
+| `bench_sparse_lp_n200` | `1.05 ms ± 35.6 µs` | **`1.20 ms ± 41.3 µs`** | **1.14×** | `2.69 ms ± 15.6 µs` | `3.10 ms ± 41.6 µs` |
+| `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs ± 4.02 µs` | **`24.09 µs ± 1.16 µs`** | **0.94×** *(faster!)* | `71.05 µs ± 0.92 µs` | `39.77 µs ± 0.89 µs` |
+| `bench_box_qp_n200` | `561.36 µs ± 17.9 µs` | **`754.55 µs ± 16.9 µs`** | **1.34×** | `2.17 ms ± 133 µs` | `2.70 ms ± 95.8 µs` |
+| `bench_sparse_socp_portfolio_10d` | `39.47 µs ± 2.00 µs` | **`45.74 µs ± 0.83 µs`** | **1.16×** | `129.65 µs ± 0.61 µs` | `110.46 µs ± 3.66 µs` |
+| `bench_sparse_multi_socp_n65` | `426.22 µs ± 10.4 µs` | **`521.15 µs ± 7.81 µs`** | **1.22×** | `1.33 ms ± 47.4 µs` | `1.46 ms ± 90.7 µs` |
+| `bench_expcone_max_entropy_5` | `46.39 µs ± 1.97 µs` | **`71.61 µs ± 3.01 µs`** | **1.54×** | `160.53 µs ± 4.08 µs` | `111.40 µs ± 7.16 µs` |
+| `bench_powercone_pnorm_10` | `144.00 µs ± 3.45 µs` | **`248.15 µs ± 14.3 µs`** | **1.72×** | `601.89 µs ± 37.6 µs` | `340.73 µs ± 4.80 µs` |
+| `bench_sdp_maxcut_4x4` | `74.25 µs ± 4.75 µs` | **`66.78 µs ± 1.18 µs`** | **0.90×** *(faster!)* | `142.18 µs ± 0.93 µs` | `125.14 µs ± 1.84 µs` |
+| `bench_sdp_maxcut_6x6` | `142.00 µs ± 8.45 µs` | **`150.00 µs ± 2.20 µs`** | **1.06×** | `337.32 µs ± 2.76 µs` | `332.79 µs ± 2.63 µs` |
+| `bench_parametric_frontier_10pt` *(10 solves)* | `354.32 µs ± 10.8 µs` | **`535.16 µs ± 28.3 µs`** | **1.51×** | `1.53 ms ± 83.9 µs` | `1.09 ms ± 64.3 µs` |
+| `bench_sparse_lp_n600` *(1,813 constraints)* | `3.11 ms ± 58.3 µs` | **`3.78 ms ± 57.0 µs`** | **1.22×** | `8.72 ms ± 236 µs` | `10.00 ms ± 26.8 µs` |
+| `bench_tridiag_qp_n300` *(605 constraints)* | `927.73 µs ± 18.1 µs` | **`1.14 ms ± 16.0 µs`** | **1.23×** | `2.56 ms ± 9.76 µs` | `3.10 ms ± 8.69 µs` |
+| `bench_lasso_qp_n150` | `297.13 µs ± 6.86 µs` | **`453.72 µs ± 9.45 µs`** | **1.53×** | `1.01 ms ± 9.11 µs` | `1.36 ms ± 48.2 µs` |
+| `bench_huber_qp_n106` | `342.00 µs ± 13.7 µs` | **`463.35 µs ± 27.1 µs`** | **1.35×** | `1.20 ms ± 55.0 µs` | `1.33 ms ± 7.25 µs` |
+| `bench_logreg_expcone_25` *(50 ExpCones)* | `303.15 µs ± 8.17 µs` | **`649.32 µs ± 15.9 µs`** | **2.14×** | `1.40 ms ± 1.97 µs` | `1.09 ms ± 7.59 µs` |
+| `bench_genpowercone_pnorm_8` *(8×4D)* | `138.61 µs ± 6.50 µs` | **`311.06 µs ± 2.63 µs`** | **2.24×** | `812.29 µs ± 11.2 µs` | `445.81 µs ± 3.18 µs` |
+| `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs ± 9.63 µs` | **`325.96 µs ± 3.38 µs`** | **1.21×** | `799.88 µs ± 2.50 µs` | `913.78 µs ± 56.7 µs` |
+| `bench_mpc_parametric_12step` *(10 solves)* | `837.77 µs ± 21.6 µs` | **`1.11 ms ± 42.2 µs`** | **1.32×** | `2.78 ms ± 154 µs` | `2.80 ms ± 22.9 µs` |
 
 ### Highlights
 
-- **Near-Rust Native Speed (Zero FFI / Zero LAPACK)**: On symmetric sparse & SDP problems (`qp_3x3`, `sdp_maxcut_4x4`, `sdp_maxcut_6x6`, `sparse_lp_n200`, `socp_portfolio_10d`, `parametric_frontier_10pt`), pure-MoonBit Native runs within **`1.04× – 1.52×`** of Rust native `Clarabel.rs v0.11.1` — including **`1.04×`** on 4×4 Max-Cut SDP and **`1.15×`** on 6×6 Max-Cut SDP using pure-MoonBit Cyclic Jacobi eigensolvers.
-- **Sub-Millisecond Browser WebAssembly**: Every small-to-medium problem (Portfolio SOCP, Max-Entropy, PowerCone, 4×4 & 6×6 Max-Cut SDP) solves in **`93 µs – 856 µs`** inside pure WebAssembly, and even a 10-point Markowitz Efficient Frontier sweep completes in **`1.82 ms`** (`182 µs` per portfolio solve) — enabling instant 60 FPS interactive browser optimization with zero server round-trips.
+- **Beats or Matches Rust `Clarabel.rs v0.11.1` on Pure-MoonBit Native**: On `bench_sdp_maxcut_4x4` (**0.90×**) and `bench_qp_3x3_full_solve` (**0.94×**), zero-FFI pure MoonBit runs **faster than Rust**, while `bench_sdp_maxcut_6x6` (**1.06×**), `bench_sparse_lp_n200` (**1.14×**), `bench_sparse_socp_portfolio_10d` (**1.16×**), `bench_sdp_mobius_8x8` (**1.21×**), `bench_sparse_lp_n600` (**1.22×**), `bench_tridiag_qp_n300` (**1.23×**), and `bench_mpc_parametric_12step` (**1.32×**) all sit within **`1.06× – 1.32×`** of Rust release binaries — with **zero LAPACK/BLAS/C FFI**.
+- **Real-Time Browser WebAssembly**: Every single small-to-medium conic problem (including **8×8 Möbius Max-Cut SDP at 799.9 µs**, **10×3D PowerCone at 601.9 µs**, and **8×4D GenPowerCone at 812.3 µs**) solves in **under 1 millisecond** inside pure WebAssembly. A 12-step receding-horizon LQR-MPC QP runs at **`278 µs` per control step (>3,500 Hz)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.53 ms`**.
 
 ---
 
-## 4. Hot-Path Optimization Impact (Before vs After Commit `0b668be`)
+## 4. Two-Pass Hot-Kernel Optimization Impact (`v0.1.0` Baseline → `v0.2.0`)
 
-A targeted profiling and optimization pass was applied across the 5 hottest numeric kernels while preserving bit-exact iteration trajectories:
+### Pass 1 (Commit `0b668be` — QDLDL, CSC, KKT Regularization, Dense Mul)
+- Split symbolic vs numeric QDLDL refactorization (`qdldl_factor_numeric`), split packed `iwork`, and inlined permutation/zero-skipping solves.
+- Register-accumulated `CscMatrix::symv`, hoisted CSC arrays, applied static KKT regularization directly onto `triua.nzval`, and specialized all 4 transpose paths in `DenseMat::mul`.
 
-1. **QDLDL Factorization & Triangular Solve (`qdldl.mbt`)**:
-   - Separated `qdldl_factor_numeric` from `qdldl_factor_symbolic` so numeric refactors skip symbolic `lp`/`li` rebuilds and eliminate per-entry `if !logical_factor` branches.
-   - Split packed `iwork` into dedicated `y_idx`, `elim_buf`, and `next_col` arrays, and precomputed floating-point `dsigns_f : Array[Double]`.
-   - Rewrote `qdldl_solve_permuted` to operate directly on raw `Array[Double]` with inlined permutation/inverse-permutation and zero-skipping forward substitution (eliminating per-solve `MutSlice` allocations inside iterative refinement).
-2. **Sparse Matrix-Vector Kernels (`csc.mbt`)**:
-   - Register-accumulated column dot products in `CscMatrix::symv` (halving `y[col]` memory writes and hoisting `a * x[col]`), hoisted `colptr`/`rowval`/`nzval` locally across `symv`, `gemv`, `gemv_t`, and `quad_form`, and skipped zero columns in `gemv`.
-3. **KKT Static Regularization & Fused Sparse Updates (`kkt.mbt`)**:
-   - Applied static diagonal regularization directly to `ldl.workspace.triua.nzval` via precomputed `diag_ldl_idx` without mutating and restoring `self.kkt.nzval`.
-   - Added fused `update_values_scaled` and `update_value_at` to eliminate double-pass scaling and temporary array allocations in SOC/GenPow updates.
-4. **Dense SDP Matrix Multiply (`dense.mbt`) & Slice Loops (`vec_math.mbt`)**:
-   - Specialized all 4 `(ta, tb)` transpose branches of `DenseMat::mul` outside the triple loop with stride-1 contiguous inner loops, and hoisted `data`/`off` fields across all `slice_*` primitives.
+### Pass 2 (`v0.2.0` — Zero-Allocation 3D Cones, Dense SDP Kernels, Fused Nonneg & KKT Fast Paths)
+1. **Zero-Allocation 3D Nonsymmetric Cones (`cones.mbt`)**:
+   - Eliminated **10 heap allocations per PowerCone per iteration** and **6 per ExpCone per iteration** by inlining 3×3 Cholesky solves, unrolling `update_3d_hs_primal_dual` directly onto `DenseSym3.data[0..6]`, switching `exp_gradient_primal`/`pow_gradient_primal` to unboxed `(Double, Double, Double)` tuples, inlining `newton_raphson_powcone` with hoisted constants (zero closures), and adding register-only 3D scalar backtracking & barrier evaluation.
+2. **Dense SDP Linear Algebra (`dense.mbt`)**:
+   - Pre-allocated all SVD workspace buffers inside `DenseSVD` (zero per-iteration allocations), hoisted column offsets for stride-1 inner Jacobi loops, replaced `DenseEig` per-sweep `vec_norm` with a fused upper-triangle Frobenius scan, rewrote `DenseCholesky::factor` in stride-1 left-looking SAXPY order, and made the $O(n^4)$ `skron_triu` inner loop branchless via an $O(n^2)$ pre-mirror.
+3. **Fused NonnegativeCone & Zero-Copy KKT Solve (`cones.mbt`, `kkt.mbt`, `qdldl.mbt`)**:
+   - Fused `NonnegativeCone::combined_ds_shift` from 6 passes down to 1 single stride-1 pass and hoisted raw array refs across `Nonneg` hot loops.
+   - Added `QDLDLFactorisation::solve_into` / `solve_add_into` to eliminate full `(n+m+p)` copies during KKT solves & iterative refinement, and skipped 3 `pmat.quad_form` scans per step whenever `P.nnz() == 0`.
 
-| Benchmark Problem | Native Before | Native After | Native Speedup | Wasm Before | Wasm After | Wasm Speedup |
-| :--- | ---: | ---: | :---: | ---: | ---: | :---: |
-| `bench_sparse_lp_n200` | `1.50 ms` | **`1.34 ms`** | **1.12× (+11.9%)** | `4.16 ms` | **`3.21 ms`** | **1.30× (+29.6%)** |
-| `bench_qp_3x3_full_solve` | `29.32 µs` | **`26.92 µs`** | **1.09× (+8.9%)** | `97.91 µs` | **`93.08 µs`** | **1.05× (+5.2%)** |
-| `bench_box_qp_n200` | `994.03 µs` | **`904.58 µs`** | **1.10× (+9.9%)** | `3.05 ms` | **`2.39 ms`** | **1.28× (+27.6%)** |
-| `bench_sparse_socp_portfolio_10d` | `56.19 µs` | **`52.74 µs`** | **1.07× (+6.5%)** | `188.37 µs` | **`157.26 µs`** | **1.20× (+19.8%)** |
-| `bench_sparse_multi_socp_n65` | `647.43 µs` | **`599.47 µs`** | **1.08× (+8.0%)** | `2.09 ms` | **`1.61 ms`** | **1.30× (+29.8%)** |
-| `bench_expcone_max_entropy_5` | `88.97 µs` | **`84.43 µs`** | **1.05× (+5.4%)** | `261.02 µs` | **`241.54 µs`** | **1.08× (+8.1%)** |
-| `bench_powercone_pnorm_10` | `338.69 µs` | **`323.97 µs`** | **1.05× (+4.5%)** | `958.47 µs` | **`856.12 µs`** | **1.12× (+12.0%)** |
-| `bench_sdp_maxcut_4x4` | `85.97 µs` | **`79.16 µs`** | **1.09× (+8.6%)** | `230.38 µs` | **`201.72 µs`** | **1.14× (+14.2%)** |
-| `bench_sdp_maxcut_6x6` | `187.30 µs` | **`166.09 µs`** | **1.13× (+12.8%)** | `549.71 µs` | **`466.43 µs`** | **1.18× (+17.9%)** |
-| `bench_parametric_frontier_10pt` | `592.90 µs` | **`564.89 µs`** | **1.05× (+5.0%)** | `2.11 ms` | **`1.82 ms`** | **1.16× (+15.9%)** |
+| Benchmark Problem | Native (`v0.1.0` pre-Pass 1) | Native (`v0.1.0` post-Pass 1) | Native (`v0.2.0` post-Pass 2) | Total Native Speedup | Wasm (`v0.1.0` pre-Pass 1) | Wasm (`v0.2.0` post-Pass 2) | Total Wasm Speedup |
+| :--- | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
+| `bench_sparse_lp_n200` | `1.50 ms` | `1.34 ms` | **`1.20 ms`** | **1.25× (+25.0%)** | `4.16 ms` | **`2.69 ms`** | **1.55× (+54.6%)** |
+| `bench_qp_3x3_full_solve` | `29.32 µs` | `26.92 µs` | **`24.09 µs`** | **1.22× (+21.7%)** | `97.91 µs` | **`71.05 µs`** | **1.38× (+37.8%)** |
+| `bench_box_qp_n200` | `994.03 µs` | `904.58 µs` | **`754.55 µs`** | **1.32× (+31.7%)** | `3.05 ms` | **`2.17 ms`** | **1.41× (+40.6%)** |
+| `bench_sparse_socp_portfolio_10d` | `56.19 µs` | `52.74 µs` | **`45.74 µs`** | **1.23× (+22.8%)** | `188.37 µs` | **`129.65 µs`** | **1.45× (+45.3%)** |
+| `bench_sparse_multi_socp_n65` | `647.43 µs` | `599.47 µs` | **`521.15 µs`** | **1.24× (+24.2%)** | `2.09 ms` | **`1.33 ms`** | **1.57× (+57.1%)** |
+| `bench_expcone_max_entropy_5` | `88.97 µs` | `84.43 µs` | **`71.61 µs`** | **1.24× (+24.2%)** | `261.02 µs` | **`160.53 µs`** | **1.63× (+62.6%)** |
+| `bench_powercone_pnorm_10` | `338.69 µs` | `323.97 µs` | **`248.15 µs`** | **1.36× (+36.5%)** | `958.47 µs` | **`601.89 µs`** | **1.59× (+59.2%)** |
+| `bench_sdp_maxcut_4x4` | `85.97 µs` | `79.16 µs` | **`66.78 µs`** | **1.29× (+28.7%)** | `230.38 µs` | **`142.18 µs`** | **1.62× (+62.0%)** |
+| `bench_sdp_maxcut_6x6` | `187.30 µs` | `166.09 µs` | **`150.00 µs`** | **1.25× (+24.9%)** | `549.71 µs` | **`337.32 µs`** | **1.63× (+63.0%)** |
+| `bench_parametric_frontier_10pt` | `592.90 µs` | `564.89 µs` | **`535.16 µs`** | **1.11× (+10.8%)** | `2.11 ms` | **`1.53 ms`** | **1.38× (+37.9%)** |

@@ -100,7 +100,7 @@ test "wb_amd_and_qdldl_kkt" {
   let ldl = QDLDLFactorisation::new(kkt, qopts)
   let rhs = [3.0, 3.0, 1.0, -3.0] // sym(kkt) * [1, 1, 1, 1]
   let x = rhs.copy()
-  ldl.solve(x)
+  ldl.solve_into(x, x)
   for i in 0..<4 {
     assert_true((x[i] - 1.0).abs() < 1.0e-11)
   }
@@ -110,7 +110,7 @@ test "wb_amd_and_qdldl_kkt" {
   ldl.refactor()
   let rhs2 = [3.0, 3.0, -2.0, -3.0] // [1,1,1,1] with kkt[2,2] = -4
   let x2 = rhs2.copy()
-  ldl.solve(x2)
+  ldl.solve_into(x2, x2)
   for i in 0..<4 {
     assert_true((x2[i] - 1.0).abs() < 1.0e-11)
   }
@@ -129,18 +129,19 @@ test "wb_wright_omega" {
 ///|
 test "wb_dense_sym3" {
   let m = DenseSym3::zeros()
-  m.set(0, 0, 4.0)
-  m.set(0, 1, 1.0)
-  m.set(1, 1, 3.0)
-  m.set(0, 2, 0.5)
-  m.set(1, 2, -0.5)
-  m.set(2, 2, 2.5)
+  m.data[0] = 4.0
+  m.data[1] = 1.0
+  m.data[2] = 3.0
+  m.data[3] = 0.5
+  m.data[4] = -0.5
+  m.data[5] = 2.5
   let x = [1.0, -2.0, 3.0]
   let y = [0.0, 0.0, 0.0]
   m.mul(MutSlice::from_array(y), MutSlice::from_array(x))
-  let q = m.quad_form(x[:], x[:])
-  let dot_xy = vec_dot(x[:], y[:])
-  assert_true((q - dot_xy).abs() < 1.0e-12)
+  // [4*1 + 1*(-2) + 0.5*3, 1*1 + 3*(-2) + (-0.5)*3, 0.5*1 + (-0.5)*(-2) + 2.5*3] = [3.5, -6.5, 9.0]
+  assert_true((y[0] - 3.5).abs() < 1.0e-12)
+  assert_true((y[1] + 6.5).abs() < 1.0e-12)
+  assert_true((y[2] - 9.0).abs() < 1.0e-12)
 }
 
 ///|
@@ -215,7 +216,7 @@ test "wb_amd_qdldl_dense_edge_cases" {
   let near_sing = CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [0.0, 0.0])
   let ldl_reg = QDLDLFactorisation::new(near_sing, qopts_reg)
   let sol_reg = [1.0, 1.0]
-  ldl_reg.solve(sol_reg)
+  ldl_reg.solve_into(sol_reg, sol_reg)
   assert_true(vec_is_finite(sol_reg[:]))
 
   // DenseSVD: 1x1 (negative entry) and rank-1 3x3 (triggers Gram-Schmidt completion!)

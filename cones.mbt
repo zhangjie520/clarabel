@@ -479,65 +479,91 @@ fn update_3d_hs_primal_dual(
   h_dual : DenseSym3,
   hs : DenseSym3,
   grad : Array[Double],
-  zt : Array[Double],
+  zt0 : Double,
+  zt1 : Double,
+  zt2 : Double,
   s : MutSlice[Double],
   z : MutSlice[Double],
 ) -> Unit {
-  let dot_sz = slice_dot(s, z)
+  let sd = s.data
+  let so = s.off
+  let zd = z.data
+  let zo = z.off
+  let s0 = sd[so]
+  let s1 = sd[so + 1]
+  let s2 = sd[so + 2]
+  let z0 = zd[zo]
+  let z1 = zd[zo + 1]
+  let z2 = zd[zo + 2]
+  let g0 = grad[0]
+  let g1 = grad[1]
+  let g2 = grad[2]
+  let dot_sz = s0 * z0 + s1 * z1 + s2 * z2
   let mu = dot_sz / 3.0
-  let mut mut_val = 0.0
-  for i in 0..<3 {
-    mut_val += grad[i] * zt[i]
-  }
-  let mut_scaled = mut_val / 3.0
-  let ds0 = s[0] + mu * grad[0]
-  let ds1 = s[1] + mu * grad[1]
-  let ds2 = s[2] + mu * grad[2]
-  let dz0 = z[0] + mu * zt[0]
-  let dz1 = z[1] + mu * zt[1]
-  let dz2 = z[2] + mu * zt[2]
+  let mut_scaled = (g0 * zt0 + g1 * zt1 + g2 * zt2) / 3.0
+  let ds0 = s0 + mu * g0
+  let ds1 = s1 + mu * g1
+  let ds2 = s2 + mu * g2
+  let dz0 = z0 + mu * zt0
+  let dz1 = z1 + mu * zt1
+  let dz2 = z2 + mu * zt2
   let dot_dsz = ds0 * dz0 + ds1 * dz1 + ds2 * dz2
   let de1 = mu * mut_scaled - 1.0
-  let de2 = h_dual.quad_form(zt[:], zt[:]) - 3.0 * mut_scaled * mut_scaled
+  let hd = h_dual.data
+  let h00 = hd[0]
+  let h01 = hd[1]
+  let h11 = hd[2]
+  let h02 = hd[3]
+  let h12 = hd[4]
+  let h22 = hd[5]
+  let hz0 = h00 * zt0 + h01 * zt1 + h02 * zt2
+  let hz1 = h01 * zt0 + h11 * zt1 + h12 * zt2
+  let hz2 = h02 * zt0 + h12 * zt1 + h22 * zt2
+  let de2 = zt0 * hz0 + zt1 * hz1 + zt2 * hz2 - 3.0 * mut_scaled * mut_scaled
+  let out = hs.data
   if de1.abs() > EPSILON.sqrt() &&
     de2.abs() > EPSILON &&
     dot_sz > 0.0 &&
     dot_dsz > 0.0 {
-    let tmp_arr = [0.0, 0.0, 0.0]
-    let tmp = MutSlice::from_array(tmp_arr)
-    let zt_s = MutSlice::from_array(zt)
-    h_dual.mul(tmp, zt_s)
-    for i in 0..<3 {
-      tmp[i] = mut_scaled * grad[i] - tmp[i]
-    }
-    hs.copy_from(h_dual)
-    for i in 0..<3 {
-      for j in i..<3 {
-        let cur = hs.get(i, j)
-        hs.set(i, j, cur - (grad[i] * grad[j] / 3.0 + tmp[i] * tmp[j] / de2))
-      }
-    }
-    let t = mu * hs.norm_fro()
-    let ax0 = z[1] * zt[2] - z[2] * zt[1]
-    let ax1 = z[2] * zt[0] - z[0] * zt[2]
-    let ax2 = z[0] * zt[1] - z[1] * zt[0]
+    let t0 = mut_scaled * g0 - hz0
+    let t1 = mut_scaled * g1 - hz1
+    let t2 = mut_scaled * g2 - hz2
+    let inv3 = 1.0 / 3.0
+    let inv_de2 = 1.0 / de2
+    let m00 = h00 - (g0 * g0 * inv3 + t0 * t0 * inv_de2)
+    let m01 = h01 - (g0 * g1 * inv3 + t0 * t1 * inv_de2)
+    let m11 = h11 - (g1 * g1 * inv3 + t1 * t1 * inv_de2)
+    let m02 = h02 - (g0 * g2 * inv3 + t0 * t2 * inv_de2)
+    let m12 = h12 - (g1 * g2 * inv3 + t1 * t2 * inv_de2)
+    let m22 = h22 - (g2 * g2 * inv3 + t2 * t2 * inv_de2)
+    let t = mu *
+      (m00 * m00 +
+      m11 * m11 +
+      m22 * m22 +
+      2.0 * (m01 * m01 + m02 * m02 + m12 * m12)).sqrt()
+    let ax0 = z1 * zt2 - z2 * zt1
+    let ax1 = z2 * zt0 - z0 * zt2
+    let ax2 = z0 * zt1 - z1 * zt0
     let ax_n = (ax0 * ax0 + ax1 * ax1 + ax2 * ax2).sqrt()
-    let nx0 = if ax_n > 0.0 { ax0 / ax_n } else { 0.0 }
-    let nx1 = if ax_n > 0.0 { ax1 / ax_n } else { 0.0 }
-    let nx2 = if ax_n > 0.0 { ax2 / ax_n } else { 0.0 }
-    let ds = [ds0, ds1, ds2]
-    let ax = [nx0, nx1, nx2]
-    for i in 0..<3 {
-      for j in i..<3 {
-        hs.set(
-          i,
-          j,
-          s[i] * s[j] / dot_sz + ds[i] * ds[j] / dot_dsz + t * ax[i] * ax[j],
-        )
-      }
-    }
+    let inv_ax = if ax_n > 0.0 { 1.0 / ax_n } else { 0.0 }
+    let nx0 = ax0 * inv_ax
+    let nx1 = ax1 * inv_ax
+    let nx2 = ax2 * inv_ax
+    let inv_sz = 1.0 / dot_sz
+    let inv_dsz = 1.0 / dot_dsz
+    out[0] = s0 * s0 * inv_sz + ds0 * ds0 * inv_dsz + t * nx0 * nx0
+    out[1] = s0 * s1 * inv_sz + ds0 * ds1 * inv_dsz + t * nx0 * nx1
+    out[2] = s1 * s1 * inv_sz + ds1 * ds1 * inv_dsz + t * nx1 * nx1
+    out[3] = s0 * s2 * inv_sz + ds0 * ds2 * inv_dsz + t * nx0 * nx2
+    out[4] = s1 * s2 * inv_sz + ds1 * ds2 * inv_dsz + t * nx1 * nx2
+    out[5] = s2 * s2 * inv_sz + ds2 * ds2 * inv_dsz + t * nx2 * nx2
   } else {
-    hs.scaled_from(mu, h_dual)
+    out[0] = mu * h00
+    out[1] = mu * h01
+    out[2] = mu * h11
+    out[3] = mu * h02
+    out[4] = mu * h12
+    out[5] = mu * h22
   }
 }
 
@@ -546,10 +572,13 @@ fn update_3d_hs_primal_dual(
 // =========================================================================
 
 ///|
-fn exp_is_primal_feasible(s : MutSlice[Double]) -> Bool {
-  if s[2] > 0.0 && s[1] > 0.0 {
-    let res = s[1] * logsafe(s[2] / s[1]) - s[0]
-    if res > 0.0 {
+fn exp_is_primal_feasible_scalars(
+  s0 : Double,
+  s1 : Double,
+  s2 : Double,
+) -> Bool {
+  if s2 > 0.0 && s1 > 0.0 {
+    if s1 * logsafe(s2 / s1) - s0 > 0.0 {
       return true
     }
   }
@@ -557,10 +586,9 @@ fn exp_is_primal_feasible(s : MutSlice[Double]) -> Bool {
 }
 
 ///|
-fn exp_is_dual_feasible(z : MutSlice[Double]) -> Bool {
-  if z[2] > 0.0 && z[0] < 0.0 {
-    let res = z[1] - z[0] - z[0] * logsafe(-z[2] / z[0])
-    if res > 0.0 {
+fn exp_is_dual_feasible_scalars(z0 : Double, z1 : Double, z2 : Double) -> Bool {
+  if z2 > 0.0 && z0 < 0.0 {
+    if z1 - z0 - z0 * logsafe(-z2 / z0) > 0.0 {
       return true
     }
   }
@@ -568,25 +596,29 @@ fn exp_is_dual_feasible(z : MutSlice[Double]) -> Bool {
 }
 
 ///|
-fn exp_gradient_primal(s : MutSlice[Double]) -> Array[Double] {
-  let w = wright_omega(1.0 - s[0] / s[1] - logsafe(s[1] / s[2]))
-  let g0 = 1.0 / ((w - 1.0) * s[1])
-  let g1 = g0 + g0 * logsafe(w * s[1] / s[2]) - 1.0 / s[1]
-  let g2 = w / ((1.0 - w) * s[2])
-  [g0, g1, g2]
+fn exp_gradient_primal(
+  s0 : Double,
+  s1 : Double,
+  s2 : Double,
+) -> (Double, Double, Double) {
+  let w = wright_omega(1.0 - s0 / s1 - logsafe(s1 / s2))
+  let g0 = 1.0 / ((w - 1.0) * s1)
+  let g1 = g0 + g0 * logsafe(w * s1 / s2) - 1.0 / s1
+  let g2 = w / ((1.0 - w) * s2)
+  (g0, g1, g2)
 }
 
 ///|
-fn exp_barrier_primal(s : MutSlice[Double]) -> Double {
-  let w = wright_omega(1.0 - s[0] / s[1] - logsafe(s[1] / s[2]))
+fn exp_barrier_primal(s0 : Double, s1 : Double, s2 : Double) -> Double {
+  let w = wright_omega(1.0 - s0 / s1 - logsafe(s1 / s2))
   let ww = (w - 1.0) * (w - 1.0) / w
-  -logsafe(ww) - logsafe(s[1]) * 2.0 - logsafe(s[2]) - 3.0
+  -logsafe(ww) - logsafe(s1) * 2.0 - logsafe(s2) - 3.0
 }
 
 ///|
-fn exp_barrier_dual(z : MutSlice[Double]) -> Double {
-  let l = logsafe(-z[2] / z[0])
-  -logsafe(-z[2] * z[0]) - logsafe(z[1] - z[0] - z[0] * l)
+fn exp_barrier_dual(z0 : Double, z1 : Double, z2 : Double) -> Double {
+  let l = logsafe(-z2 / z0)
+  -logsafe(-z2 * z0) - logsafe(z1 - z0 - z0 * l)
 }
 
 ///|
@@ -594,69 +626,110 @@ fn ExponentialCone::update_dual_grad_h(
   self : ExponentialCone,
   z : MutSlice[Double],
 ) -> Unit {
-  let l = logsafe(-z[2] / z[0])
-  let r = -z[0] * l - z[0] + z[1]
+  let zd = z.data
+  let zo = z.off
+  let z0 = zd[zo]
+  let z1 = zd[zo + 1]
+  let z2 = zd[zo + 2]
+  let l = logsafe(-z2 / z0)
+  let r = -z0 * l - z0 + z1
   let c2 = 1.0 / r
-  self.grad[0] = c2 * l - 1.0 / z[0]
+  let inv_r2 = c2 * c2
+  let inv_z0 = 1.0 / z0
+  let inv_z2 = 1.0 / z2
+  self.grad[0] = c2 * l - inv_z0
   self.grad[1] = -c2
-  self.grad[2] = (c2 * z[0] - 1.0) / z[2]
-  self.h_dual.set(
-    0,
-    0,
-    (r * r - z[0] * r + l * l * z[0] * z[0]) / (r * z[0] * z[0] * r),
-  )
-  self.h_dual.set(0, 1, -l / (r * r))
-  self.h_dual.set(1, 1, 1.0 / (r * r))
-  self.h_dual.set(0, 2, (z[1] - z[0]) / (r * r * z[2]))
-  self.h_dual.set(1, 2, -z[0] / (r * r * z[2]))
-  self.h_dual.set(
-    2,
-    2,
-    (r * r - z[0] * r + z[0] * z[0]) / (r * r * z[2] * z[2]),
-  )
+  self.grad[2] = (c2 * z0 - 1.0) * inv_z2
+  let hd = self.h_dual.data
+  hd[0] = (r * r - z0 * r + l * l * z0 * z0) * inv_r2 * inv_z0 * inv_z0
+  hd[1] = -l * inv_r2
+  hd[2] = inv_r2
+  hd[3] = (z1 - z0) * inv_r2 * inv_z2
+  hd[4] = -z0 * inv_r2 * inv_z2
+  hd[5] = (r * r - z0 * r + z0 * z0) * inv_r2 * inv_z2 * inv_z2
 }
 
 ///|
-fn ExponentialCone::higher_correction(
+fn ExponentialCone::higher_correction_into_shift(
   self : ExponentialCone,
-  eta : MutSlice[Double],
+  shift : MutSlice[Double],
   ds : MutSlice[Double],
   v : MutSlice[Double],
+  sigma_mu : Double,
 ) -> Unit {
-  let u = [0.0, 0.0, 0.0]
-  let chol = DenseSym3::zeros()
-  if !chol.cholesky_factor(self.h_dual) {
-    slice_fill(eta, 0.0)
+  let hd = self.h_dual.data
+  let h00 = hd[0]
+  if h00 <= 0.0 || !h00.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
     return
   }
-  chol.cholesky_solve(u, [ds[0], ds[1], ds[2]])
+  let l00 = h00.sqrt()
+  let l10 = hd[1] / l00
+  let d11 = hd[2] - l10 * l10
+  if d11 <= 0.0 || !d11.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
+    return
+  }
+  let l11 = d11.sqrt()
+  let l20 = hd[3] / l00
+  let l21 = (hd[4] - l10 * l20) / l11
+  let d22 = hd[5] - l20 * l20 - l21 * l21
+  if d22 <= 0.0 || !d22.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
+    return
+  }
+  let l22 = d22.sqrt()
+  let y0 = ds[0] / l00
+  let y1 = (ds[1] - l10 * y0) / l11
+  let y2 = (ds[2] - l20 * y0 - l21 * y1) / l22
+  let u2 = y2 / l22
+  let u1 = (y1 - l21 * u2) / l11
+  let u0 = (y0 - l10 * u1 - l20 * u2) / l00
+  let v0 = v[0]
+  let v1 = v[1]
+  let v2 = v[2]
   let z = self.z
-  eta[1] = 1.0
-  eta[2] = -z[0] / z[2]
-  eta[0] = logsafe(eta[2])
-  let psi = z[0] * eta[0] - z[0] + z[1]
-  let dot_psi_u = u[0] * eta[0] + u[1] * eta[1] + u[2] * eta[2]
-  let dot_psi_v = v[0] * eta[0] + v[1] * eta[1] + v[2] * eta[2]
+  let z0 = z[0]
+  let z1 = z[1]
+  let z2 = z[2]
+  let e1 = 1.0
+  let e2 = -z0 / z2
+  let e0 = logsafe(e2)
+  let psi = z0 * e0 - z0 + z1
+  let dot_psi_u = u0 * e0 + u1 * e1 + u2 * e2
+  let dot_psi_v = v0 * e0 + v1 * e1 + v2 * e2
   let coef = (
-      (
-        u[0] * (v[0] / z[0] - v[2] / z[2]) +
-        u[2] * (z[0] * v[2] / z[2] - v[0]) / z[2]
-      ) *
-      psi -
+      (u0 * (v0 / z0 - v2 / z2) + u2 * (z0 * v2 / z2 - v0) / z2) * psi -
       2.0 * dot_psi_u * dot_psi_v
     ) /
     (psi * psi * psi)
-  slice_scale(eta, coef)
   let inv_psi2 = 1.0 / (psi * psi)
-  eta[0] += (1.0 / psi - 2.0 / z[0]) * u[0] * v[0] / (z[0] * z[0]) -
-    u[2] * v[2] / (z[2] * z[2]) / psi +
-    dot_psi_u * inv_psi2 * (v[0] / z[0] - v[2] / z[2]) +
-    dot_psi_v * inv_psi2 * (u[0] / z[0] - u[2] / z[2])
-  eta[2] += 2.0 * (z[0] / psi - 1.0) * u[2] * v[2] / (z[2] * z[2] * z[2]) -
-    (u[2] * v[0] + u[0] * v[2]) / (z[2] * z[2]) / psi +
-    dot_psi_u * inv_psi2 * (z[0] * v[2] / (z[2] * z[2]) - v[0] / z[2]) +
-    dot_psi_v * inv_psi2 * (z[0] * u[2] / (z[2] * z[2]) - u[0] / z[2])
-  slice_scale(eta, 0.5)
+  let eta0 = 0.5 *
+    (
+      coef * e0 +
+      (1.0 / psi - 2.0 / z0) * u0 * v0 / (z0 * z0) -
+      u2 * v2 / (z2 * z2) / psi +
+      dot_psi_u * inv_psi2 * (v0 / z0 - v2 / z2) +
+      dot_psi_v * inv_psi2 * (u0 / z0 - u2 / z2)
+    )
+  let eta1 = 0.5 * coef * e1
+  let eta2 = 0.5 *
+    (
+      coef * e2 +
+      2.0 * (z0 / psi - 1.0) * u2 * v2 / (z2 * z2 * z2) -
+      (u2 * v0 + u0 * v2) / (z2 * z2) / psi +
+      dot_psi_u * inv_psi2 * (z0 * v2 / (z2 * z2) - v0 / z2) +
+      dot_psi_v * inv_psi2 * (z0 * u2 / (z2 * z2) - u0 / z2)
+    )
+  shift[0] = self.grad[0] * sigma_mu - eta0
+  shift[1] = self.grad[1] * sigma_mu - eta1
+  shift[2] = self.grad[2] * sigma_mu - eta2
 }
 
 // =========================================================================
@@ -664,12 +737,17 @@ fn ExponentialCone::higher_correction(
 // =========================================================================
 
 ///|
-fn pow_is_primal_feasible(alpha : Double, s : MutSlice[Double]) -> Bool {
-  if s[0] > 0.0 && s[1] > 0.0 {
+fn pow_is_primal_feasible_scalars(
+  alpha : Double,
+  s0 : Double,
+  s1 : Double,
+  s2 : Double,
+) -> Bool {
+  if s0 > 0.0 && s1 > 0.0 {
     let res = @math.exp(
-        2.0 * alpha * logsafe(s[0]) + 2.0 * (1.0 - alpha) * logsafe(s[1]),
+        2.0 * alpha * logsafe(s0) + 2.0 * (1.0 - alpha) * logsafe(s1),
       ) -
-      s[2] * s[2]
+      s2 * s2
     if res > 0.0 {
       return true
     }
@@ -678,13 +756,18 @@ fn pow_is_primal_feasible(alpha : Double, s : MutSlice[Double]) -> Bool {
 }
 
 ///|
-fn pow_is_dual_feasible(alpha : Double, z : MutSlice[Double]) -> Bool {
-  if z[0] > 0.0 && z[1] > 0.0 {
+fn pow_is_dual_feasible_scalars(
+  alpha : Double,
+  z0 : Double,
+  z1 : Double,
+  z2 : Double,
+) -> Bool {
+  if z0 > 0.0 && z1 > 0.0 {
     let res = @math.exp(
-        2.0 * alpha * logsafe(z[0] / alpha) +
-        2.0 * (1.0 - alpha) * logsafe(z[1] / (1.0 - alpha)),
+        2.0 * alpha * logsafe(z0 / alpha) +
+        2.0 * (1.0 - alpha) * logsafe(z1 / (1.0 - alpha)),
       ) -
-      z[2] * z[2]
+      z2 * z2
     if res > 0.0 {
       return true
     }
@@ -694,65 +777,85 @@ fn pow_is_dual_feasible(alpha : Double, z : MutSlice[Double]) -> Bool {
 
 ///|
 fn newton_raphson_powcone(s3 : Double, phi : Double, alpha : Double) -> Double {
-  let x0 = -1.0 / s3 +
+  let inv_s3 = 1.0 / s3
+  let mut x = -inv_s3 +
     (2.0 * s3 + (phi * phi / (s3 * s3) + 3.0 * phi).sqrt()) / (phi - s3 * s3)
-  let t0 = -2.0 * alpha * logsafe(alpha) -
-    2.0 * (1.0 - alpha) * logsafe(1.0 - alpha)
-  let f0 = fn(x : Double) -> Double {
+  let oma = 1.0 - alpha
+  let a2 = 2.0 * alpha
+  let b2 = 2.0 * oma
+  let a1_s3 = (1.0 + alpha) * inv_s3
+  let b1_s3 = (2.0 - alpha) * inv_s3
+  let a2_sq = a2 * alpha
+  let b2_sq = b2 * oma
+  let t0_minus_logphi = -a2 * logsafe(alpha) - b2 * logsafe(oma) - logsafe(phi)
+  let sqrt_eps = EPSILON.sqrt()
+  for _ in 0..<100 {
     let t1 = x * x
-    let t2 = 2.0 * x / s3
-    2.0 * alpha * logsafe(2.0 * alpha * t1 + (1.0 + alpha) * t2) +
-    2.0 * (1.0 - alpha) * logsafe(2.0 * (1.0 - alpha) * t1 + (2.0 - alpha) * t2) -
-    logsafe(phi) -
-    logsafe(t1 + t2) -
-    2.0 * logsafe(t2) +
-    t0
+    let t2 = 2.0 * x * inv_s3
+    let f0 = a2 * logsafe(a2 * t1 + (1.0 + alpha) * t2) +
+      b2 * logsafe(b2 * t1 + (2.0 - alpha) * t2) +
+      t0_minus_logphi -
+      logsafe(t1 + t2) -
+      2.0 * logsafe(t2)
+    let dfdx = a2_sq / (alpha * x + a1_s3) +
+      b2_sq / (oma * x + b1_s3) -
+      2.0 * (x + inv_s3) / (t1 + t2)
+    let dx = -f0 / dfdx
+    if dx < EPSILON || (dx / x).abs() < sqrt_eps || dfdx.abs() < EPSILON {
+      break
+    }
+    x += dx
   }
-  let f1 = fn(x : Double) -> Double {
-    let t1 = x * x
-    let t2 = 2.0 * x / s3
-    2.0 * alpha * alpha / (alpha * x + (1.0 + alpha) / s3) +
-    2.0 *
-    (1.0 - alpha) *
-    (1.0 - alpha) /
-    ((1.0 - alpha) * x + (2.0 - alpha) / s3) -
-    2.0 * (x + 1.0 / s3) / (t1 + t2)
-  }
-  newton_raphson_onesided(x0, f0, f1)
+  x
 }
 
 ///|
-fn pow_gradient_primal(alpha : Double, s : MutSlice[Double]) -> Array[Double] {
-  let phi = @math.pow(s[0], 2.0 * alpha) * @math.pow(s[1], 2.0 - 2.0 * alpha)
-  let abs_s = s[2].abs()
+fn pow_gradient_primal(
+  alpha : Double,
+  s0 : Double,
+  s1 : Double,
+  s2 : Double,
+) -> (Double, Double, Double) {
+  let phi = @math.pow(s0, 2.0 * alpha) * @math.pow(s1, 2.0 - 2.0 * alpha)
+  let abs_s = s2.abs()
   if abs_s > EPSILON {
     let mut g2 = newton_raphson_powcone(abs_s, phi, alpha)
-    if s[2] < 0.0 {
+    if s2 < 0.0 {
       g2 = -g2
     }
-    let g0 = -(alpha * g2 * s[2] + 1.0 + alpha) / s[0]
-    let g1 = -((1.0 - alpha) * g2 * s[2] + 2.0 - alpha) / s[1]
-    [g0, g1, g2]
+    let g0 = -(alpha * g2 * s2 + 1.0 + alpha) / s0
+    let g1 = -((1.0 - alpha) * g2 * s2 + 2.0 - alpha) / s1
+    (g0, g1, g2)
   } else {
-    [-(1.0 + alpha) / s[0], -(2.0 - alpha) / s[1], 0.0]
+    (-(1.0 + alpha) / s0, -(2.0 - alpha) / s1, 0.0)
   }
 }
 
 ///|
-fn pow_barrier_primal(alpha : Double, s : MutSlice[Double]) -> Double {
-  let g = pow_gradient_primal(alpha, s)
-  let term = @math.pow(-g[0] / alpha, 2.0 * alpha) *
-    @math.pow(-g[1] / (1.0 - alpha), 2.0 - 2.0 * alpha) -
-    g[2] * g[2]
-  logsafe(term) + (1.0 - alpha) * logsafe(-g[0]) + alpha * logsafe(-g[1]) - 3.0
+fn pow_barrier_primal(
+  alpha : Double,
+  s0 : Double,
+  s1 : Double,
+  s2 : Double,
+) -> Double {
+  let (g0, g1, g2) = pow_gradient_primal(alpha, s0, s1, s2)
+  let term = @math.pow(-g0 / alpha, 2.0 * alpha) *
+    @math.pow(-g1 / (1.0 - alpha), 2.0 - 2.0 * alpha) -
+    g2 * g2
+  logsafe(term) + (1.0 - alpha) * logsafe(-g0) + alpha * logsafe(-g1) - 3.0
 }
 
 ///|
-fn pow_barrier_dual(alpha : Double, z : MutSlice[Double]) -> Double {
-  let arg1 = @math.pow(z[0] / alpha, 2.0 * alpha) *
-    @math.pow(z[1] / (1.0 - alpha), 2.0 - 2.0 * alpha) -
-    z[2] * z[2]
-  -logsafe(arg1) - (1.0 - alpha) * logsafe(z[0]) - alpha * logsafe(z[1])
+fn pow_barrier_dual(
+  alpha : Double,
+  z0 : Double,
+  z1 : Double,
+  z2 : Double,
+) -> Double {
+  let arg1 = @math.pow(z0 / alpha, 2.0 * alpha) *
+    @math.pow(z1 / (1.0 - alpha), 2.0 - 2.0 * alpha) -
+    z2 * z2
+  -logsafe(arg1) - (1.0 - alpha) * logsafe(z0) - alpha * logsafe(z1)
 }
 
 ///|
@@ -760,104 +863,140 @@ fn PowerCone::update_dual_grad_h(
   self : PowerCone,
   z : MutSlice[Double],
 ) -> Unit {
+  let zd = z.data
+  let zo = z.off
+  let z0 = zd[zo]
+  let z1 = zd[zo + 1]
+  let z2 = zd[zo + 2]
   let alpha = self.alpha
-  let phi = @math.pow(z[0] / alpha, 2.0 * alpha) *
-    @math.pow(z[1] / (1.0 - alpha), 2.0 - 2.0 * alpha)
-  let psi = phi - z[2] * z[2]
-  let gp0 = 2.0 * alpha * phi / (z[0] * psi)
-  let gp1 = 2.0 * (1.0 - alpha) * phi / (z[1] * psi)
-  let gp2 = -2.0 * z[2] / psi
-  self.h_dual.set(
-    0,
-    0,
-    gp0 * gp0 -
-    2.0 * alpha * (2.0 * alpha - 1.0) * phi / (z[0] * z[0] * psi) +
-    (1.0 - alpha) / (z[0] * z[0]),
-  )
-  self.h_dual.set(
-    0,
-    1,
-    gp0 * gp1 - 4.0 * alpha * (1.0 - alpha) * phi / (z[0] * z[1] * psi),
-  )
-  self.h_dual.set(
-    1,
-    1,
-    gp1 * gp1 -
-    2.0 * (1.0 - alpha) * (1.0 - 2.0 * alpha) * phi / (z[1] * z[1] * psi) +
-    alpha / (z[1] * z[1]),
-  )
-  self.h_dual.set(0, 2, gp0 * gp2)
-  self.h_dual.set(1, 2, gp1 * gp2)
-  self.h_dual.set(2, 2, gp2 * gp2 + 2.0 / psi)
-  self.grad[0] = -gp0 - (1.0 - alpha) / z[0]
-  self.grad[1] = -gp1 - alpha / z[1]
+  let oma = 1.0 - alpha
+  let phi = @math.pow(z0 / alpha, 2.0 * alpha) * @math.pow(z1 / oma, 2.0 * oma)
+  let psi = phi - z2 * z2
+  let inv_psi = 1.0 / psi
+  let inv_z0 = 1.0 / z0
+  let inv_z1 = 1.0 / z1
+  let gp0 = 2.0 * alpha * phi * inv_z0 * inv_psi
+  let gp1 = 2.0 * oma * phi * inv_z1 * inv_psi
+  let gp2 = -2.0 * z2 * inv_psi
+  let hd = self.h_dual.data
+  hd[0] = gp0 * gp0 -
+    2.0 * alpha * (2.0 * alpha - 1.0) * phi * inv_z0 * inv_z0 * inv_psi +
+    oma * inv_z0 * inv_z0
+  hd[1] = gp0 * gp1 - 4.0 * alpha * oma * phi * inv_z0 * inv_z1 * inv_psi
+  hd[2] = gp1 * gp1 -
+    2.0 * oma * (1.0 - 2.0 * alpha) * phi * inv_z1 * inv_z1 * inv_psi +
+    alpha * inv_z1 * inv_z1
+  hd[3] = gp0 * gp2
+  hd[4] = gp1 * gp2
+  hd[5] = gp2 * gp2 + 2.0 * inv_psi
+  self.grad[0] = -gp0 - oma * inv_z0
+  self.grad[1] = -gp1 - alpha * inv_z1
   self.grad[2] = -gp2
 }
 
 ///|
-fn PowerCone::higher_correction(
+fn PowerCone::higher_correction_into_shift(
   self : PowerCone,
-  eta : MutSlice[Double],
+  shift : MutSlice[Double],
   ds : MutSlice[Double],
   v : MutSlice[Double],
+  sigma_mu : Double,
 ) -> Unit {
-  let u = [0.0, 0.0, 0.0]
-  let hpsi = DenseSym3::zeros()
-  if !hpsi.cholesky_factor(self.h_dual) {
-    slice_fill(eta, 0.0)
+  let hd = self.h_dual.data
+  let h00 = hd[0]
+  if h00 <= 0.0 || !h00.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
     return
   }
-  hpsi.cholesky_solve(u, [ds[0], ds[1], ds[2]])
+  let l00 = h00.sqrt()
+  let l10 = hd[1] / l00
+  let d11 = hd[2] - l10 * l10
+  if d11 <= 0.0 || !d11.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
+    return
+  }
+  let l11 = d11.sqrt()
+  let l20 = hd[3] / l00
+  let l21 = (hd[4] - l10 * l20) / l11
+  let d22 = hd[5] - l20 * l20 - l21 * l21
+  if d22 <= 0.0 || !d22.is_finite() {
+    shift[0] = self.grad[0] * sigma_mu
+    shift[1] = self.grad[1] * sigma_mu
+    shift[2] = self.grad[2] * sigma_mu
+    return
+  }
+  let l22 = d22.sqrt()
+  let y0 = ds[0] / l00
+  let y1 = (ds[1] - l10 * y0) / l11
+  let y2 = (ds[2] - l20 * y0 - l21 * y1) / l22
+  let u2 = y2 / l22
+  let u1 = (y1 - l21 * u2) / l11
+  let u0 = (y0 - l10 * u1 - l20 * u2) / l00
+  let v0 = v[0]
+  let v1 = v[1]
+  let v2 = v[2]
   let z = self.z
+  let z0 = z[0]
+  let z1 = z[1]
+  let z2 = z[2]
   let alpha = self.alpha
-  let phi = @math.pow(z[0] / alpha, 2.0 * alpha) *
-    @math.pow(z[1] / (1.0 - alpha), 2.0 - 2.0 * alpha)
-  let psi = phi - z[2] * z[2]
-  eta[0] = 2.0 * alpha * phi / z[0]
-  eta[1] = 2.0 * (1.0 - alpha) * phi / z[1]
-  eta[2] = -2.0 * z[2]
-  hpsi.set(0, 1, 4.0 * alpha * (1.0 - alpha) * phi / (z[0] * z[1]))
-  hpsi.set(0, 0, 2.0 * alpha * (2.0 * alpha - 1.0) * phi / (z[0] * z[0]))
-  hpsi.set(0, 2, 0.0)
-  hpsi.set(
-    1,
-    1,
-    2.0 * (1.0 - alpha) * (1.0 - 2.0 * alpha) * phi / (z[1] * z[1]),
-  )
-  hpsi.set(1, 2, 0.0)
-  hpsi.set(2, 2, -2.0)
-  let dot_psi_u = u[0] * eta[0] + u[1] * eta[1] + u[2] * eta[2]
-  let dot_psi_v = v[0] * eta[0] + v[1] * eta[1] + v[2] * eta[2]
-  let hpsi_v_arr = [0.0, 0.0, 0.0]
-  let hpsi_v = MutSlice::from_array(hpsi_v_arr)
-  let v3 = MutSlice::from_array([v[0], v[1], v[2]])
-  hpsi.mul(hpsi_v, v3)
-  let u_dot_hpsiv = u[0] * hpsi_v[0] + u[1] * hpsi_v[1] + u[2] * hpsi_v[2]
+  let oma = 1.0 - alpha
+  let phi = @math.pow(z0 / alpha, 2.0 * alpha) * @math.pow(z1 / oma, 2.0 * oma)
+  let psi = phi - z2 * z2
+  let inv_z0 = 1.0 / z0
+  let inv_z1 = 1.0 / z1
+  let e0 = 2.0 * alpha * phi * inv_z0
+  let e1 = 2.0 * oma * phi * inv_z1
+  let e2 = -2.0 * z2
+  let p00 = 2.0 * alpha * (2.0 * alpha - 1.0) * phi * inv_z0 * inv_z0
+  let p01 = 4.0 * alpha * oma * phi * inv_z0 * inv_z1
+  let p11 = 2.0 * oma * (1.0 - 2.0 * alpha) * phi * inv_z1 * inv_z1
+  let dot_psi_u = u0 * e0 + u1 * e1 + u2 * e2
+  let dot_psi_v = v0 * e0 + v1 * e1 + v2 * e2
+  let hv0 = p00 * v0 + p01 * v1
+  let hv1 = p01 * v0 + p11 * v1
+  let hv2 = -2.0 * v2
+  let hu0 = p00 * u0 + p01 * u1
+  let hu1 = p01 * u0 + p11 * u1
+  let hu2 = -2.0 * u2
+  let u_dot_hpsiv = u0 * hv0 + u1 * hv1 + u2 * hv2
   let coef = (u_dot_hpsiv * psi - 2.0 * dot_psi_u * dot_psi_v) /
     (psi * psi * psi)
   let coef2 = 4.0 *
     alpha *
     (2.0 * alpha - 1.0) *
-    (1.0 - alpha) *
+    oma *
     phi *
-    (u[0] / z[0] - u[1] / z[1]) *
-    (v[0] / z[0] - v[1] / z[1]) /
+    (u0 * inv_z0 - u1 * inv_z1) *
+    (v0 * inv_z0 - v1 * inv_z1) /
     psi
   let inv_psi2 = 1.0 / (psi * psi)
-  eta[0] = coef * eta[0] -
-    2.0 * (1.0 - alpha) * u[0] * v[0] / (z[0] * z[0] * z[0]) +
-    coef2 / z[0] +
-    hpsi_v[0] * dot_psi_u * inv_psi2
-  eta[1] = coef * eta[1] -
-    2.0 * alpha * u[1] * v[1] / (z[1] * z[1] * z[1]) -
-    coef2 / z[1] +
-    hpsi_v[1] * dot_psi_u * inv_psi2
-  eta[2] = coef * eta[2] + hpsi_v[2] * dot_psi_u * inv_psi2
-  let hpsi_u_arr = [0.0, 0.0, 0.0]
-  let hpsi_u = MutSlice::from_array(hpsi_u_arr)
-  hpsi.mul(hpsi_u, MutSlice::from_array(u))
-  slice_axpby(eta, dot_psi_v * inv_psi2, hpsi_u, 1.0)
-  slice_scale(eta, 0.5)
+  let dpu_ip2 = dot_psi_u * inv_psi2
+  let dpv_ip2 = dot_psi_v * inv_psi2
+  let eta0 = 0.5 *
+    (
+      coef * e0 -
+      2.0 * oma * u0 * v0 * inv_z0 * inv_z0 * inv_z0 +
+      coef2 * inv_z0 +
+      hv0 * dpu_ip2 +
+      hu0 * dpv_ip2
+    )
+  let eta1 = 0.5 *
+    (
+      coef * e1 -
+      2.0 * alpha * u1 * v1 * inv_z1 * inv_z1 * inv_z1 -
+      coef2 * inv_z1 +
+      hv1 * dpu_ip2 +
+      hu1 * dpv_ip2
+    )
+  let eta2 = 0.5 * (coef * e2 + hv2 * dpu_ip2 + hu2 * dpv_ip2)
+  shift[0] = self.grad[0] * sigma_mu - eta0
+  shift[1] = self.grad[1] * sigma_mu - eta1
+  shift[2] = self.grad[2] * sigma_mu - eta2
 }
 
 // =========================================================================
@@ -1411,9 +1550,17 @@ fn ConeImpl::update_scaling(
   match self {
     Zero(_) => true
     Nonneg(c) => {
+      let sd = s.data
+      let so = s.off
+      let zd = z.data
+      let zo = z.off
+      let lam = c.lambda
+      let w = c.w
       for i in 0..<c.dim {
-        c.lambda[i] = (s[i] * z[i]).sqrt()
-        c.w[i] = (s[i] / z[i]).sqrt()
+        let si = sd[so + i]
+        let zi = zd[zo + i]
+        lam[i] = (si * zi).sqrt()
+        w[i] = (si / zi).sqrt()
       }
       true
     }
@@ -1474,13 +1621,13 @@ fn ConeImpl::update_scaling(
       match scaling_strategy {
         Dual => c.hs.scaled_from(mu, c.h_dual)
         PrimalDual => {
-          let zt = exp_gradient_primal(s)
-          update_3d_hs_primal_dual(c.h_dual, c.hs, c.grad, zt, s, z)
+          let (zt0, zt1, zt2) = exp_gradient_primal(s[0], s[1], s[2])
+          update_3d_hs_primal_dual(c.h_dual, c.hs, c.grad, zt0, zt1, zt2, s, z)
         }
       }
-      for i in 0..<3 {
-        c.z[i] = z[i]
-      }
+      c.z[0] = z[0]
+      c.z[1] = z[1]
+      c.z[2] = z[2]
       true
     }
     Pow(c) => {
@@ -1488,13 +1635,13 @@ fn ConeImpl::update_scaling(
       match scaling_strategy {
         Dual => c.hs.scaled_from(mu, c.h_dual)
         PrimalDual => {
-          let zt = pow_gradient_primal(c.alpha, s)
-          update_3d_hs_primal_dual(c.h_dual, c.hs, c.grad, zt, s, z)
+          let (zt0, zt1, zt2) = pow_gradient_primal(c.alpha, s[0], s[1], s[2])
+          update_3d_hs_primal_dual(c.h_dual, c.hs, c.grad, zt0, zt1, zt2, s, z)
         }
       }
-      for i in 0..<3 {
-        c.z[i] = z[i]
-      }
+      c.z[0] = z[0]
+      c.z[1] = z[1]
+      c.z[2] = z[2]
       true
     }
     GenPow(c) => {
@@ -1594,10 +1741,17 @@ fn ConeImpl::mul_hs(
 ) -> Unit {
   match self {
     Zero(_) => slice_fill(y, 0.0)
-    Nonneg(c) =>
+    Nonneg(c) => {
+      let yd = y.data
+      let yo = y.off
+      let xd = x.data
+      let xo = x.off
+      let w = c.w
       for i in 0..<c.dim {
-        y[i] = c.w[i] * (c.w[i] * x[i])
+        let wi = w[i]
+        yd[yo + i] = wi * (wi * xd[xo + i])
       }
+    }
     SOC(c) => {
       let ws = MutSlice::from_array(c.w)
       let coef = 2.0 * slice_dot(ws, x)
@@ -1660,10 +1814,15 @@ fn ConeImpl::affine_ds(
 ) -> Unit {
   match self {
     Zero(_) => slice_fill(ds, 0.0)
-    Nonneg(c) =>
+    Nonneg(c) => {
+      let dsd = ds.data
+      let dso = ds.off
+      let lam = c.lambda
       for i in 0..<c.dim {
-        ds[i] = c.lambda[i] * c.lambda[i]
+        let li = lam[i]
+        dsd[dso + i] = li * li
       }
+    }
     SOC(c) => {
       let ls = MutSlice::from_array(c.lambda)
       soc_circ_op(ds, ls, ls)
@@ -1804,7 +1963,24 @@ fn ConeImpl::combined_ds_shift(
 ) -> Unit {
   match self {
     Zero(_) => slice_fill(shift, 0.0)
-    Nonneg(_) | SOC(_) | PSD(_) => {
+    Nonneg(c) => {
+      let shd = shift.data
+      let sho = shift.off
+      let szd = step_z.data
+      let szo = step_z.off
+      let ssd = step_s.data
+      let sso = step_s.off
+      let w = c.w
+      for i in 0..<c.dim {
+        let wi = w[i]
+        let dzi = szd[szo + i] * wi
+        let dsi = ssd[sso + i] / wi
+        szd[szo + i] = dzi
+        ssd[sso + i] = dsi
+        shd[sho + i] = dsi * dzi - sigma_mu
+      }
+    }
+    SOC(_) | PSD(_) => {
       slice_copy_from(shift, step_z)
       self.mul_w(N, step_z, shift, 1.0, 0.0)
       slice_copy_from(shift, step_s)
@@ -1812,22 +1988,8 @@ fn ConeImpl::combined_ds_shift(
       self.circ_op(shift, step_s, step_z)
       self.scaled_unit_shift(shift, -sigma_mu, PrimalCone)
     }
-    Exp(c) => {
-      let eta_arr = [0.0, 0.0, 0.0]
-      let eta = MutSlice::from_array(eta_arr)
-      c.higher_correction(eta, step_s, step_z)
-      for i in 0..<3 {
-        shift[i] = c.grad[i] * sigma_mu - eta[i]
-      }
-    }
-    Pow(c) => {
-      let eta_arr = [0.0, 0.0, 0.0]
-      let eta = MutSlice::from_array(eta_arr)
-      c.higher_correction(eta, step_s, step_z)
-      for i in 0..<3 {
-        shift[i] = c.grad[i] * sigma_mu - eta[i]
-      }
-    }
+    Exp(c) => c.higher_correction_into_shift(shift, step_s, step_z, sigma_mu)
+    Pow(c) => c.higher_correction_into_shift(shift, step_s, step_z, sigma_mu)
     GenPow(c) =>
       for i in 0..<shift.length() {
         shift[i] = c.grad[i] * sigma_mu
@@ -1845,10 +2007,17 @@ fn ConeImpl::delta_s_from_delta_z_offset(
 ) -> Unit {
   match self {
     Zero(_) => slice_fill(out, 0.0)
-    Nonneg(c) =>
+    Nonneg(c) => {
+      let od = out.data
+      let oo = out.off
+      let dsd = ds.data
+      let dso = ds.off
+      let zd = z.data
+      let zo = z.off
       for i in 0..<c.dim {
-        out[i] = ds[i] / z[i]
+        od[oo + i] = dsd[dso + i] / zd[zo + i]
       }
+    }
     SOC(c) => {
       let resz = soc_residual(z)
       let z1 = z.sub(1, c.dim)
@@ -1892,17 +2061,27 @@ fn ConeImpl::step_length(
   match self {
     Zero(_) => (alpha_max, alpha_max)
     Nonneg(c) => {
+      let dzd = dz.data
+      let dzo = dz.off
+      let dsd = ds.data
+      let dso = ds.off
+      let zd = z.data
+      let zo = z.off
+      let sd = s.data
+      let so = s.off
       let mut az = alpha_max
       let mut a_s = alpha_max
       for i in 0..<c.dim {
-        if dz[i] < 0.0 {
-          let r = -z[i] / dz[i]
+        let dzi = dzd[dzo + i]
+        if dzi < 0.0 {
+          let r = -zd[zo + i] / dzi
           if r < az {
             az = r
           }
         }
-        if ds[i] < 0.0 {
-          let r = -s[i] / ds[i]
+        let dsi = dsd[dso + i]
+        if dsi < 0.0 {
+          let r = -sd[so + i] / dsi
           if r < a_s {
             a_s = r
           }
@@ -1913,48 +2092,100 @@ fn ConeImpl::step_length(
     SOC(_) =>
       (soc_step_length(z, dz, alpha_max), soc_step_length(s, ds, alpha_max))
     Exp(_) => {
-      let work = MutSlice::from_array([0.0, 0.0, 0.0])
-      let az = backtrack_search(
-        dz,
-        z,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        exp_is_dual_feasible,
-        work,
-      )
-      let a_s = backtrack_search(
-        ds,
-        s,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        exp_is_primal_feasible,
-        work,
-      )
+      let step = settings.linesearch_backtrack_step
+      let amin = settings.min_terminate_step_length
+      let z0 = z[0]
+      let z1 = z[1]
+      let z2 = z[2]
+      let dz0 = dz[0]
+      let dz1 = dz[1]
+      let dz2 = dz[2]
+      let mut az = alpha_max
+      while true {
+        if exp_is_dual_feasible_scalars(
+            z0 + az * dz0,
+            z1 + az * dz1,
+            z2 + az * dz2,
+          ) {
+          break
+        }
+        az *= step
+        if az < amin {
+          az = 0.0
+          break
+        }
+      }
+      let s0 = s[0]
+      let s1 = s[1]
+      let s2 = s[2]
+      let ds0 = ds[0]
+      let ds1 = ds[1]
+      let ds2 = ds[2]
+      let mut a_s = alpha_max
+      while true {
+        if exp_is_primal_feasible_scalars(
+            s0 + a_s * ds0,
+            s1 + a_s * ds1,
+            s2 + a_s * ds2,
+          ) {
+          break
+        }
+        a_s *= step
+        if a_s < amin {
+          a_s = 0.0
+          break
+        }
+      }
       (az, a_s)
     }
     Pow(c) => {
-      let work = MutSlice::from_array([0.0, 0.0, 0.0])
       let a = c.alpha
-      let az = backtrack_search(
-        dz,
-        z,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        fn(w) { pow_is_dual_feasible(a, w) },
-        work,
-      )
-      let a_s = backtrack_search(
-        ds,
-        s,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        fn(w) { pow_is_primal_feasible(a, w) },
-        work,
-      )
+      let step = settings.linesearch_backtrack_step
+      let amin = settings.min_terminate_step_length
+      let z0 = z[0]
+      let z1 = z[1]
+      let z2 = z[2]
+      let dz0 = dz[0]
+      let dz1 = dz[1]
+      let dz2 = dz[2]
+      let mut az = alpha_max
+      while true {
+        if pow_is_dual_feasible_scalars(
+            a,
+            z0 + az * dz0,
+            z1 + az * dz1,
+            z2 + az * dz2,
+          ) {
+          break
+        }
+        az *= step
+        if az < amin {
+          az = 0.0
+          break
+        }
+      }
+      let s0 = s[0]
+      let s1 = s[1]
+      let s2 = s[2]
+      let ds0 = ds[0]
+      let ds1 = ds[1]
+      let ds2 = ds[2]
+      let mut a_s = alpha_max
+      while true {
+        if pow_is_primal_feasible_scalars(
+            a,
+            s0 + a_s * ds0,
+            s1 + a_s * ds1,
+            s2 + a_s * ds2,
+          ) {
+          break
+        }
+        a_s *= step
+        if a_s < amin {
+          a_s = 0.0
+          break
+        }
+      }
       (az, a_s)
     }
     GenPow(c) => {
@@ -2051,32 +2282,30 @@ fn ConeImpl::compute_barrier(
         @double.infinity
       }
     }
-    Exp(_) => {
-      let cur_z = MutSlice::from_array([
+    Exp(_) =>
+      exp_barrier_dual(
         z[0] + alpha * dz[0],
         z[1] + alpha * dz[1],
         z[2] + alpha * dz[2],
-      ])
-      let cur_s = MutSlice::from_array([
+      ) +
+      exp_barrier_primal(
         s[0] + alpha * ds[0],
         s[1] + alpha * ds[1],
         s[2] + alpha * ds[2],
-      ])
-      exp_barrier_dual(cur_z) + exp_barrier_primal(cur_s)
-    }
-    Pow(c) => {
-      let cur_z = MutSlice::from_array([
+      )
+    Pow(c) =>
+      pow_barrier_dual(
+        c.alpha,
         z[0] + alpha * dz[0],
         z[1] + alpha * dz[1],
         z[2] + alpha * dz[2],
-      ])
-      let cur_s = MutSlice::from_array([
+      ) +
+      pow_barrier_primal(
+        c.alpha,
         s[0] + alpha * ds[0],
         s[1] + alpha * ds[1],
         s[2] + alpha * ds[2],
-      ])
-      pow_barrier_dual(c.alpha, cur_z) + pow_barrier_primal(c.alpha, cur_s)
-    }
+      )
     GenPow(c) => {
       let work = MutSlice::from_array(c.work)
       slice_waxpby(work, 1.0, s, alpha, ds)

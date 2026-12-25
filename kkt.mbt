@@ -439,8 +439,9 @@ fn DirectLDLKKTSolver::get_refine_error(
   e : Array[Double],
   xi : Array[Double],
 ) -> Double {
+  let b = self.b
   for i in 0..<e.length() {
-    e[i] = self.b[i]
+    e[i] = b[i]
   }
   self.kkt.symv(e, xi[:], -1.0, 1.0)
   vec_norm_inf(e[:])
@@ -453,25 +454,21 @@ fn DirectLDLKKTSolver::iterative_refinement(
 ) -> Bool {
   let e = self.work1
   let dx = self.work2
+  let x = self.x
+  let n_all = x.length()
   let normb = vec_norm_inf(self.b[:])
-  let mut norme = self.get_refine_error(e, self.x)
+  let mut norme = self.get_refine_error(e, x)
   if !norme.is_finite() {
     return false
   }
+  let tol = settings.iterative_refinement_abstol +
+    settings.iterative_refinement_reltol * normb
   for _ in 0..<settings.iterative_refinement_max_iter {
-    if norme <=
-      settings.iterative_refinement_abstol +
-      settings.iterative_refinement_reltol * normb {
+    if norme <= tol {
       break
     }
     let last_norme = norme
-    for i in 0..<dx.length() {
-      dx[i] = e[i]
-    }
-    self.ldl.solve(dx)
-    for i in 0..<dx.length() {
-      dx[i] = dx[i] + self.x[i]
-    }
+    self.ldl.solve_add_into(dx, x, e)
     norme = self.get_refine_error(e, dx)
     if !norme.is_finite() {
       return false
@@ -479,14 +476,14 @@ fn DirectLDLKKTSolver::iterative_refinement(
     let improved_ratio = last_norme / norme
     if improved_ratio < settings.iterative_refinement_stop_ratio {
       if improved_ratio > 1.0 {
-        for i in 0..<self.x.length() {
-          self.x[i] = dx[i]
+        for i in 0..<n_all {
+          x[i] = dx[i]
         }
       }
       break
     }
-    for i in 0..<self.x.length() {
-      self.x[i] = dx[i]
+    for i in 0..<n_all {
+      x[i] = dx[i]
     }
   }
   true
@@ -499,27 +496,26 @@ fn DirectLDLKKTSolver::solve(
   lhsz : Array[Double]?,
   settings : DefaultSettings,
 ) -> Bool {
-  for i in 0..<self.x.length() {
-    self.x[i] = self.b[i]
-  }
-  self.ldl.solve(self.x)
+  self.ldl.solve_into(self.x, self.b)
   let ok = if settings.iterative_refinement_enable {
     self.iterative_refinement(settings)
   } else {
     vec_is_finite(self.x[:])
   }
   if ok {
+    let x = self.x
+    let n = self.n
     match lhsx {
       Some(vx) =>
-        for i in 0..<self.n {
-          vx[i] = self.x[i]
+        for i in 0..<n {
+          vx[i] = x[i]
         }
       None => ()
     }
     match lhsz {
       Some(vz) =>
         for i in 0..<self.m {
-          vz[i] = self.x[self.n + i]
+          vz[i] = x[n + i]
         }
       None => ()
     }
@@ -661,73 +657,66 @@ fn DefaultKKTSystem::solve_step(
   step_direction : StepDirection,
   settings : DefaultSettings,
 ) -> Bool {
-  slice_copy_from(MutSlice::from_array(self.workx), MutSlice::from_array(rhs_x))
+  let n = rhs_x.length()
+  let m = rhs_z.length()
+  let workx = self.workx
+  let workz = self.workz
+  let work_conic = self.work_conic
+  for i in 0..<n {
+    workx[i] = rhs_x[i]
+  }
   match step_direction {
     Affine =>
-      slice_copy_from(
-        MutSlice::from_array(self.work_conic),
-        MutSlice::from_array(var_s),
-      )
+      for i in 0..<m {
+        work_conic[i] = var_s[i]
+      }
     Combined =>
-      cones.delta_s_from_delta_z_offset(self.work_conic, rhs_s, lhs_z, var_z)
+      cones.delta_s_from_delta_z_offset(work_conic, rhs_s, lhs_z, var_z)
   }
-  slice_waxpby(
-    MutSlice::from_array(self.workz),
-    1.0,
-    MutSlice::from_array(self.work_conic),
-    -1.0,
-    MutSlice::from_array(rhs_z),
-  )
-  self.kktsolver.setrhs(self.workx, self.workz)
+  for i in 0..<m {
+    workz[i] = work_conic[i] - rhs_z[i]
+  }
+  self.kktsolver.setrhs(workx, workz)
   if !self.kktsolver.solve(Some(self.x1), Some(self.z1), settings) {
     return false
   }
-  let xi = self.workx
-  slice_axpby(
-    MutSlice::from_array(xi),
-    1.0 / var_tau,
-    MutSlice::from_array(var_x),
-    0.0,
-  )
-  let tau_num = rhs_tau -
+  let has_p = pmat.nnz() > 0
+  let mut tau_num = rhs_tau -
     rhs_kappa / var_tau +
     vec_dot(q[:], self.x1[:]) +
-    vec_dot(b[:], self.z1[:]) +
-    2.0 * pmat.quad_form(Triu, xi[:], self.x1[:])
-  slice_axpby(
-    MutSlice::from_array(xi),
-    -1.0,
-    MutSlice::from_array(self.x2),
-    1.0,
-  )
+    vec_dot(b[:], self.z1[:])
   let mut tau_den = var_kappa / var_tau -
     vec_dot(q[:], self.x2[:]) -
     vec_dot(b[:], self.z2[:])
-  tau_den += pmat.quad_form(Triu, xi[:], xi[:]) -
-    pmat.quad_form(Triu, self.x2[:], self.x2[:])
+  if has_p {
+    let inv_tau = 1.0 / var_tau
+    for i in 0..<n {
+      workx[i] = inv_tau * var_x[i]
+    }
+    tau_num += 2.0 * pmat.quad_form(Triu, workx[:], self.x1[:])
+    let x2 = self.x2
+    for i in 0..<n {
+      workx[i] -= x2[i]
+    }
+    tau_den += pmat.quad_form(Triu, workx[:], workx[:]) -
+      pmat.quad_form(Triu, x2[:], x2[:])
+  }
   let dtau = tau_num / tau_den
   lhs_tau.val = dtau
-  slice_waxpby(
-    MutSlice::from_array(lhs_x),
-    1.0,
-    MutSlice::from_array(self.x1),
-    dtau,
-    MutSlice::from_array(self.x2),
-  )
-  slice_waxpby(
-    MutSlice::from_array(lhs_z),
-    1.0,
-    MutSlice::from_array(self.z1),
-    dtau,
-    MutSlice::from_array(self.z2),
-  )
-  cones.mul_hs(lhs_s, lhs_z, self.workz)
-  slice_axpby(
-    MutSlice::from_array(lhs_s),
-    -1.0,
-    MutSlice::from_array(self.work_conic),
-    -1.0,
-  )
+  let x1 = self.x1
+  let x2 = self.x2
+  for i in 0..<n {
+    lhs_x[i] = x1[i] + dtau * x2[i]
+  }
+  let z1 = self.z1
+  let z2 = self.z2
+  for i in 0..<m {
+    lhs_z[i] = z1[i] + dtau * z2[i]
+  }
+  cones.mul_hs(lhs_s, lhs_z, workz)
+  for i in 0..<m {
+    lhs_s[i] = -lhs_s[i] - work_conic[i]
+  }
   lhs_kappa.val = -(rhs_kappa + var_kappa * dtau) / var_tau
   true
 }

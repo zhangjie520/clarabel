@@ -487,3 +487,451 @@ test "bench_parametric_frontier_10pt" (b : @bench.T) {
     b.keep(rep.total_iterations)
   })
 }
+
+///|
+test "bench_sparse_lp_n600" (b : @bench.T) {
+  let n = 600
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for i in 0..<n {
+    let ci = @math.sin(0.17 * i.to_double()) -
+      0.35 * @math.cos(0.05 * i.to_double())
+    pb.set_linear_term(i, ci) catch {
+      _ => abort("q")
+    }
+    pb.add_box_bounds(i, Some(0.0), Some(2.0)) catch {
+      _ => abort("box")
+    }
+  }
+  for i in 0..<(n - 2) {
+    pb.add_le_constraint([(i, 1.0), (i + 1, 0.5), (i + 2, 0.25)][:], 1.8) catch {
+      _ => abort("le")
+    }
+  }
+  for g in 0..<15 {
+    let terms = Array::makei(40, fn(k) { (g * 40 + k, 1.0) })
+    pb.add_eq_constraint(terms[:], 15.0) catch {
+      _ => abort("eq")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_tridiag_qp_n300" (b : @bench.T) {
+  let n = 300
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for i in 0..<n {
+    pb.add_quad_term(i, i, 4.0 + 0.01 * (i % 7).to_double()) catch {
+      _ => abort("p")
+    }
+    if i + 1 < n {
+      pb.add_quad_term(i, i + 1, -1.0) catch {
+        _ => abort("poff")
+      }
+    }
+    let qi = -2.0 * @math.sin(0.11 * i.to_double()) +
+      0.5 * @math.cos(0.07 * i.to_double())
+    pb.set_linear_term(i, qi) catch {
+      _ => abort("q")
+    }
+    pb.add_box_bounds(i, Some(-1.0), Some(1.0)) catch {
+      _ => abort("box")
+    }
+  }
+  for g in 0..<5 {
+    let terms = Array::makei(60, fn(k) { (g * 60 + k, 1.0) })
+    pb.add_eq_constraint(terms[:], 5.0) catch {
+      _ => abort("eq")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_lasso_qp_n150" (b : @bench.T) {
+  let d = 60
+  let m_obs = 30
+  let n = 2 * d + m_obs
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for i in 0..<m_obs {
+    pb.add_quad_term(2 * d + i, 2 * d + i, 1.0) catch {
+      _ => abort("p")
+    }
+  }
+  for j in 0..<d {
+    pb.set_linear_term(d + j, 0.25) catch {
+      _ => abort("q")
+    }
+    pb.add_le_constraint([(j, 1.0), (d + j, -1.0)][:], 0.0) catch {
+      _ => abort("le1")
+    }
+    pb.add_le_constraint([(j, -1.0), (d + j, -1.0)][:], 0.0) catch {
+      _ => abort("le2")
+    }
+  }
+  for i in 0..<m_obs {
+    let terms : Array[(Int32, Double)] = []
+    for s in 0..<6 {
+      let j = (i * 7 + s * 11) % d
+      let fij = @math.sin(
+        0.31 * (i + 1).to_double() + 0.73 * (j + 1).to_double(),
+      )
+      terms.push((j, fij))
+    }
+    terms.push((2 * d + i, -1.0))
+    let yi = 1.5 * @math.cos(0.41 * i.to_double()) -
+      0.8 * @math.sin(0.23 * i.to_double())
+    pb.add_eq_constraint(terms[:], yi) catch {
+      _ => abort("eq")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_huber_qp_n106" (b : @bench.T) {
+  let d = 6
+  let m_obs = 50
+  let n = d + 2 * m_obs
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for j in 0..<d {
+    pb.add_quad_term(j, j, 0.01) catch {
+      _ => abort("pw")
+    }
+  }
+  for i in 0..<m_obs {
+    pb.add_quad_term(d + i, d + i, 1.0) catch {
+      _ => abort("pu")
+    }
+    pb.set_linear_term(d + m_obs + i, 1.0) catch {
+      _ => abort("qv")
+    }
+    let yi = 2.0 * @math.sin(0.29 * i.to_double()) +
+      (if i % 10 == 0 { 4.0 } else { 0.0 })
+    let t1 : Array[(Int32, Double)] = []
+    let t2 : Array[(Int32, Double)] = []
+    for j in 0..<d {
+      let fij = @math.cos(0.19 * ((i + 1) * (j + 1)).to_double())
+      t1.push((j, fij))
+      t2.push((j, -fij))
+    }
+    t1.push((d + i, -1.0))
+    t1.push((d + m_obs + i, -1.0))
+    t2.push((d + i, -1.0))
+    t2.push((d + m_obs + i, -1.0))
+    pb.add_le_constraint(t1[:], yi) catch {
+      _ => abort("le1")
+    }
+    pb.add_le_constraint(t2[:], -yi) catch {
+      _ => abort("le2")
+    }
+    pb.add_ge_constraint([(d + m_obs + i, 1.0)][:], 0.0) catch {
+      _ => abort("ge")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_logreg_expcone_25" (b : @bench.T) {
+  let m_obs = 25
+  let d = 3
+  let n = d + 1 + 3 * m_obs
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for j in 0..<d {
+    pb.add_quad_term(j, j, 0.2) catch {
+      _ => abort("p")
+    }
+  }
+  for i in 0..<m_obs {
+    let t_idx = d + 1 + i
+    let u_idx = d + 1 + m_obs + i
+    let v_idx = d + 1 + 2 * m_obs + i
+    pb.set_linear_term(t_idx, 1.0 / m_obs.to_double()) catch {
+      _ => abort("q")
+    }
+    let yi = if i % 2 == 0 { 1.0 } else { -1.0 }
+    let x0 = yi * (0.8 + 0.3 * @math.sin(0.5 * i.to_double()))
+    let x1 = yi * (0.5 + 0.4 * @math.cos(0.7 * i.to_double()))
+    let x2 = 0.3 * @math.sin(1.1 * i.to_double())
+    pb.add_cone_block(
+      [[(t_idx, 1.0)], [], [(u_idx, -1.0)]][:],
+      [0.0, 1.0, 0.0][:],
+      @clarabel.ExponentialConeT,
+    ) catch {
+      _ => abort("exp1")
+    }
+    pb.add_cone_block(
+      [
+        [(0, yi * x0), (1, yi * x1), (2, yi * x2), (d, yi), (t_idx, 1.0)],
+        [],
+        [(v_idx, -1.0)],
+      ][:],
+      [0.0, 1.0, 0.0][:],
+      @clarabel.ExponentialConeT,
+    ) catch {
+      _ => abort("exp2")
+    }
+    pb.add_le_constraint([(u_idx, 1.0), (v_idx, 1.0)][:], 1.0) catch {
+      _ => abort("le")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_genpowercone_pnorm_8" (b : @bench.T) {
+  let k = 8
+  let n = 4 * k
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  let eq_terms : Array[(Int32, Double)] = []
+  for i in 0..<k {
+    pb.set_linear_term(4 * i, 1.0 + 0.1 * i.to_double()) catch {
+      _ => abort("q0")
+    }
+    pb.set_linear_term(4 * i + 1, 1.2) catch {
+      _ => abort("q1")
+    }
+    pb.set_linear_term(4 * i + 2, 0.9) catch {
+      _ => abort("q2")
+    }
+    pb.add_cone_block(
+      [
+        [(4 * i, -1.0)],
+        [(4 * i + 1, -1.0)],
+        [(4 * i + 2, -1.0)],
+        [(4 * i + 3, -1.0)],
+      ][:],
+      [0.0, 0.0, 0.0, 0.0][:],
+      @clarabel.GenPowerConeT([0.4, 0.35, 0.25], 1),
+    ) catch {
+      _ => abort("gp")
+    }
+    eq_terms.push((4 * i + 3, (i + 1).to_double()))
+  }
+  pb.add_eq_constraint(eq_terms[:], 20.0) catch {
+    _ => abort("eq")
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_sdp_mobius_8x8" (b : @bench.T) {
+  let n = 8
+  let svec_dim = @clarabel.triangular_number(n)
+  let edges : Array[(Int32, Int32, Double)] = []
+  for i in 0..<8 {
+    edges.push((i, (i + 1) % 8, 1.0))
+  }
+  for i in 0..<4 {
+    edges.push((i, i + 4, 1.4))
+  }
+  let pb = @clarabel.ProblemBuilder::new(svec_dim) catch { _ => abort("pb") }
+  for e in edges {
+    let (u, v, w) = e
+    let (r, c) = if u <= v { (u, v) } else { (v, u) }
+    let idx = c * (c + 1) / 2 + r
+    pb.add_linear_term(idx, 0.5 * w * @clarabel.FRAC_1_SQRT_2) catch {
+      _ => abort("q")
+    }
+  }
+  for i in 0..<n {
+    let idx = i * (i + 1) / 2 + i
+    pb.add_eq_constraint([(idx, 1.0)][:], 1.0) catch {
+      _ => abort("eq")
+    }
+  }
+  let psd_rows = Array::makei(svec_dim, fn(k) { [(k, -1.0)] })
+  pb.add_cone_block(
+    psd_rows[:],
+    Array::make(svec_dim, 0.0)[:],
+    @clarabel.PSDTriangleConeT(n),
+  ) catch {
+    _ => abort("psd")
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_mpc_parametric_12step" (b : @bench.T) {
+  let h = 12
+  let n = 2 * (h + 1) + h
+  let pb = @clarabel.ProblemBuilder::new(n) catch { _ => abort("pb") }
+  for t in 0..<h {
+    pb.add_quad_term(2 * t, 2 * t, 10.0) catch {
+      _ => abort("p")
+    }
+    pb.add_quad_term(2 * t + 1, 2 * t + 1, 2.0) catch {
+      _ => abort("p")
+    }
+    pb.add_quad_term(2 * (h + 1) + t, 2 * (h + 1) + t, 0.5) catch {
+      _ => abort("p")
+    }
+  }
+  pb.add_quad_term(2 * h, 2 * h, 20.0) catch {
+    _ => abort("p")
+  }
+  pb.add_quad_term(2 * h + 1, 2 * h + 1, 4.0) catch {
+    _ => abort("p")
+  }
+  // Initial state equalities at rows 0 and 1
+  pb.add_eq_constraint([(0, 1.0)][:], 1.0) catch {
+    _ => abort("e0")
+  }
+  pb.add_eq_constraint([(1, 1.0)][:], -0.5) catch {
+    _ => abort("e1")
+  }
+  for t in 0..<h {
+    let u_idx = 2 * (h + 1) + t
+    pb.add_eq_constraint(
+      [(2 * (t + 1), 1.0), (2 * t, -1.0), (2 * t + 1, -0.2), (u_idx, -0.02)][:],
+      0.0,
+    ) catch {
+      _ => abort("dyn0")
+    }
+    pb.add_eq_constraint(
+      [(2 * (t + 1) + 1, 1.0), (2 * t + 1, -0.95), (u_idx, -0.2)][:],
+      0.0,
+    ) catch {
+      _ => abort("dyn1")
+    }
+  }
+  for t in 1..<=h {
+    pb.add_le_constraint([(2 * t + 1, 1.0)][:], 2.0) catch {
+      _ => abort("xb1")
+    }
+    pb.add_le_constraint([(2 * t + 1, -1.0)][:], 2.0) catch {
+      _ => abort("xb2")
+    }
+  }
+  for t in 0..<h {
+    let u_idx = 2 * (h + 1) + t
+    pb.add_le_constraint([(u_idx, 1.0)][:], 1.5) catch {
+      _ => abort("ub1")
+    }
+    pb.add_le_constraint([(u_idx, -1.0)][:], 1.5) catch {
+      _ => abort("ub2")
+    }
+  }
+  let (p, q, a, bv, cones) = pb.build() catch { _ => abort("build") }
+  let ps = @clarabel.ParametricSolver::new(p, q[:], a, bv[:], cones[:]) catch {
+    _ => abort("ps")
+  }
+  let init_states = [
+    (1.0, -0.5),
+    (0.9, -0.3),
+    (0.8, -0.1),
+    (0.6, 0.1),
+    (0.4, 0.2),
+    (-0.5, 0.4),
+    (-0.8, 0.2),
+    (-1.0, -0.2),
+    (1.2, -0.6),
+    (0.2, -0.8),
+  ]
+  let updates = init_states.map(fn(st) {
+    @clarabel.ParametricUpdate::for_b_partial(st.0, [0, 1], [st.0, st.1])
+  })
+  b.bench(fn() {
+    let rep = ps.solve_batch(updates[:]) catch { _ => abort("batch") }
+    b.keep(rep.total_iterations)
+  })
+}
