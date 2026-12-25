@@ -242,6 +242,78 @@ pub fn ParametricUpdate::for_p_vec(
 }
 
 ///|
+pub fn ParametricUpdate::for_p_partial(
+  param_value : Double,
+  indices : Array[Int32],
+  values : Array[Double],
+  label~ : String = "",
+) -> ParametricUpdate {
+  {
+    label,
+    param_value,
+    p: Partial(indices, values),
+    q: NoOp,
+    a: NoOp,
+    b: NoOp,
+  }
+}
+
+///|
+pub fn ParametricUpdate::for_a_vec(
+  param_value : Double,
+  a_nzval : Array[Double],
+  label~ : String = "",
+) -> ParametricUpdate {
+  { label, param_value, p: NoOp, q: NoOp, a: Vec(a_nzval), b: NoOp, }
+}
+
+///|
+pub fn ParametricUpdate::for_a_partial(
+  param_value : Double,
+  indices : Array[Int32],
+  values : Array[Double],
+  label~ : String = "",
+) -> ParametricUpdate {
+  {
+    label,
+    param_value,
+    p: NoOp,
+    q: NoOp,
+    a: Partial(indices, values),
+    b: NoOp,
+  }
+}
+
+///|
+pub fn ParametricUpdate::for_qb(
+  param_value : Double,
+  q : Array[Double],
+  b : Array[Double],
+  label~ : String = "",
+) -> ParametricUpdate {
+  { label, param_value, p: NoOp, q: Full(q), a: NoOp, b: Full(b), }
+}
+
+///|
+pub fn ParametricUpdate::for_qb_partial(
+  param_value : Double,
+  q_indices : Array[Int32],
+  q_values : Array[Double],
+  b_indices : Array[Int32],
+  b_values : Array[Double],
+  label~ : String = "",
+) -> ParametricUpdate {
+  {
+    label,
+    param_value,
+    p: NoOp,
+    q: Partial(q_indices, q_values),
+    a: NoOp,
+    b: Partial(b_indices, b_values),
+  }
+}
+
+///|
 #derive(Debug)
 pub(all) struct ParametricPointResult {
   label : String
@@ -277,7 +349,8 @@ struct ParametricSolver {
 
 ///|
 /// Construct a `ParametricSolver` with hot data updates guaranteed enabled
-/// (`presolve_enable = false`, `input_sparse_dropzeros = false`).
+/// (`presolve_enable = false`, `input_sparse_dropzeros = false`,
+/// `chordal_decomposition_enable = false`).
 pub fn ParametricSolver::new(
   p : CscMatrix,
   q : ArrayView[Double],
@@ -289,6 +362,7 @@ pub fn ParametricSolver::new(
   let s = settings.copy()
   s.presolve_enable = false
   s.input_sparse_dropzeros = false
+  s.chordal_decomposition_enable = false
   let inner = DefaultSolver::new(p, q, a, b, cones, s)
   { inner, }
 }
@@ -296,6 +370,18 @@ pub fn ParametricSolver::new(
 ///|
 pub fn ParametricSolver::solver(self : ParametricSolver) -> DefaultSolver {
   self.inner
+}
+
+///|
+/// Zero-copy streaming solve: applies `update` in place and solves without cloning `solution.x`.
+/// Inspect the latest primal/dual solution directly via `self.solver().solution`.
+pub fn ParametricSolver::solve_one_inplace(
+  self : ParametricSolver,
+  update : ParametricUpdate,
+) -> SolverStatus raise DataUpdateError {
+  self.inner.update_data(update.p, update.q, update.a, update.b)
+  self.inner.solve()
+  self.inner.solution.status
 }
 
 ///|

@@ -3,7 +3,7 @@
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#verification--benchmarks)
-[![Coverage: 92.3% (Core 94.3%)](https://img.shields.io/badge/Coverage-92.3%25%20(Core%2094.3%25)-brightgreen.svg)](#verification--benchmarks)
+[![Coverage: 92.0% (Core 93.7%)](https://img.shields.io/badge/Coverage-92.0%25%20(Core%2093.7%25)-brightgreen.svg)](#verification--benchmarks)
 
 [中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Demo**](https://zhangjie520.github.io/clarabel/demo/) · [**64-Problem Industrial Suite (up to n=2,000)**](./INDUSTRIAL_BENCHMARKS.md) · [**Benchmarks vs Clarabel.rs 0.11.1**](./BENCHMARKS.md) · [**Known Limitations**](./LIMITATIONS.md) · [**Mooncakes Release Checklist**](./RELEASE_CHECKLIST.md)
 
@@ -41,8 +41,9 @@ It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`*
 1. **Sparse Linear Algebra (`csc.mbt`, `amd.mbt`, `qdldl.mbt`)**:
    - Compressed Sparse Column (CSC) matrix arithmetic (`to_triu`, `dropzeros`, `symv`, `quad_form`, `gemv`, `gemv_t`, `vcat`, `hcat`, `select_rows`)
    - Pure-MoonBit **AMD** (Approximate Minimum Degree) fill-reducing ordering
-   - Pure-MoonBit **QDLDL** symbolic elimination tree & numeric $LDL^T$ factorization with static/dynamic regularization and iterative refinement
-2. **Dense Symmetric & Asymmetric Cone Kernels (`dense.mbt`, `cones.mbt`, `kkt.mbt`)**:
+   - Pure-MoonBit **Zero-Traversal CSR QDLDL** symbolic elimination tree & numeric $LDL^T$ factorization with cached identity-factor fast path, static/dynamic regularization, and fused iterative refinement
+2. **Sparse SDP Chordal Decomposition & Dense Cone Kernels (`chordal.mbt`, `dense.mbt`, `cones.mbt`, `kkt.mbt`)**:
+   - Pure-MoonBit **Sparse SDP Chordal Decomposition** (`chordal.mbt`): aggregate sparsity detection, AMD/QDLDL chordal completion, Pothen-Sun supernode trees, all 3 clique merge strategies (`"clique_graph"`, `"parent_child"`, `"none"`), compact & standard reformulations, and Vandenberghe-Andersen positive semidefinite dual completion (**`176.7×` speedup** on `30×30` sparse SDP, solving **`100×100` SDPs in `4.14 ms` Native = `1.005×` of Rust & `8.67 ms` Wasm!**)
    - Pure-MoonBit $n \times n$ **Cholesky**, **Cyclic Jacobi Symmetric Eigensolver**, and **One-Sided Jacobi SVD** (enabling Nesterov-Todd SDP scaling without external LAPACK)
    - Sparse arrow-head KKT expansion maps (`SOC` for dim $> 5$ and `GenPow`)
    - Nonsymmetric cone scaling with Wright-$\omega$, Newton-Raphson centrality search, third-order Mehrotra corrections, and automatic dual-strategy fallback
@@ -285,47 +286,48 @@ let slack_blocks = sp.extract_slack_blocks(sdp_solver.solution)
 ## Verification & Benchmarks
 
 Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green**:
-- [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **64 / 64** industrial sparse problems up to **`n = 2,000 / m = 6,048`** — **100% status parity** vs Rust `Clarabel.rs v0.11.1`, **64 / 64 strict KKT/Farkas certification (`tol = 1e-6`)**, **`max |Δobj| = 3.87e-09`**, and **`1.44×` overall Native/Rust geometric mean** (`1.25×` on LP, `1.37×` on QP, `1.36×` on MPC, `0.76×–1.04×` on 4×4–6×6 SDP).
-- [**`BENCHMARKS.md`**](./BENCHMARKS.md): **18-problem** multi-backend (`native`, `wasm`, `js`) microbenchmark suite & three-pass hot-kernel speedup ledger.
-- [**`LIMITATIONS.md`**](./LIMITATIONS.md): Candid quantitative documentation of known numerical & architectural boundaries (dense $O(n^4)$ SDP wall pre-Chordal Decomposition, single-threaded QDLDL ceiling, $\kappa > 10^{12}$ f64 limits, `GenPowerCone` dual-only scaling, and cross-platform 1-ULP transcendental drift).
+- [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **64 / 64** industrial sparse problems up to **`n = 2,000 / m = 6,048`** — **100% status parity** vs Rust `Clarabel.rs v0.11.1`, **64 / 64 strict KKT/Farkas certification (`tol = 1e-6`)**, **`61 / 64` (95.3%) exact iteration match**, **`max |Δobj| = 2.99e-09`**, and **`1.37×` overall Native/Rust geometric mean** (`1.19×` on LP, `1.29×` on QP, `1.22×` on MPC, `0.85×–0.98×` on 4×4–6×6 SDP).
+- [**`BENCHMARKS.md`**](./BENCHMARKS.md): **22-problem** multi-backend (`native`, `wasm`, `js`) benchmark suite (including **Sparse SDP Chordal Decomposition** delivering **`176.7×` speedup** on `30×30` and **`1.005×` dead-tie with Rust on `100×100` PSD**) & four-pass hot-kernel speedup ledger.
+- [**`LIMITATIONS.md`**](./LIMITATIONS.md): Candid quantitative documentation of known numerical & architectural boundaries (sparse chordal vs monolithic dense $O(n^4)$ SDP wall, single-threaded QDLDL ceiling, $\kappa > 10^{12}$ f64 limits, `GenPowerCone` dual-only scaling, and cross-platform 1-ULP transcendental drift).
 
 - **`moon check --deny-warn --target all`**: **`0` warnings, `0` errors** across `wasm`, `wasm-gc`, `js`, and `native` (verified on `moonc v1.0.0-rc2` & `v1.0.0-rc3`).
-- **`moon test --target all --release`**: **`120 / 120` passed (`0` failed)** across all 4 targets, achieving **`92.3%` overall line coverage** (`94.3%` across the core solver package):
+- **`moon test --target all --release`**: **`125 / 125` passed (`0` failed)** across all 4 targets, achieving **`92.0%` overall line coverage** (`93.7%` across the core solver package):
   - **5** white-box dense/sparse/QDLDL/AMD/Wright-$\omega$ kernel invariant tests (`clarabel_wbtest.mbt`)
   - **43** full port of official `Clarabel.rs` integration suites (`clarabel_test.mbt`)
   - **27** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`)
+  - **4** Sparse SDP Chordal Decomposition parity & certification suites up to `100×100` PSD (`chordal_test.mbt`: `"none"` / `"parent_child"` / `"clique_graph"`, compact & standard, dual PSD completion, disconnected graphs, mixed cones)
   - **2** `GenPowerCone` high-dimensional (`dim2 = 1..4`) Rust oracle parity, Cobb-Douglas allocation & validation suites (`genpowcone_oracle_test.mbt`)
-  - **4** large-scale industrial oracle regression suites spanning all 6 families (`industrial_oracle_test.mbt`: 20×20 transport LP, 200-period inventory LP, 15×15 2D PDE Laplacian QP, 500-var Box QP, 100-sample SVM, 50-pt Minimum Enclosing Ball, Basis Pursuit, H=25 LQR-MPC, 10×10 Petersen SDP, $\kappa=10^{10}$ ill-conditioned QP, rank-deficient all-7-cone)
+  - **4** large-scale industrial oracle regression suites spanning all 6 families (`industrial_oracle_test.mbt`)
   - **5** `CscBuilder`, `ProblemBuilder`, and `validate_problem` unit tests (`builder_test.mbt`)
   - **3** independent primal-dual certificate, all-7-cone membership, and Farkas infeasibility verifier tests (`diagnostics_test.mbt`)
-  - **4** real-world scenario end-to-end tests (`scenarios_test.mbt`: Portfolio SOCP, Max-Entropy, Logistic Regression, Max-Cut SDP)
-  - **3** parametric batch solver, efficient frontier sweep, MPC tracking, and telemetry callback tests (`parametric_test.mbt`)
+  - **4** real-world scenario end-to-end tests (`scenarios_test.mbt`)
+  - **4** parametric batch/streaming solver, efficient frontier sweep, MPC tracking, and telemetry callback tests (`parametric_test.mbt`)
   - **6** MPS/QPS & SDPA `.dat-s` parser end-to-end & diagnostic tests (`mps_sdpa_test.mbt`)
   - **16** hard numerical boundary, simultaneous 7-cone, rank-deficient equality, Farkas & coverage hardening tests (`stress_test.mbt` + `coverage_hardening_test.mbt`)
   - **2** executable package verification tests (`cmd/wasm_demo/wasm_demo_test.mbt`, `cmd/industrial_bench/industrial_bench_wbtest.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
-- **Pure-Wasm Interactive Browser Workbench v2 ([`docs/demo/`](./docs/demo/))**: Zero-dependency `391.1 KB` pure-MoonBit WebAssembly binary solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-click Live Wasm Benchmark Suite** (all 7 cones + 12-step LQR-MPC) with live $\log_{10}$ convergence curves and independent KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
+- **Pure-Wasm Interactive Browser Workbench ([`docs/demo/`](./docs/demo/))**: Zero-dependency `444.7 KB` pure-MoonBit WebAssembly binary (now with full Chordal Decomposition & CSR QDLDL) solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-click Live Wasm Benchmark Suite** with live $\log_{10}$ convergence curves and independent KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
 
 ### Release Benchmarks (`moon bench --release` vs upstream `Clarabel.rs v0.11.1`)
 
 Selected highlights from [`BENCHMARKS.md`](./BENCHMARKS.md) & [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md):
 
-| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.3.0` Native | Native / Rust | `clarabel.mbt v0.3.0` Wasm |
+| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.4.0` Native | Native / Rust | `clarabel.mbt v0.4.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs` | **`24.09 µs`** | **0.94×** *(faster!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4` *(PSD 4×4)* | `74.25 µs` | **`66.78 µs`** | **0.90×** *(faster!)* | `142.18 µs` |
-| `bench_sdp_maxcut_6x6` *(PSD 6×6)* | `142.00 µs` | **`150.00 µs`** | **1.06×** | `337.32 µs` |
-| `lp_chain_n2000` *(LP, 2,000 vars / 6,048 cons)* | `11.62 ms` | **`13.62 ms`** | **1.17×** | — |
-| `qp_tridiag_n1500` *(QP, 1,500 vars / 3,015 cons)* | `4.67 ms` | **`5.64 ms`** | **1.21×** | — |
-| `qp_laplacian2d_40x40` *(2D PDE, 1,600 vars)* | `7.08 ms` | **`9.99 ms`** | **1.41×** | — |
-| `bench_sparse_lp_n200` *(LP, 603 cons)* | `1.05 ms` | **`1.20 ms`** | **1.14×** | `2.69 ms` |
-| `bench_sparse_socp_portfolio_10d` *(SOCP)* | `39.47 µs` | **`45.74 µs`** | **1.16×** | `129.65 µs` |
-| `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs` | **`325.96 µs`** | **1.21×** | `799.88 µs` |
-| `bench_mpc_parametric_12step` *(10× LQR-MPC)* | `837.77 µs` | **`1.11 ms`** | **1.32×** | `2.78 ms` |
-| `bench_expcone_max_entropy_5` *(ExpCone)* | `46.39 µs` | **`71.61 µs`** | **1.54×** | `160.53 µs` |
-| `bench_powercone_pnorm_10` *(10× PowerCone)* | `144.00 µs` | **`248.15 µs`** | **1.72×** | `601.89 µs` |
+| **`bench_sdp_chordal_chain_n30`** *(30×30, **176.7× vs dense!**)* | `1.17 ms` | **`1.20 ms`** | **1.02×** | **`2.50 ms`** |
+| **`bench_sdp_chordal_ladder_n60`** *(60×60 power-grid SDP)* | `1.87 ms` | **`1.98 ms`** | **1.06×** | **`4.21 ms`** |
+| **`bench_sdp_chordal_chain_n100`** *(100×100 PSD, 5,050 svec)* | `4.12 ms` | **`4.14 ms`** | **1.005×** | **`8.67 ms`** |
+| `bench_sparse_lp_n200` *(LP, 603 cons)* | `1.05 ms` | **`1.08 ms`** | **1.03×** | `2.58 ms` |
+| `lp_chain_n2000` *(LP, 2,000 vars / 6,048 cons)* | `11.62 ms` | **`13.02 ms`** | **1.12×** | — |
+| `bench_tridiag_qp_n300` *(QP, 605 cons)* | `927.73 µs` | **`1.05 ms`** | **1.13×** | `2.51 ms` |
+| `qp_tridiag_n1500` *(QP, 1,500 vars / 3,015 cons)* | `4.67 ms` | **`5.45 ms`** | **1.17×** | — |
+| `qp_laplacian2d_40x40` *(2D PDE, 1,600 vars)* | `7.08 ms` | **`9.25 ms`** | **1.31×** | — |
+| `bench_mpc_parametric_12step` *(10× LQR-MPC)* | `837.77 µs` | **`1.08 ms`** | **1.29×** | **`2.46 ms`** *(>4,060 Hz)* |
+| `bench_parametric_frontier_10pt` *(10× SOCP)* | `354.32 µs` | **`470.92 µs`** | **1.33×** | `1.43 ms` |
 | `bench_genpowercone_pnorm_8` *(8×4D GenPow)* | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
 
-See [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md) for all **64 industrial problems** (`1.44×` overall Native/Rust geomean) and [`BENCHMARKS.md`](./BENCHMARKS.md) for all 18 microbenchmarks across Native/Wasm/JS (**up to 1.63× Wasm / 1.36× Native speedup** vs initial baseline).
+See [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md) for all **64 industrial problems** (`1.37×` overall Native/Rust geomean) and [`BENCHMARKS.md`](./BENCHMARKS.md) for all 22 multi-backend benchmarks (**up to 1.63× Wasm / 1.39× Native speedup** vs `v0.1.0` + **`176.7×` Chordal SDP speedup**).
 
 ---
 

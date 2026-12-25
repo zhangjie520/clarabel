@@ -171,6 +171,7 @@ pub fn DefaultSolver::update_settings(
 ) -> Unit raise SolverError {
   settings.validate_as_update(self.settings)
   self.settings = settings.copy()
+  self.kktsystem.invalidate_init_cache()
 }
 
 ///|
@@ -190,15 +191,7 @@ pub fn DefaultSolver::unset_termination_callback(self : DefaultSolver) -> Unit {
 fn DefaultSolver::default_start(self : DefaultSolver) -> Unit {
   if self.cones.symmetric {
     self.cones.set_identity_scaling()
-    ignore(
-      self.kktsystem.update(
-        self.data.p,
-        self.data.q,
-        self.data.b,
-        self.cones,
-        self.settings,
-      ),
-    )
+    ignore(self.kktsystem.update_for_initial_point(self.cones, self.settings))
     ignore(
       self.kktsystem.solve_initial_point(
         self.data.p,
