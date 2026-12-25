@@ -5,14 +5,14 @@
 ///|
 priv enum SparseExpansionMap {
   SOCMap(Array[Int32], Array[Int32], Array[Int32]) // u_idx, v_idx, d_idx(len 2)
-  GenPowMap(Array[Int32], Array[Int32], Array[Int32], Array[Int32]) // p_idx, q_idx, r_idx, d_idx(len 3)
+  GenPowMap(Array[Int32], Array[Int32], Array[Int32]) // neg_idx(3*dim), pos_idx(3*dim), d_idx(len 6)
 }
 
 ///|
 fn SparseExpansionMap::pdim(self : SparseExpansionMap) -> Int32 {
   match self {
     SOCMap(_, _, _) => 2
-    GenPowMap(_, _, _, _) => 3
+    GenPowMap(_, _, _) => 6
   }
 }
 
@@ -20,7 +20,7 @@ fn SparseExpansionMap::pdim(self : SparseExpansionMap) -> Int32 {
 fn SparseExpansionMap::nnz_vec(self : SparseExpansionMap) -> Int32 {
   match self {
     SOCMap(_, v, _) => 2 * v.length()
-    GenPowMap(p, q, r, _) => p.length() + q.length() + r.length()
+    GenPowMap(neg, pos, _) => neg.length() + pos.length()
   }
 }
 
@@ -28,7 +28,7 @@ fn SparseExpansionMap::nnz_vec(self : SparseExpansionMap) -> Int32 {
 fn SparseExpansionMap::dsigns(self : SparseExpansionMap) -> Array[Int32] {
   match self {
     SOCMap(_, _, _) => [-1, 1]
-    GenPowMap(_, _, _, _) => [-1, -1, 1]
+    GenPowMap(_, _, _) => [-1, -1, -1, 1, 1, 1]
   }
 }
 
@@ -79,11 +79,11 @@ fn LDLDataMap::new(
           sparse_cone_indices.push(i)
         }
         GenPow(gp) => {
+          let dim = gp.alpha.length() + gp.dim2
           let map = GenPowMap(
-            Array::make(gp.alpha.length() + gp.dim2, 0),
-            Array::make(gp.alpha.length(), 0),
-            Array::make(gp.dim2, 0),
-            [0, 0, 0],
+            Array::make(3 * dim, 0),
+            Array::make(3 * dim, 0),
+            [0, 0, 0, 0, 0, 0],
           )
           p_dim += map.pdim()
           sparse_maps.push(map)
@@ -155,10 +155,11 @@ fn assemble_kkt_matrix(
           kkt.colcount_diag(pcol, 2)
         }
         GenPow(gp) => {
-          kkt.colcount_colvec(gp.alpha.length(), pcol)
-          kkt.colcount_colvec(gp.dim2, pcol + 1)
-          kkt.colcount_colvec(gp.alpha.length() + gp.dim2, pcol + 2)
-          kkt.colcount_diag(pcol, 3)
+          let dim = gp.alpha.length() + gp.dim2
+          for k in 0..<6 {
+            kkt.colcount_colvec(dim, pcol + k)
+          }
+          kkt.colcount_diag(pcol, 6)
         }
         _ => ()
       }
@@ -194,12 +195,24 @@ fn assemble_kkt_matrix(
           kkt.fill_colvec(u_idx, row, pcol + 1)
           kkt.fill_diag(MutSlice::from_array(d_idx), pcol, 2)
         }
-        GenPowMap(p_idx, q_idx, r_idx, d_idx) => {
-          let dim1 = q_idx.length()
-          kkt.fill_colvec(q_idx, row, pcol)
-          kkt.fill_colvec(r_idx, row + dim1, pcol + 1)
-          kkt.fill_colvec(p_idx, row, pcol + 2)
-          kkt.fill_diag(MutSlice::from_array(d_idx), pcol, 3)
+        GenPowMap(neg_idx, pos_idx, d_idx) => {
+          let dim = neg_idx.length() / 3
+          let tmp_col = Array::make(dim, 0)
+          for k in 0..<3 {
+            kkt.fill_colvec(tmp_col, row, pcol + k)
+            let off = k * dim
+            for j in 0..<dim {
+              neg_idx[off + j] = tmp_col[j]
+            }
+          }
+          for k in 0..<3 {
+            kkt.fill_colvec(tmp_col, row, pcol + 3 + k)
+            let off = k * dim
+            for j in 0..<dim {
+              pos_idx[off + j] = tmp_col[j]
+            }
+          }
+          kkt.fill_diag(MutSlice::from_array(d_idx), pcol, 6)
         }
       }
       pcol += sm.pdim()
@@ -402,31 +415,31 @@ fn DirectLDLKKTSolver::apply_cone_scaling_to_kkt(
           }
           None => ()
         }
-      (GenPow(gp), GenPowMap(p_idx, q_idx, r_idx, d_idx)) => {
-        let neg_sqrt_mu = -gp.mu.sqrt()
+      (GenPow(gp), GenPowMap(neg_idx, pos_idx, d_idx)) =>
         if write_ldl {
-          self.update_values_scaled(q_idx[:], gp.q[:], neg_sqrt_mu)
-          self.update_values_scaled(r_idx[:], gp.r[:], neg_sqrt_mu)
-          self.update_values_scaled(p_idx[:], gp.p[:], neg_sqrt_mu)
+          self.update_values_scaled(neg_idx[:], gp.neg_vecs[:], 1.0)
+          self.update_values_scaled(pos_idx[:], gp.pos_vecs[:], 1.0)
           self.update_value_at(d_idx[0], -1.0)
           self.update_value_at(d_idx[1], -1.0)
-          self.update_value_at(d_idx[2], 1.0)
+          self.update_value_at(d_idx[2], -1.0)
+          self.update_value_at(d_idx[3], 1.0)
+          self.update_value_at(d_idx[4], 1.0)
+          self.update_value_at(d_idx[5], 1.0)
         } else {
           let kkt_nz = self.kkt.nzval
-          for i in 0..<q_idx.length() {
-            kkt_nz[q_idx[i]] = neg_sqrt_mu * gp.q[i]
+          for i in 0..<neg_idx.length() {
+            kkt_nz[neg_idx[i]] = gp.neg_vecs[i]
           }
-          for i in 0..<r_idx.length() {
-            kkt_nz[r_idx[i]] = neg_sqrt_mu * gp.r[i]
-          }
-          for i in 0..<p_idx.length() {
-            kkt_nz[p_idx[i]] = neg_sqrt_mu * gp.p[i]
+          for i in 0..<pos_idx.length() {
+            kkt_nz[pos_idx[i]] = gp.pos_vecs[i]
           }
           kkt_nz[d_idx[0]] = -1.0
           kkt_nz[d_idx[1]] = -1.0
-          kkt_nz[d_idx[2]] = 1.0
+          kkt_nz[d_idx[2]] = -1.0
+          kkt_nz[d_idx[3]] = 1.0
+          kkt_nz[d_idx[4]] = 1.0
+          kkt_nz[d_idx[5]] = 1.0
         }
-      }
       _ => ()
     }
   }

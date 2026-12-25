@@ -116,14 +116,39 @@ priv struct GenPowerCone {
   grad : Array[Double]
   z : Array[Double]
   mut mu : Double
+  mut apply_3rd_order : Bool
+  mut scale_m : Double
+  mut zeta_hat : Double
+  z_hat : Array[Double]
+  tau_hat : Array[Double]
+  d1_hat : Array[Double]
+  mut d2_hat : Double
   p : Array[Double]
   q : Array[Double]
   r : Array[Double]
   d1 : Array[Double]
   mut d2 : Double
   psi : Double
+  // Pre-allocated rank-(3,3) strictly quasi-definite KKT columns:
+  // H_s = mu * D + sum_{k=0..2} pos_k pos_k^T - sum_{k=0..2} neg_k neg_k^T
+  pos_vecs : Array[Double] // 3 * dim
+  neg_vecs : Array[Double] // 3 * dim
+  // Pre-allocated workspaces (zero per-iteration heap allocations)
   work : Array[Double]
   work_pb : Array[Double]
+  work_u : Array[Double]
+  work_s : Array[Double]
+  work_zt : Array[Double]
+  work_ds : Array[Double]
+  work_hzt : Array[Double]
+  work_w6 : Array[Double] // 6 * dim
+  work_q6 : Array[Double] // 6 * dim
+  work_r6 : Array[Double] // 36
+  work_m6 : Array[Double] // 36
+  work_v6 : Array[Double] // 36
+  work_eval6 : Array[Double] // 6
+  work_inv_sqrt_d : Array[Double] // dim
+  work_sqrt_d : Array[Double] // dim
 }
 
 ///|
@@ -151,14 +176,36 @@ fn GenPowerCone::new(alpha : Array[Double], dim2 : Int32) -> GenPowerCone {
     grad: Array::make(dim, 0.0),
     z: Array::make(dim, 0.0),
     mu: 1.0,
+    apply_3rd_order: true,
+    scale_m: 1.0,
+    zeta_hat: 1.0,
+    z_hat: Array::make(dim, 0.0),
+    tau_hat: Array::make(dim1, 0.0),
+    d1_hat: Array::make(dim1, 0.0),
+    d2_hat: 2.0,
     p: Array::make(dim, 0.0),
     q: Array::make(dim1, 0.0),
     r: Array::make(dim2, 0.0),
     d1: Array::make(dim1, 0.0),
     d2: 0.0,
     psi: 1.0 / sumsq_a,
+    pos_vecs: Array::make(3 * dim, 0.0),
+    neg_vecs: Array::make(3 * dim, 0.0),
     work: Array::make(dim, 0.0),
     work_pb: Array::make(dim, 0.0),
+    work_u: Array::make(dim, 0.0),
+    work_s: Array::make(dim, 0.0),
+    work_zt: Array::make(dim, 0.0),
+    work_ds: Array::make(dim, 0.0),
+    work_hzt: Array::make(dim, 0.0),
+    work_w6: Array::make(6 * dim, 0.0),
+    work_q6: Array::make(6 * dim, 0.0),
+    work_r6: Array::make(36, 0.0),
+    work_m6: Array::make(36, 0.0),
+    work_v6: Array::make(36, 0.0),
+    work_eval6: Array::make(6, 0.0),
+    work_inv_sqrt_d: Array::make(dim, 0.0),
+    work_sqrt_d: Array::make(dim, 0.0),
   }
 }
 
@@ -341,7 +388,7 @@ fn ConeImpl::is_sparse_expandable(self : ConeImpl) -> Bool {
 ///|
 fn ConeImpl::allows_primal_dual_scaling(self : ConeImpl) -> Bool {
   match self {
-    GenPow(_) => false
+    GenPow(_) => true
     _ => true
   }
 }
@@ -970,7 +1017,7 @@ fn PowerCone::higher_correction_into_shift(
 }
 
 // =========================================================================
-// GenPowerCone internals
+// GenPowerCone internals (scale-normalized + exact O(d) 3rd-order correction)
 // =========================================================================
 
 ///|
@@ -986,21 +1033,26 @@ fn GenPowerCone::is_primal_feasible_shifted(
   let so = s.off
   let dsd = ds.data
   let dso = ds.off
-  let two_a = self.two_alpha
-  let mut log_prod = 0.0
+  let alpha = self.alpha
+  let mut half_log_phi = 0.0
   for i in 0..<dim1 {
     let si = sd[so + i] + step * dsd[dso + i]
-    if si <= 0.0 {
+    if si <= 0.0 || si.is_nan() || si.is_inf() {
       return false
     }
-    log_prod += two_a[i] * logsafe(si)
+    half_log_phi += alpha[i] * logsafe(si)
   }
-  let mut tail_sq = 0.0
+  let m = @math.exp(half_log_phi)
+  if m <= 0.0 || m.is_nan() || m.is_inf() {
+    return false
+  }
+  let inv_m = 1.0 / m
+  let mut norm2w_hat = 0.0
   for i in 0..<dim2 {
-    let wi = sd[so + dim1 + i] + step * dsd[dso + dim1 + i]
-    tail_sq += wi * wi
+    let wi = (sd[so + dim1 + i] + step * dsd[dso + dim1 + i]) * inv_m
+    norm2w_hat += wi * wi
   }
-  @math.exp(log_prod) - tail_sq > 0.0
+  1.0 - norm2w_hat > 0.0
 }
 
 ///|
@@ -1016,21 +1068,26 @@ fn GenPowerCone::is_dual_feasible_shifted(
   let zo = z.off
   let dzd = dz.data
   let dzo = dz.off
-  let two_a = self.two_alpha
-  let mut log_prod = self.log_alpha_term
+  let alpha = self.alpha
+  let mut half_log_phi = 0.5 * self.log_alpha_term
   for i in 0..<dim1 {
     let zi = zd[zo + i] + step * dzd[dzo + i]
-    if zi <= 0.0 {
+    if zi <= 0.0 || zi.is_nan() || zi.is_inf() {
       return false
     }
-    log_prod += two_a[i] * logsafe(zi)
+    half_log_phi += alpha[i] * logsafe(zi)
   }
-  let mut tail_sq = 0.0
+  let m = @math.exp(half_log_phi)
+  if m <= 0.0 || m.is_nan() || m.is_inf() {
+    return false
+  }
+  let inv_m = 1.0 / m
+  let mut norm2w_hat = 0.0
   for i in 0..<dim2 {
-    let wi = zd[zo + dim1 + i] + step * dzd[dzo + dim1 + i]
-    tail_sq += wi * wi
+    let wi = (zd[zo + dim1 + i] + step * dzd[dzo + dim1 + i]) * inv_m
+    norm2w_hat += wi * wi
   }
-  @math.exp(log_prod) - tail_sq > 0.0
+  1.0 - norm2w_hat > 0.0
 }
 
 ///|
@@ -1041,54 +1098,82 @@ fn GenPowerCone::barrier_dual_arr(
   let dim1 = self.alpha.length()
   let dim2 = self.dim2
   let alpha = self.alpha
-  let two_a = self.two_alpha
-  let mut res = self.log_alpha_term
-  let mut barrier = 0.0
+  let mut half_log_phi = 0.5 * self.log_alpha_term
+  let mut log_z_sum = 0.0
   for i in 0..<dim1 {
-    let lzi = logsafe(z[i])
-    res += two_a[i] * lzi
-    barrier -= lzi * (1.0 - alpha[i])
+    let zi = z[i]
+    if zi <= 0.0 {
+      return @double.infinity
+    }
+    let lzi = logsafe(zi)
+    half_log_phi += alpha[i] * lzi
+    log_z_sum += (1.0 - alpha[i]) * lzi
   }
-  let mut tail_sq = 0.0
+  let m = @math.exp(half_log_phi)
+  if m <= 0.0 || m.is_nan() || m.is_inf() {
+    return @double.infinity
+  }
+  let inv_m = 1.0 / m
+  let mut norm2w_hat = 0.0
   for i in 0..<dim2 {
-    let wi = z[dim1 + i]
-    tail_sq += wi * wi
+    let wi = z[dim1 + i] * inv_m
+    norm2w_hat += wi * wi
   }
-  barrier - logsafe(@math.exp(res) - tail_sq)
+  let zeta_hat = 1.0 - norm2w_hat
+  if zeta_hat <= 0.0 {
+    return @double.infinity
+  }
+  // f*(z) = -ln(M^2 * zeta_hat) - sum (1 - alpha_i) ln(z_i)
+  -2.0 * half_log_phi - logsafe(zeta_hat) - log_z_sum
 }
 
 ///|
 fn newton_raphson_genpowcone(
-  norm_r : Double,
-  log_phi : Double,
-  phi : Double,
+  norm_r_hat : Double,
   two_alpha : Array[Double],
   one_plus_a_over_a : Array[Double],
   psi : Double,
 ) -> Double {
-  let inv_nr = 1.0 / norm_r
-  let nr2 = norm_r * norm_r
+  // Evaluated on scale-normalized s_hat = s / M_s so phi_hat == 1.0 identically
+  // and norm_r_hat in (0, 1). Eliminates phi/nr2 overflow & underflow completely.
+  let inv_nr = 1.0 / norm_r_hat
+  let nr2 = norm_r_hat * norm_r_hat
+  let one_m_nr2 = 1.0 - nr2
+  if one_m_nr2 <= 0.0 {
+    return 0.0
+  }
+  let disc = inv_nr * inv_nr + psi * psi - 1.0
   let mut x = -inv_nr +
-    (psi * norm_r + ((phi / nr2 + psi * psi - 1.0) * phi).sqrt()) / (phi - nr2)
+    (psi * norm_r_hat + (if disc > 0.0 { disc.sqrt() } else { 0.0 })) /
+    one_m_nr2
+  if x <= 0.0 {
+    x = EPSILON
+  }
   let two_inv_nr = 2.0 * inv_nr
   let dim1 = two_alpha.length()
-  let sqrt_eps = EPSILON.sqrt()
   for _ in 0..<100 {
     let x2_term = x * x + two_inv_nr * x
-    let x_nr = x * norm_r
-    let mut f0 = -logsafe(x2_term) - log_phi
+    let x_nr = x * norm_r_hat
+    let mut f0 = -logsafe(x2_term)
     let mut f1 = -(2.0 * x + two_inv_nr) / x2_term
     for i in 0..<dim1 {
       let a2 = two_alpha[i]
       let denom = x_nr + one_plus_a_over_a[i]
       f0 += a2 * logsafe(denom)
-      f1 += a2 * norm_r / denom
+      f1 += a2 * norm_r_hat / denom
     }
-    let dx = -f0 / f1
-    if dx < EPSILON || (dx / x).abs() < sqrt_eps || f1.abs() < EPSILON {
+    if f1.abs() < EPSILON {
       break
     }
-    x += dx
+    let dx = -f0 / f1
+    if dx.abs() < EPSILON || dx.abs() < 1.0e-13 * x.abs() {
+      break
+    }
+    let mut next_x = x + dx
+    if next_x <= 0.0 {
+      next_x = 0.5 * x
+    }
+    x = next_x
   }
   x
 }
@@ -1103,31 +1188,30 @@ fn GenPowerCone::gradient_primal_arr(
   let dim2 = self.dim2
   let alpha = self.alpha
   let two_a = self.two_alpha
-  let mut log_phi = 0.0
+  let mut half_log_phi = 0.0
   for i in 0..<dim1 {
-    log_phi += two_a[i] * logsafe(s[i])
+    half_log_phi += alpha[i] * logsafe(s[i])
   }
-  let phi = @math.exp(log_phi)
-  let mut tail_sq = 0.0
+  let m = @math.exp(half_log_phi)
+  let inv_m = 1.0 / m
+  let mut tail_sq_hat = 0.0
   for i in 0..<dim2 {
-    let ri = s[dim1 + i]
-    tail_sq += ri * ri
+    let ri = s[dim1 + i] * inv_m
+    tail_sq_hat += ri * ri
   }
-  let norm_r = tail_sq.sqrt()
-  if norm_r > EPSILON {
-    let g1 = newton_raphson_genpowcone(
-      norm_r,
-      log_phi,
-      phi,
+  let norm_r_hat = tail_sq_hat.sqrt()
+  if norm_r_hat > EPSILON {
+    let g1_hat = newton_raphson_genpowcone(
+      norm_r_hat,
       two_a,
       self.one_plus_a_over_a,
       self.psi,
     )
-    let g1_over_nr = g1 / norm_r
+    let g1_over_nr_m = g1_hat / (norm_r_hat * m * m)
     for i in 0..<dim2 {
-      g[dim1 + i] = g1_over_nr * s[dim1 + i]
+      g[dim1 + i] = g1_over_nr_m * s[dim1 + i]
     }
-    let g1_nr = g1 * norm_r
+    let g1_nr = g1_hat * norm_r_hat
     for i in 0..<dim1 {
       let ai = alpha[i]
       g[i] = -(1.0 + ai + ai * g1_nr) / s[i]
@@ -1159,56 +1243,692 @@ fn GenPowerCone::barrier_primal_arr(
 fn GenPowerCone::update_dual_grad_h(
   self : GenPowerCone,
   z : MutSlice[Double],
-) -> Unit {
+) -> Bool {
+  // Scale-normalized evaluation: M = exp(sum alpha_i * ln(z_i / alpha_i)),
+  // z_hat = z / M => phi_hat == 1.0 identically, ||w_hat||^2 < 1, zeta_hat = 1 - ||w_hat||^2.
+  // Immune to powf() overflow/underflow and assertion panics on extreme scales.
   let dim1 = self.alpha.length()
   let dim2 = self.dim2
   let zd = z.data
   let zo = z.off
   let alpha = self.alpha
   let two_a = self.two_alpha
-  let mut log_phi = self.log_alpha_term
+  let mut half_log_phi = 0.5 * self.log_alpha_term
   for i in 0..<dim1 {
-    log_phi += two_a[i] * logsafe(zd[zo + i])
+    let zi = zd[zo + i]
+    if zi <= 0.0 || zi.is_nan() || zi.is_inf() {
+      return false
+    }
+    half_log_phi += alpha[i] * logsafe(zi)
   }
-  let phi = @math.exp(log_phi)
-  let mut norm2w = 0.0
+  let m = @math.exp(half_log_phi)
+  if m <= 0.0 || m.is_nan() || m.is_inf() {
+    return false
+  }
+  let inv_m = 1.0 / m
+  let inv_m2 = inv_m * inv_m
+  let z_hat = self.z_hat
+  for i in 0..<dim1 {
+    z_hat[i] = zd[zo + i] * inv_m
+  }
+  let mut norm2w_hat = 0.0
   for i in 0..<dim2 {
-    let wi = zd[zo + dim1 + i]
-    norm2w += wi * wi
+    let wi = zd[zo + dim1 + i] * inv_m
+    z_hat[dim1 + i] = wi
+    norm2w_hat += wi * wi
   }
-  let zeta = phi - norm2w
-  let inv_zeta = 1.0 / zeta
-  let phi_inv_zeta = phi * inv_zeta
-  let p0 = (phi * (phi + norm2w) * 0.5).sqrt()
-  let p1 = -2.0 * phi / p0
-  let q0 = (zeta * phi * 0.5).sqrt()
-  let r1 = 2.0 * (zeta / (phi + norm2w)).sqrt()
-  let p0_z = p0 * inv_zeta
-  let p1_z = p1 * inv_zeta
-  let q0_z = q0 * inv_zeta
-  let r1_z = r1 * inv_zeta
+  let zeta_hat = 1.0 - norm2w_hat
+  if zeta_hat <= 0.0 || zeta_hat.is_nan() {
+    return false
+  }
+  self.scale_m = m
+  self.zeta_hat = zeta_hat
+  let inv_zeta = 1.0 / zeta_hat
+  let p0 = ((1.0 + norm2w_hat) * 0.5).sqrt()
+  let p1 = -2.0 / p0
+  let q0 = (zeta_hat * 0.5).sqrt()
+  let r1 = 2.0 * (zeta_hat / (1.0 + norm2w_hat)).sqrt()
+  let p0_zm = p0 * inv_zeta * inv_m
+  let p1_zm = p1 * inv_zeta * inv_m
+  let q0_zm = q0 * inv_zeta * inv_m
+  let r1_zm = r1 * inv_zeta * inv_m
   let two_z = 2.0 * inv_zeta
+  let two_zm = two_z * inv_m
   let grad = self.grad
+  let tau_hat = self.tau_hat
+  let d1_hat = self.d1_hat
   let p = self.p
   let q = self.q
   let r = self.r
   let d1 = self.d1
   for i in 0..<dim1 {
     let ai = alpha[i]
-    let zi = zd[zo + i]
-    let inv_zi = 1.0 / zi
-    let tau_i = two_a[i] * inv_zi
-    grad[i] = -tau_i * phi_inv_zeta - (1.0 - ai) * inv_zi
-    d1[i] = (tau_i * phi_inv_zeta + (1.0 - ai) * inv_zi) * inv_zi
-    p[i] = p0_z * tau_i
-    q[i] = q0_z * tau_i
+    let zhi = z_hat[i]
+    let inv_zhi = 1.0 / zhi
+    let tau_i = two_a[i] * inv_zhi
+    tau_hat[i] = tau_i
+    let g_hat_i = -tau_i * inv_zeta - (1.0 - ai) * inv_zhi
+    grad[i] = g_hat_i * inv_m
+    let d1h_i = (tau_i * inv_zeta + (1.0 - ai) * inv_zhi) * inv_zhi
+    d1_hat[i] = d1h_i
+    d1[i] = d1h_i * inv_m2
+    p[i] = p0_zm * tau_i
+    q[i] = q0_zm * tau_i
   }
-  self.d2 = two_z
+  self.d2_hat = two_z
+  self.d2 = two_z * inv_m2
   for i in 0..<dim2 {
-    let wi = zd[zo + dim1 + i]
-    grad[dim1 + i] = two_z * wi
-    p[dim1 + i] = p1_z * wi
-    r[i] = r1_z * wi
+    let whi = z_hat[dim1 + i]
+    grad[dim1 + i] = two_zm * whi
+    p[dim1 + i] = p1_zm * whi
+    r[i] = r1_zm * whi
+  }
+  true
+}
+
+///|
+/// Cyclic Jacobi eigensolver for a small k x k (k <= 6) symmetric matrix stored
+/// row-major in `a[0..k*k]`. Outputs eigenvalues in `evals[0..k]` and orthonormal
+/// eigenvector columns in `v` (`v[col * k + row]` is element `(row, col)`).
+fn jacobi_sym_small(
+  a : Array[Double],
+  k : Int32,
+  evals : Array[Double],
+  v : Array[Double],
+) -> Unit {
+  for col in 0..<k {
+    for row in 0..<k {
+      v[col * k + row] = if row == col { 1.0 } else { 0.0 }
+    }
+  }
+  if k <= 1 {
+    if k == 1 {
+      evals[0] = a[0]
+    }
+    return
+  }
+  for _ in 0..<60 {
+    let mut max_off = 0.0
+    for p in 0..<(k - 1) {
+      for q in (p + 1)..<k {
+        let apq = a[p * k + q].abs()
+        if apq > max_off {
+          max_off = apq
+        }
+      }
+    }
+    if max_off <= 1.0e-15 {
+      break
+    }
+    for p in 0..<(k - 1) {
+      for q in (p + 1)..<k {
+        let apq = a[p * k + q]
+        if apq.abs() <= 1.0e-16 * max_off {
+          continue
+        }
+        let app = a[p * k + p]
+        let aqq = a[q * k + q]
+        let tau = (aqq - app) / (2.0 * apq)
+        let t = if tau >= 0.0 {
+          1.0 / (tau + (1.0 + tau * tau).sqrt())
+        } else {
+          -1.0 / (-tau + (1.0 + tau * tau).sqrt())
+        }
+        let c = 1.0 / (1.0 + t * t).sqrt()
+        let s = t * c
+        a[p * k + p] = app - t * apq
+        a[q * k + q] = aqq + t * apq
+        a[p * k + q] = 0.0
+        a[q * k + p] = 0.0
+        for r in 0..<k {
+          if r != p && r != q {
+            let arp = a[r * k + p]
+            let arq = a[r * k + q]
+            let nrp = c * arp - s * arq
+            let nrq = s * arp + c * arq
+            a[r * k + p] = nrp
+            a[p * k + r] = nrp
+            a[r * k + q] = nrq
+            a[q * k + r] = nrq
+          }
+        }
+        let vp_off = p * k
+        let vq_off = q * k
+        for r in 0..<k {
+          let vrp = v[vp_off + r]
+          let vrq = v[vq_off + r]
+          v[vp_off + r] = c * vrp - s * vrq
+          v[vq_off + r] = s * vrp + c * vrq
+        }
+      }
+    }
+  }
+  for i in 0..<k {
+    evals[i] = a[i * k + i]
+  }
+}
+
+///|
+/// Populate the 6-column KKT scaling representation with pure dual scaling:
+///   H_s = mu * (D + p p^T - q q^T - r r^T)
+fn GenPowerCone::fill_dual_scaling_vecs(self : GenPowerCone) -> Unit {
+  let dim1 = self.alpha.length()
+  let dim2 = self.dim2
+  let dim = dim1 + dim2
+  let sqrt_mu = self.mu.sqrt()
+  let pos = self.pos_vecs
+  let neg = self.neg_vecs
+  for i in 0..<(3 * dim) {
+    pos[i] = 0.0
+    neg[i] = 0.0
+  }
+  for i in 0..<dim1 {
+    neg[i] = sqrt_mu * self.q[i]
+  }
+  for j in 0..<dim2 {
+    neg[dim + dim1 + j] = sqrt_mu * self.r[j]
+  }
+  for i in 0..<dim {
+    pos[i] = sqrt_mu * self.p[i]
+  }
+}
+
+///|
+/// Sparse rank-(3,3) strictly quasi-definite Dahl-Andersen Primal-Dual scaling
+/// for arbitrary-dimensional Generalized Power Cones:
+///   H_PD = mu * H*(z) + s s^T / <s,z> + ds ds^T / <ds,dz>
+///          - (mu/nu) st st^T - (mu/de2) (mut*st - H*zt)(mut*st - H*zt)^T
+/// satisfies H_PD z = s, H_PD g(s) = g*(z), and H_PD > 0 identically.
+/// Diagonalizing (mu D)^{-1/2} (H_PD - mu D) (mu D)^{-1/2} inside its <=6D
+/// subspace yields <=3 positive and <=3 negative vectors with guaranteed
+/// strictly positive definite (mu D - B_- B_-^T) > 0 for every AMD ordering.
+fn GenPowerCone::update_scaling_pd(
+  self : GenPowerCone,
+  s : MutSlice[Double],
+  z : MutSlice[Double],
+  mu_in : Double,
+  scaling_strategy : ScalingStrategy,
+) -> Bool {
+  if !self.update_dual_grad_h(z) {
+    return false
+  }
+  let dim1 = self.alpha.length()
+  let dim2 = self.dim2
+  let dim = dim1 + dim2
+  let zd = z.data
+  let zo = z.off
+  for i in 0..<dim {
+    self.z[i] = zd[zo + i]
+  }
+  self.apply_3rd_order = scaling_strategy == PrimalDual
+  if scaling_strategy == Dual {
+    self.mu = mu_in
+    self.fill_dual_scaling_vecs()
+    return true
+  }
+
+  // Copy s into work_s and compute primal gradient zt = g(s)
+  let sd = s.data
+  let so = s.off
+  let ws = self.work_s
+  let mut dot_sz = 0.0
+  for i in 0..<dim {
+    let si = sd[so + i]
+    ws[i] = si
+    dot_sz += si * zd[zo + i]
+  }
+  let nu = (dim1 + 1).to_double()
+  let mu_loc = dot_sz / nu
+  if mu_loc <= 0.0 || mu_loc.is_nan() || mu_loc.is_inf() {
+    self.mu = mu_in
+    self.fill_dual_scaling_vecs()
+    return true
+  }
+  self.mu = mu_loc
+  let zt = self.work_zt
+  self.gradient_primal_arr(zt, ws)
+
+  let st = self.grad
+  let mut dot_st_zt = 0.0
+  for i in 0..<dim {
+    dot_st_zt += st[i] * zt[i]
+  }
+  let mut_loc = dot_st_zt / nu
+  let ds = self.work_ds
+  let mut dot_dsz = 0.0
+  for i in 0..<dim {
+    let dsi = ws[i] + mu_loc * st[i]
+    let dzi = zd[zo + i] + mu_loc * zt[i]
+    ds[i] = dsi
+    dot_dsz += dsi * dzi
+  }
+  let de1 = mu_loc * mut_loc - 1.0
+
+  // Compute H*(z) * zt in O(d1 + d2) using d1, d2, p, q, r
+  let hzt = self.work_hzt
+  let p = self.p
+  let q = self.q
+  let r = self.r
+  let d1 = self.d1
+  let d2 = self.d2
+  let mut cp = 0.0
+  let mut cq = 0.0
+  for i in 0..<dim1 {
+    let x = zt[i]
+    cp += p[i] * x
+    cq += q[i] * x
+  }
+  let mut cr = 0.0
+  for j in 0..<dim2 {
+    let x = zt[dim1 + j]
+    cp += p[dim1 + j] * x
+    cr += r[j] * x
+  }
+  let mut zt_h_zt = 0.0
+  for i in 0..<dim1 {
+    let val = d1[i] * zt[i] + cp * p[i] - cq * q[i]
+    hzt[i] = val
+    zt_h_zt += zt[i] * val
+  }
+  for j in 0..<dim2 {
+    let idx = dim1 + j
+    let val = d2 * zt[idx] + cp * p[idx] - cr * r[j]
+    hzt[idx] = val
+    zt_h_zt += zt[idx] * val
+  }
+  let de2 = zt_h_zt - nu * mut_loc * mut_loc
+
+  if de1.abs() <= EPSILON.sqrt() ||
+    de2 <= EPSILON ||
+    dot_sz <= 0.0 ||
+    dot_dsz <= 0.0 ||
+    de2.is_nan() ||
+    de2.is_inf() {
+    self.fill_dual_scaling_vecs()
+    return true
+  }
+
+  // Build 6-column basis W = [e1, e2, u1, u2, v1, v2] in work_w6 (col-major, col*dim + i)
+  let w6 = self.work_w6
+  let inv_m = 1.0 / self.scale_m
+  let inv_sqrt_sz = 1.0 / dot_sz.sqrt()
+  let inv_sqrt_dsz = 1.0 / dot_dsz.sqrt()
+  let sqrt_mu_nu = (mu_loc / nu).sqrt()
+  let sqrt_mu_de2 = (mu_loc / de2).sqrt()
+  let c0_off = 0
+  let c1_off = dim
+  let c2_off = 2 * dim
+  let c3_off = 3 * dim
+  let c4_off = 4 * dim
+  let c5_off = 5 * dim
+  for i in 0..<dim1 {
+    w6[c0_off + i] = self.tau_hat[i] * inv_m
+    w6[c1_off + i] = 0.0
+  }
+  for j in 0..<dim2 {
+    let idx = dim1 + j
+    w6[c0_off + idx] = 0.0
+    w6[c1_off + idx] = self.z_hat[idx] * inv_m
+  }
+  for i in 0..<dim {
+    w6[c2_off + i] = ws[i] * inv_sqrt_sz
+    w6[c3_off + i] = ds[i] * inv_sqrt_dsz
+    w6[c4_off + i] = sqrt_mu_nu * st[i]
+    w6[c5_off + i] = sqrt_mu_de2 * (mut_loc * st[i] - hzt[i])
+  }
+
+  // Scale by (mu_loc * D)^{-1/2} and run 2-pass Modified Gram-Schmidt -> Q (d x k), R (k x 6)
+  let inv_sd = self.work_inv_sqrt_d
+  let sd_arr = self.work_sqrt_d
+  for i in 0..<dim1 {
+    let md = mu_loc * d1[i]
+    let smd = md.sqrt()
+    sd_arr[i] = smd
+    inv_sd[i] = 1.0 / smd
+  }
+  let smd2 = (mu_loc * d2).sqrt()
+  let inv_smd2 = 1.0 / smd2
+  for j in 0..<dim2 {
+    let idx = dim1 + j
+    sd_arr[idx] = smd2
+    inv_sd[idx] = inv_smd2
+  }
+
+  let q6 = self.work_q6
+  let r6 = self.work_r6
+  for i in 0..<36 {
+    r6[i] = 0.0
+  }
+  let mut k = 0
+  let work_col = self.work
+  for j in 0..<6 {
+    let j_off = j * dim
+    let mut orig_sq = 0.0
+    for i in 0..<dim {
+      let val = inv_sd[i] * w6[j_off + i]
+      work_col[i] = val
+      orig_sq += val * val
+    }
+    let orig_norm = orig_sq.sqrt()
+    // 2 passes of Modified Gram-Schmidt for machine-precision orthogonality
+    for _ in 0..<2 {
+      for col in 0..<k {
+        let q_off = col * dim
+        let mut dot = 0.0
+        for i in 0..<dim {
+          dot += q6[q_off + i] * work_col[i]
+        }
+        r6[col * 6 + j] += dot
+        for i in 0..<dim {
+          work_col[i] -= dot * q6[q_off + i]
+        }
+      }
+    }
+    let mut rem_sq = 0.0
+    for i in 0..<dim {
+      let val = work_col[i]
+      rem_sq += val * val
+    }
+    let rem_norm = rem_sq.sqrt()
+    let tol = 1.0e-13 * (if orig_norm > 1.0 { orig_norm } else { 1.0 })
+    if rem_norm > tol {
+      r6[k * 6 + j] = rem_norm
+      let q_off = k * dim
+      let inv_n = 1.0 / rem_norm
+      for i in 0..<dim {
+        q6[q_off + i] = work_col[i] * inv_n
+      }
+      k += 1
+    }
+  }
+  if k == 0 {
+    self.fill_dual_scaling_vecs()
+    return true
+  }
+
+  // Form symmetric k x k matrix M6 = R * C * R^T
+  let zeta = self.zeta_hat
+  let inv_z2 = 1.0 / (zeta * zeta)
+  let norm2w_hat = 1.0 - zeta
+  let c00 = mu_loc * norm2w_hat * inv_z2
+  let c01 = mu_loc * (-2.0 * inv_z2)
+  let c11 = mu_loc * (4.0 * inv_z2)
+  let m6 = self.work_m6
+  for a in 0..<k {
+    let ra0 = r6[a * 6]
+    let ra1 = r6[a * 6 + 1]
+    let ra2 = r6[a * 6 + 2]
+    let ra3 = r6[a * 6 + 3]
+    let ra4 = r6[a * 6 + 4]
+    let ra5 = r6[a * 6 + 5]
+    let cra0 = c00 * ra0 + c01 * ra1
+    let cra1 = c01 * ra0 + c11 * ra1
+    for b in a..<k {
+      let rb0 = r6[b * 6]
+      let rb1 = r6[b * 6 + 1]
+      let rb2 = r6[b * 6 + 2]
+      let rb3 = r6[b * 6 + 3]
+      let rb4 = r6[b * 6 + 4]
+      let rb5 = r6[b * 6 + 5]
+      let val = cra0 * rb0 +
+        cra1 * rb1 +
+        ra2 * rb2 +
+        ra3 * rb3 -
+        ra4 * rb4 -
+        ra5 * rb5
+      m6[a * k + b] = val
+      m6[b * k + a] = val
+    }
+  }
+
+  let evals = self.work_eval6
+  let evecs = self.work_v6
+  jacobi_sym_small(m6, k, evals, evecs)
+
+  // Verify strict Vanderbei quasi-definiteness with healthy Schur pivot margin
+  // (1 + min_eval > 1e-3 >> QDLDL dynamic_regularization_delta = 2e-7, bounded max_eval)
+  // and inertia <= (3, 3)
+  let mut min_eval = 0.0
+  let mut max_eval = 0.0
+  let mut n_pos = 0
+  let mut n_neg = 0
+  let mut ok = true
+  for e in 0..<k {
+    let lam = evals[e]
+    if lam.is_nan() || lam.is_inf() {
+      ok = false
+      break
+    }
+    if lam < min_eval {
+      min_eval = lam
+    }
+    if lam > max_eval {
+      max_eval = lam
+    }
+    if lam > 1.0e-14 {
+      n_pos += 1
+    } else if lam < -1.0e-14 {
+      n_neg += 1
+    }
+  }
+  if !ok ||
+    1.0 + min_eval <= 1.0e-4 ||
+    max_eval > 1.0e9 ||
+    n_pos > 3 ||
+    n_neg > 3 {
+    self.apply_3rd_order = false
+    self.fill_dual_scaling_vecs()
+    return true
+  }
+
+  // Reconstruct up to 3 positive & 3 negative vectors into pos_vecs / neg_vecs
+  let pos = self.pos_vecs
+  let neg = self.neg_vecs
+  for i in 0..<(3 * dim) {
+    pos[i] = 0.0
+    neg[i] = 0.0
+  }
+  let mut pi = 0
+  let mut ni = 0
+  for e in 0..<k {
+    let lam = evals[e]
+    if lam > 1.0e-14 {
+      let scale = lam.sqrt()
+      let dst_off = pi * dim
+      let v_off = e * k
+      for i in 0..<dim {
+        let mut sum = 0.0
+        for col in 0..<k {
+          sum += q6[col * dim + i] * evecs[v_off + col]
+        }
+        pos[dst_off + i] = scale * sd_arr[i] * sum
+      }
+      pi += 1
+    } else if lam < -1.0e-14 {
+      let scale = (-lam).sqrt()
+      let dst_off = ni * dim
+      let v_off = e * k
+      for i in 0..<dim {
+        let mut sum = 0.0
+        for col in 0..<k {
+          sum += q6[col * dim + i] * evecs[v_off + col]
+        }
+        neg[dst_off + i] = scale * sd_arr[i] * sum
+      }
+      ni += 1
+    }
+  }
+  true
+}
+
+///|
+/// Exact O(d1 + d2) 3rd-order Mehrotra correction for arbitrary-dimensional
+/// Generalized Power Cones:
+///   eta = 0.5 * D^3 f*(z)[H*(z)^{-1} ds, v],   shift = sigma_mu * grad - eta.
+/// Applied when primal-dual scaling is active (H_PD z = s, H_PD g(s) = g*(z));
+/// falls back cleanly to first-order centering under dual-only fallback.
+fn GenPowerCone::higher_correction_into_shift(
+  self : GenPowerCone,
+  shift : MutSlice[Double],
+  ds : MutSlice[Double],
+  v : MutSlice[Double],
+  sigma_mu : Double,
+) -> Unit {
+  let dim1 = self.alpha.length()
+  let dim2 = self.dim2
+  let dim = dim1 + dim2
+  let shd = shift.data
+  let sho = shift.off
+  let grad = self.grad
+  let zeta = self.zeta_hat
+  let m = self.scale_m
+  if !self.apply_3rd_order || zeta <= EPSILON || m <= 0.0 {
+    for i in 0..<dim {
+      shd[sho + i] = grad[i] * sigma_mu
+    }
+    return
+  }
+  let alpha = self.alpha
+  let z_hat = self.z_hat
+  let tau = self.tau_hat
+  let d1_hat = self.d1_hat
+  let d2_hat = self.d2_hat
+  let u = self.work_u
+  let dsd = ds.data
+  let dso = ds.off
+  let vd = v.data
+  let vo = v.off
+
+  // 1. Exact O(d1 + d2) Rank-2 Woodbury solve: H*(z_hat) * u = ds
+  //    H*(z_hat) = D_hat + U M U^T with phi_hat == 1.0:
+  //    M = (1/zeta^2) * [[||w_hat||^2, -2], [-2, 4]]
+  let mut g1 = 0.0
+  let mut b1 = 0.0
+  for i in 0..<dim1 {
+    let inv_d1 = 1.0 / d1_hat[i]
+    let ti = tau[i]
+    let yi = dsd[dso + i] * inv_d1
+    u[i] = yi
+    g1 += ti * ti * inv_d1
+    b1 += ti * yi
+  }
+  let inv_d2 = 1.0 / d2_hat
+  let mut norm2w_hat = 0.0
+  let mut b2 = 0.0
+  for j in 0..<dim2 {
+    let wj = z_hat[dim1 + j]
+    let yj = dsd[dso + dim1 + j] * inv_d2
+    u[dim1 + j] = yj
+    norm2w_hat += wj * wj
+    b2 += wj * yj
+  }
+  let g2 = norm2w_hat * inv_d2
+  let inv_z = 1.0 / zeta
+  let inv_z2 = inv_z * inv_z
+  let m00 = norm2w_hat * inv_z2
+  let m01 = -2.0 * inv_z2
+  let m11 = 4.0 * inv_z2
+  let a00 = 1.0 + m00 * g1
+  let a01 = m01 * g2
+  let a10 = m01 * g1
+  let a11 = 1.0 + m11 * g2
+  let det_a = a00 * a11 - a01 * a10
+  if det_a <= EPSILON || det_a.is_nan() || det_a.is_inf() {
+    for i in 0..<dim {
+      shd[sho + i] = grad[i] * sigma_mu
+    }
+    return
+  }
+  let r0 = m00 * b1 + m01 * b2
+  let r1 = m01 * b1 + m11 * b2
+  let inv_det = 1.0 / det_a
+  let c0 = (a11 * r0 - a01 * r1) * inv_det
+  let c1 = (-a10 * r0 + a00 * r1) * inv_det
+  for i in 0..<dim1 {
+    u[i] -= c0 * (tau[i] / d1_hat[i])
+  }
+  let c1_inv_d2 = c1 * inv_d2
+  for j in 0..<dim2 {
+    u[dim1 + j] -= c1_inv_d2 * z_hat[dim1 + j]
+  }
+
+  // 2. Exact O(d1 + d2) 3rd-order barrier tensor contraction on z_hat (phi_hat == 1.0)
+  //    eta = (0.5 / M) * D^3 f*(z_hat)[u, v]
+  let mut t_u = 0.0
+  let mut t_v = 0.0
+  let mut s_uv = 0.0
+  for i in 0..<dim1 {
+    let ti = tau[i]
+    let ui = u[i]
+    let vi = vd[vo + i]
+    t_u += ti * ui
+    t_v += ti * vi
+    s_uv += ti * ui * vi / z_hat[i]
+  }
+  let mut dot_wu = 0.0
+  let mut dot_wv = 0.0
+  let mut dot_uv_w = 0.0
+  for j in 0..<dim2 {
+    let wj = z_hat[dim1 + j]
+    let uj = u[dim1 + j]
+    let vj = vd[vo + dim1 + j]
+    dot_wu += wj * uj
+    dot_wv += wj * vj
+    dot_uv_w += uj * vj
+  }
+  let dot_psi_u = t_u - 2.0 * dot_wu
+  let dot_psi_v = t_v - 2.0 * dot_wv
+  let u_hpsi_v = t_u * t_v - s_uv - 2.0 * dot_uv_w
+  let coef = (u_hpsi_v * zeta - 2.0 * dot_psi_u * dot_psi_v) * inv_z2 * inv_z
+  let half_inv_m = 0.5 / m
+  let tutv_minus_suv = t_u * t_v - s_uv
+
+  // Compute shift[k] = grad[k] * sigma_mu - eta[k], verifying finiteness
+  let mut all_finite = true
+  for i in 0..<dim1 {
+    let zhi = z_hat[i]
+    let inv_zhi = 1.0 / zhi
+    let ui = u[i]
+    let vi = vd[vo + i]
+    let ui_z = ui * inv_zhi
+    let vi_z = vi * inv_zhi
+    let ti = tau[i]
+    let hpsi_u_i = ti * (t_u - ui_z)
+    let hpsi_v_i = ti * (t_v - vi_z)
+    let d3psi_i = ti *
+      (tutv_minus_suv - ui_z * t_v - vi_z * t_u + 2.0 * ui_z * vi_z)
+    let eta_i = half_inv_m *
+      (
+        coef * ti +
+        (hpsi_v_i * dot_psi_u + hpsi_u_i * dot_psi_v) * inv_z2 -
+        d3psi_i * inv_z -
+        2.0 * (1.0 - alpha[i]) * ui_z * vi_z * inv_zhi
+      )
+    if eta_i.is_nan() || eta_i.is_inf() {
+      all_finite = false
+      break
+    }
+    shd[sho + i] = grad[i] * sigma_mu - eta_i
+  }
+  if all_finite {
+    for j in 0..<dim2 {
+      let idx = dim1 + j
+      let wj = z_hat[idx]
+      let uj = u[idx]
+      let vj = vd[vo + idx]
+      let eta_j = half_inv_m *
+        (coef * (-2.0 * wj) - 2.0 * (vj * dot_psi_u + uj * dot_psi_v) * inv_z2)
+      if eta_j.is_nan() || eta_j.is_inf() {
+        all_finite = false
+        break
+      }
+      shd[sho + idx] = grad[idx] * sigma_mu - eta_j
+    }
+  }
+  if !all_finite {
+    for i in 0..<dim {
+      shd[sho + i] = grad[i] * sigma_mu
+    }
   }
 }
 
@@ -1682,14 +2402,7 @@ fn ConeImpl::update_scaling(
       c.z[2] = z[2]
       true
     }
-    GenPow(c) => {
-      c.update_dual_grad_h(z)
-      c.mu = mu
-      for i in 0..<z.length() {
-        c.z[i] = z[i]
-      }
-      true
-    }
+    GenPow(c) => c.update_scaling_pd(s, z, mu, scaling_strategy)
     PSD(c) => {
       if s.length() == 0 {
         return true
@@ -1808,33 +2521,48 @@ fn ConeImpl::mul_hs(
       let xo = x.off
       let yd = y.data
       let yo = y.off
-      let p = c.p
-      let q = c.q
-      let r = c.r
       let d1 = c.d1
       let d2 = c.d2
       let mu = c.mu
-      let mut coef_p = 0.0
-      let mut coef_q = 0.0
-      for i in 0..<dim1 {
+      let pos = c.pos_vecs
+      let neg = c.neg_vecs
+      let mut cp0 = 0.0
+      let mut cp1 = 0.0
+      let mut cp2 = 0.0
+      let mut cn0 = 0.0
+      let mut cn1 = 0.0
+      let mut cn2 = 0.0
+      let d_off1 = dim
+      let d_off2 = 2 * dim
+      for i in 0..<dim {
         let xi = xd[xo + i]
-        coef_p += p[i] * xi
-        coef_q += q[i] * xi
-      }
-      let mut coef_r = 0.0
-      for i in 0..<dim2 {
-        let xi = xd[xo + dim1 + i]
-        coef_p += p[dim1 + i] * xi
-        coef_r += r[i] * xi
+        cp0 += pos[i] * xi
+        cp1 += pos[d_off1 + i] * xi
+        cp2 += pos[d_off2 + i] * xi
+        cn0 += neg[i] * xi
+        cn1 += neg[d_off1 + i] * xi
+        cn2 += neg[d_off2 + i] * xi
       }
       for i in 0..<dim1 {
-        yd[yo + i] = mu * (d1[i] * xd[xo + i] - coef_q * q[i] + coef_p * p[i])
+        yd[yo + i] = mu * d1[i] * xd[xo + i] +
+          cp0 * pos[i] +
+          cp1 * pos[d_off1 + i] +
+          cp2 * pos[d_off2 + i] -
+          cn0 * neg[i] -
+          cn1 * neg[d_off1 + i] -
+          cn2 * neg[d_off2 + i]
       }
-      for i in 0..<dim2 {
-        yd[yo + dim1 + i] = mu *
-          (d2 * xd[xo + dim1 + i] - coef_r * r[i] + coef_p * p[dim1 + i])
+      let mu_d2 = mu * d2
+      for j in 0..<dim2 {
+        let i = dim1 + j
+        yd[yo + i] = mu_d2 * xd[xo + i] +
+          cp0 * pos[i] +
+          cp1 * pos[d_off1 + i] +
+          cp2 * pos[d_off2 + i] -
+          cn0 * neg[i] -
+          cn1 * neg[d_off1 + i] -
+          cn2 * neg[d_off2 + i]
       }
-      ignore(dim)
     }
     PSD(c) => {
       psd_mul_wx(
@@ -2047,10 +2775,7 @@ fn ConeImpl::combined_ds_shift(
     }
     Exp(c) => c.higher_correction_into_shift(shift, step_s, step_z, sigma_mu)
     Pow(c) => c.higher_correction_into_shift(shift, step_s, step_z, sigma_mu)
-    GenPow(c) =>
-      for i in 0..<shift.length() {
-        shift[i] = c.grad[i] * sigma_mu
-      }
+    GenPow(c) => c.higher_correction_into_shift(shift, step_s, step_z, sigma_mu)
   }
 }
 

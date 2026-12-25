@@ -258,3 +258,107 @@ test "wb_amd_qdldl_dense_edge_cases" {
   out.mul(false, m2, false, m2, 1.0, 0.5)
   assert_true(out.get(0, 0).is_finite())
 }
+
+///|
+test "wb_genpow_primal_dual_rank33_and_3rd_order_exact" {
+  // 1. Verify Dahl-Andersen primal-dual secant identities on high-dim GenPowerCone:
+  //    H_PD * z == s  AND  H_PD * g(s) == g*(z)  to ~1e-13!
+  let alpha = [0.05, 0.15, 0.25, 0.55]
+  let d1 = 4
+  let d2 = 5
+  let dim = d1 + d2
+  let gc = GenPowerCone::new(alpha, d2)
+  let s = [1.4, 0.9, 2.1, 1.2, 0.3, -0.25, 0.15, -0.4, 0.2]
+  let z = [0.8, 1.7, 0.6, 2.3, -0.35, 0.2, -0.1, 0.25, -0.3]
+  let ci = ConeImpl::GenPow(gc)
+  assert_true(
+    ci.update_scaling(
+      MutSlice::from_array(s),
+      MutSlice::from_array(z),
+      1.0,
+      PrimalDual,
+    ),
+  )
+  let hz = Array::make(dim, 0.0)
+  let work = Array::make(dim, 0.0)
+  ci.mul_hs(
+    MutSlice::from_array(hz),
+    MutSlice::from_array(z),
+    MutSlice::from_array(work),
+  )
+  let mut err_z = 0.0
+  for i in 0..<dim {
+    err_z = @cmp.maximum(err_z, (hz[i] - s[i]).abs())
+  }
+  assert_true(err_z < 1.0e-12)
+
+  let hzt = Array::make(dim, 0.0)
+  ci.mul_hs(
+    MutSlice::from_array(hzt),
+    MutSlice::from_array(gc.work_zt),
+    MutSlice::from_array(work),
+  )
+  let mut err_g = 0.0
+  for i in 0..<dim {
+    err_g = @cmp.maximum(err_g, (hzt[i] - gc.grad[i]).abs())
+  }
+  assert_true(err_g < 1.0e-11)
+
+  // 2. Verify exact O(d) 3rd-order correction parity vs 3D PowerCone on d1=2, d2=1
+  let pc = PowerCone::new(0.3)
+  let gc3 = GenPowerCone::new([0.3, 0.7], 1)
+  let s3 = [1.2, 0.9, 0.4]
+  let z3 = [1.5, 1.1, -0.3]
+  let ds3 = [0.12, -0.08, 0.05]
+  let dz3 = [-0.07, 0.11, -0.04]
+  assert_true(
+    ConeImpl::Pow(pc).update_scaling(
+      MutSlice::from_array(s3),
+      MutSlice::from_array(z3),
+      0.5,
+      PrimalDual,
+    ),
+  )
+  assert_true(
+    ConeImpl::GenPow(gc3).update_scaling(
+      MutSlice::from_array(s3),
+      MutSlice::from_array(z3),
+      0.5,
+      PrimalDual,
+    ),
+  )
+  let sh_pow = Array::make(3, 0.0)
+  let sh_gen = Array::make(3, 0.0)
+  pc.higher_correction_into_shift(
+    MutSlice::from_array(sh_pow),
+    MutSlice::from_array(ds3),
+    MutSlice::from_array(dz3),
+    0.25,
+  )
+  gc3.higher_correction_into_shift(
+    MutSlice::from_array(sh_gen),
+    MutSlice::from_array(ds3),
+    MutSlice::from_array(dz3),
+    0.25,
+  )
+  for i in 0..<3 {
+    assert_true((sh_pow[i] - sh_gen[i]).abs() < 1.0e-12)
+  }
+
+  // 3. Verify scale-normalization immunity at ||z|| = 1e120 and 1e-120
+  //    (where naive powf() overflows/underflows to NaN/Inf or panics with zeta <= 0)
+  let z_big = [
+    1.0e120, 2.0e120, 1.5e120, 0.8e120, 0.1e120, -0.1e120, 0.0, 0.0, 0.0,
+  ]
+  assert_true(gc.update_dual_grad_h(MutSlice::from_array(z_big)))
+  for i in 0..<dim {
+    assert_true(gc.grad[i].is_finite())
+  }
+  let z_tiny = [
+    1.0e-120, 2.0e-120, 1.5e-120, 0.8e-120, 0.1e-120, -0.1e-120, 0.0, 0.0, 0.0,
+  ]
+  assert_true(gc.update_dual_grad_h(MutSlice::from_array(z_tiny)))
+  for i in 0..<dim {
+    assert_true(gc.grad[i].is_finite())
+  }
+}

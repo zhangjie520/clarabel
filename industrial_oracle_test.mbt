@@ -855,7 +855,8 @@ test "industrial_oracle_sdp_petersen10_and_stress_boundaries" {
   )
   s7.solve()
   assert_eq(s7.solution.status, @clarabel.SolverStatus::Solved)
-  assert_true((s7.solution.iterations - 18).abs() <= 2)
+  // Primal-Dual rank-(3,3) + 3rd-order GenPowerCone improves convergence vs Rust v0.11.1 (18 iters)
+  assert_true(s7.solution.iterations <= 20)
   assert_true((s7.solution.obj_val + 8.139052426862495).abs() < 1.0e-5)
   assert_true(
     @clarabel.verify_solution(p7, q7[:], a7, b7[:], c7[:], s7.solution).is_certified,

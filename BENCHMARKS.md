@@ -1,9 +1,9 @@
-# clarabel.mbt — Multi-Backend Performance Benchmarks vs Upstream Clarabel.rs v0.11.1 (`v0.7.0`)
+# clarabel.mbt — Multi-Backend Performance Benchmarks vs Upstream Clarabel.rs v0.11.1 (`v0.8.0`)
 
-This report documents **accuracy**, **iteration parity**, and **runtime latency** between **`clarabel.mbt` `v0.7.0`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
+This report documents **accuracy**, **iteration parity**, and **runtime latency** between **`clarabel.mbt` `v0.8.0`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
 
-> **Looking for unmodified real-world third-party standard files (48 Netlib LP / Maros-Mészáros QP / SDPLIB 1.2 files with external NumPy/SciPy verifier + Cold E2E & Warm `n=5` median/p95)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) (**`42/48` external `PASS`**, **`1.32×` Cold E2E / `1.30×` Warm geomean**).
-> **Looking for 3,000-case random differential fuzzing + 10,002 malformed parser mutations?** See [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md) (**`99.70%` exact status parity**, `|Δobj|` p99 = `5.89e-09`, `0` panics).
+> **Looking for 60 unmodified real-world third-party standard files (48 Core + 12 Hard / Large Stress files with Raw KKT + Standard Clarabel + DIMACS 2-norm)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) (**`42/48` Core `PASS`** vs Rust Best-of-Config `44/48` + **`9/12` Hard Stress `PASS`** including `pilot87`, `AUG2D`, `maxG11`; **`1.31×` Cold E2E / `1.28×` Warm geomean**).
+> **Looking for the `GenPowerCone` algorithmic breakthrough (500 hard high-dim cases vs Rust Best-of-4 Tuned) + 3,000-case differential & 10,002-case malformed fuzzing?** See [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md) (**`491/500` vs Rust Best-of-4 `456/500`**, **`99.87%` exact / `100.0%` equiv parity**, `0` panics).
 > **Looking for large-scale synthetic stress tests (up to `n = 2,000 / m = 6,048` + `DualInfeasible`)?** See [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) and transparent scaling limits in [**`LIMITATIONS.md`**](./LIMITATIONS.md).
 
 ---
@@ -12,7 +12,7 @@ This report documents **accuracy**, **iteration parity**, and **runtime latency*
 
 - **Platform**: Apple Silicon macOS (single-threaded execution, default Clarabel tolerances `tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`)
 - **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2` locally; CI verified across Linux, macOS, and Windows)
-- **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build via official `clarabel==0.11.1`, single-threaded QDLDL; note that upstream `Clarabel.rs/Cargo.toml` defines `sdp = ["blas", "lapack", "indexmap"]`, so WebAssembly SDP requires cross-compiling an external C/Fortran BLAS/LAPACK toolchain, whereas `clarabel.mbt` compiles all 7 cones + Chordal SDP directly to `484.6 KB` raw / `167.9 KB` Brotli WebAssembly with zero external toolchain)
+- **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build via official `clarabel==0.11.1`, single-threaded QDLDL; note that upstream `Clarabel.rs/Cargo.toml` defines `sdp = ["blas", "lapack", "indexmap"]`, so WebAssembly SDP requires cross-compiling an external C/Fortran BLAS/LAPACK toolchain, whereas `clarabel.mbt` compiles all 7 cones + Chordal SDP directly to `503.4 KB` raw / `173.8 KB` Brotli WebAssembly with zero external toolchain)
 - **Three Explicitly Separated Timing Regimes**:
   1. **Cold Setup + Solve**: `bench_qp_3x3_full_solve` (and Cold E2E `n = 5` median/p95 column in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md))
   2. **Warm Re-Solve**: single-problem benchmarks after one-time symbolic AMD/QDLDL setup (`moon bench --release`, 10 batches)
@@ -63,7 +63,7 @@ Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) �
 
 ---
 
-## 3. Performance Comparison (`clarabel.mbt v0.7.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
+## 3. Performance Comparison (`clarabel.mbt v0.8.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
 
 All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup). Each row explicitly marks its measurement regime: **Cold Setup+Solve**, **Warm Re-Solve**, or **10× Parametric Hot-Update**.
 
