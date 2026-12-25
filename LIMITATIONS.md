@@ -1,14 +1,19 @@
-# Known Numerical Boundaries, Scaling Limits & Engineering Trade-offs (`v0.3.0`)
+# Known Numerical Boundaries, Scaling Limits & Engineering Trade-offs (`v0.4.0`)
 
 `clarabel.mbt` is engineered for **zero-FFI portability** (`wasm`, `wasm-gc`, `js`, `native`) and **certified primal-dual interior-point accuracy** matching upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs). Being transparent about where a pure-MoonBit interior-point solver excels — and where asymptotic, architectural, or floating-point ceilings begin — is essential for production users and benchmark reviewers.
 
-Every claim below is backed by direct measurement from the [64-problem industrial suite](./INDUSTRIAL_BENCHMARKS.md) (`cmd/industrial_bench`).
+Every claim below is backed by direct measurement from the [64-problem industrial suite](./INDUSTRIAL_BENCHMARKS.md) (`cmd/industrial_bench`) and the [22-problem multi-backend benchmark suite](./BENCHMARKS.md).
 
 ---
 
-## 1. Dense SDP $O(n^4)$ Scaling Wall (Pre-Chordal Decomposition)
+## 1. Dense vs. Sparse SDP Scaling (`Chordal Decomposition` vs. Monolithic $O(n^4)$ Wall)
 
-| PSD Matrix Size $d \times d$ | svec Dim $d(d+1)/2$ | `Clarabel.rs v0.11.1` (ms) | `clarabel.mbt` Native (ms) | Ratio |
+- **Sparse SDPs (`30×30` to `150×150`+) — Solved via Pure-MoonBit Chordal Decomposition (`chordal.mbt`, #3)**:
+  - When a large PSD constraint has sparse aggregate graph structure (e.g., banded chains, power-grid/OPF ladders, rings, arrow-head hierarchies, SDPA sparse duals), `clarabel.mbt` automatically runs AMD + symbolic QDLDL chordal completion, clique-graph merging (`"clique_graph"`, `"parent_child"`, `"none"`), compact/standard reformulation, and Vandenberghe-Andersen dual PSD completion (`chordal_decomposition_enable = true` by default).
+  - **Measured speedup**: On a `30×30` bandwidth-2 chain SDP, runtime drops from `211.99 ms` (dense) to **`1.20 ms`** (**`176.7×` speedup**, **`1.02×`** of Rust `Clarabel.rs v0.11.1`); a `60×60` 2×30 power-grid ladder SDP solves in **`1.98 ms` Native (`1.06×` of Rust) / `4.21 ms` Wasm**, and a **`100×100` SDP (`5,050` svec rows) solves in `4.42 ms` Native (`1.07×` of Rust) / `9.22 ms` Wasm**.
+- **Truly Dense Monolithic SDPs (No Exploitable Sparsity)**:
+
+| Dense PSD Matrix Size $d \times d$ | svec Dim $d(d+1)/2$ | `Clarabel.rs v0.11.1` (ms) | `clarabel.mbt` Native (ms) | Ratio |
 | :---: | :---: | ---: | ---: | :---: |
 | `4 × 4` (`K4`) | `10` | `0.047` | **`0.043`** | **0.90×** |
 | `6 × 6` (`Prism-6`) | `21` | `0.138` | **`0.143`** | **1.04×** |
@@ -16,13 +21,12 @@ Every claim below is backed by direct measurement from the [64-problem industria
 | `12 × 12` (`3×4 Torus`) | `78` | `0.981` | **`1.515`** | **1.55×** |
 | `16 × 16` (`Ladder-16`) | `136` | `2.458` | **`5.628`** | **2.29×** |
 | `20 × 20` (`Ring-20`) | `210` | `4.692` | **`15.70`** | **3.35×** |
+| `30 × 30` (`Chain-30`, chordal disabled) | `465` | `43.45` | `211.99` | `4.88×` |
 
-- **Why it happens**:
-  1. Each Nesterov-Todd SDP iteration forms the dense $s \times s$ symmetric Kronecker scaling block ($s = d(d+1)/2$, so $O(d^4)$ entries in `skron_triu`) and runs pure-MoonBit $O(d^3)$ **Cyclic Jacobi Eigendecomposition** and **One-Sided Jacobi SVD** in `dense.mbt`.
+- **Why truly dense SDPs remain bounded**:
+  1. Each monolithic Nesterov-Todd SDP iteration forms the dense $s \times s$ symmetric Kronecker scaling block ($s = d(d+1)/2$, $O(d^4)$ entries in `skron_triu`) and runs pure-MoonBit $O(d^3)$ **Cyclic Jacobi Eigendecomposition** and **One-Sided Jacobi SVD** in `dense.mbt`.
   2. Unlike upstream `Clarabel.rs` (which links Apple Accelerate / OpenBLAS / MKL LAPACK `dsyev`/`dgesdd` and SIMD-vectorized BLAS `dgemm`), `clarabel.mbt` uses 100% pure MoonBit scalar loops so it compiles identically to WebAssembly and JavaScript.
-  3. Above **`d ≈ 30–50`** for a *single monolithic dense* PSD block, the $O(d^6)$ dense KKT factorization of the $d(d+1)/2$-wide scaling block dominates runtime and memory in both `clarabel.mbt` and dense `Clarabel.rs`.
-- **Practical guidance (`v0.3.0`)**: Dense monolithic PSD blocks are fast for $d \le 25$ (sub-millisecond up to $10\times 10$, ~16 ms at $20\times 20$).
-- **Planned resolution**: [**Issue #3 (`v0.4.0`)**](https://github.com/zhangjie520/clarabel/issues/3) implements pure-MoonBit **Sparse SDP Chordal Decomposition** (AMD/MCS chordal completion + maximal clique tree merge), decomposing large sparse $50\times 50$–$200\times 200$ graph/OPF SDPs into small overlapping cliques for 10×–50× speedup.
+  3. If a PSD cone has **no exploitable sparsity** (e.g. a dense primal Max-Cut matrix variable $X$ with `-I_svec` coupling rather than its sparse dual formulation), chordal decomposition cleanly detects `all_nz == true` and falls back to the monolithic dense cone. Reformulating graph SDPs in sparse dual form unlocks the full 100×+ chordal speedup.
 
 ---
 

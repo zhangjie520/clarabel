@@ -935,3 +935,144 @@ test "bench_mpc_parametric_12step" (b : @bench.T) {
     b.keep(rep.total_iterations)
   })
 }
+
+///|
+fn bench_sparse_maxcut_dual(
+  n : Int32,
+  edges : Array[(Int32, Int32, Double)],
+) -> (
+  @clarabel.CscMatrix,
+  Array[Double],
+  @clarabel.CscMatrix,
+  Array[Double],
+  Array[@clarabel.SupportedConeT],
+) {
+  let svec = n * (n + 1) / 2
+  let p = @clarabel.CscMatrix::zeros(n, n)
+  let q = Array::make(n, 1.0)
+  let deg = Array::make(n, 0.0)
+  let b = Array::make(svec, 0.0)
+  for e in edges {
+    let (u, v, w) = e
+    deg[u] += w
+    deg[v] += w
+    let (r, c) = if u <= v { (u, v) } else { (v, u) }
+    b[c * (c + 1) / 2 + r] += 0.25 * w * @clarabel.SQRT_2
+  }
+  for i in 0..<n {
+    b[i * (i + 1) / 2 + i] = -0.25 * deg[i]
+  }
+  let cb = @clarabel.CscBuilder::new(svec, n) catch { _ => abort("cb") }
+  for i in 0..<n {
+    cb.push(i * (i + 1) / 2 + i, i, -1.0) catch {
+      _ => abort("push")
+    }
+  }
+  let a = cb.build() catch { _ => abort("build") }
+  (p, q, a, b, [@clarabel.PSDTriangleConeT(n)])
+}
+
+///|
+fn bench_chain_edges(n : Int32, bw : Int32) -> Array[(Int32, Int32, Double)] {
+  let edges : Array[(Int32, Int32, Double)] = []
+  for i in 0..<n {
+    for k in 1..<=bw {
+      if i + k < n {
+        edges.push(
+          (
+            i,
+            i + k,
+            1.0 + 0.3 * @math.sin(0.5 * i.to_double() + 0.7 * k.to_double()),
+          ),
+        )
+      }
+    }
+  }
+  edges
+}
+
+///|
+test "bench_sdp_dense_chain_n30" (b : @bench.T) {
+  let (p, q, a, bv, cones) = bench_sparse_maxcut_dual(
+    30,
+    bench_chain_edges(30, 2),
+  )
+  let st = @clarabel.DefaultSettings::default()
+  st.chordal_decomposition_enable = false
+  let solver = @clarabel.DefaultSolver::new(p, q[:], a, bv[:], cones[:], st) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_sdp_chordal_chain_n30" (b : @bench.T) {
+  let (p, q, a, bv, cones) = bench_sparse_maxcut_dual(
+    30,
+    bench_chain_edges(30, 2),
+  )
+  let st = @clarabel.DefaultSettings::default()
+  st.chordal_decomposition_enable = true
+  let solver = @clarabel.DefaultSolver::new(p, q[:], a, bv[:], cones[:], st) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_sdp_chordal_ladder_n60" (b : @bench.T) {
+  let length = 30
+  let edges : Array[(Int32, Int32, Double)] = []
+  for i in 0..<(length - 1) {
+    edges.push((i, i + 1, 1.0 + 0.2 * @math.cos(0.4 * i.to_double())))
+    edges.push(
+      (length + i, length + i + 1, 1.1 + 0.2 * @math.sin(0.3 * i.to_double())),
+    )
+  }
+  for i in 0..<length {
+    edges.push((i, length + i, 1.5))
+  }
+  let (p, q, a, bv, cones) = bench_sparse_maxcut_dual(2 * length, edges)
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
+
+///|
+test "bench_sdp_chordal_chain_n100" (b : @bench.T) {
+  let (p, q, a, bv, cones) = bench_sparse_maxcut_dual(
+    100,
+    bench_chain_edges(100, 2),
+  )
+  let solver = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  ) catch {
+    _ => abort("setup")
+  }
+  b.bench(fn() {
+    solver.solve()
+    b.keep(solver.solution.obj_val)
+  })
+}
