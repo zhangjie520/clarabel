@@ -109,6 +109,9 @@ fn PowerCone::new(alpha : Double) -> PowerCone {
 ///|
 priv struct GenPowerCone {
   alpha : Array[Double]
+  two_alpha : Array[Double]
+  one_plus_a_over_a : Array[Double]
+  log_alpha_term : Double
   dim2 : Int32
   grad : Array[Double]
   z : Array[Double]
@@ -127,12 +130,23 @@ priv struct GenPowerCone {
 fn GenPowerCone::new(alpha : Array[Double], dim2 : Int32) -> GenPowerCone {
   let dim1 = alpha.length()
   let dim = dim1 + dim2
+  let two_alpha = Array::make(dim1, 0.0)
+  let one_plus_a_over_a = Array::make(dim1, 0.0)
   let mut sumsq_a = 0.0
-  for a in alpha {
+  let mut log_alpha_term = 0.0
+  for i in 0..<dim1 {
+    let a = alpha[i]
+    let a2 = 2.0 * a
+    two_alpha[i] = a2
+    one_plus_a_over_a[i] = (1.0 + a) / a
     sumsq_a += a * a
+    log_alpha_term -= a2 * logsafe(a)
   }
   {
     alpha: alpha.copy(),
+    two_alpha,
+    one_plus_a_over_a,
+    log_alpha_term,
     dim2,
     grad: Array::make(dim, 0.0),
     z: Array::make(dim, 0.0),
@@ -428,50 +442,6 @@ fn wright_omega(z : Double) -> Double {
     r = (w * w * 2.0 - w * 8.0 - 1.0) / (wp1_6 * 72.0) * r4
   }
   w
-}
-
-///|
-fn newton_raphson_onesided(
-  x0 : Double,
-  f0 : (Double) -> Double,
-  f1 : (Double) -> Double,
-) -> Double {
-  let mut x = x0
-  let sqrt_eps = EPSILON.sqrt()
-  for _ in 0..<100 {
-    let dfdx = f1(x)
-    let dx = -f0(x) / dfdx
-    if dx < EPSILON || (dx / x).abs() < sqrt_eps || dfdx.abs() < EPSILON {
-      break
-    }
-    x += dx
-  }
-  x
-}
-
-///|
-fn backtrack_search(
-  dq : MutSlice[Double],
-  q : MutSlice[Double],
-  alpha_init : Double,
-  alpha_min : Double,
-  step : Double,
-  is_in_cone : (MutSlice[Double]) -> Bool,
-  work : MutSlice[Double],
-) -> Double {
-  let mut alpha = alpha_init
-  while true {
-    slice_waxpby(work, 1.0, q, alpha, dq)
-    if is_in_cone(work) {
-      break
-    }
-    alpha *= step
-    if alpha < alpha_min {
-      alpha = 0.0
-      break
-    }
-  }
-  alpha
 }
 
 ///|
@@ -1004,133 +974,185 @@ fn PowerCone::higher_correction_into_shift(
 // =========================================================================
 
 ///|
-fn GenPowerCone::is_primal_feasible(
+fn GenPowerCone::is_primal_feasible_shifted(
   self : GenPowerCone,
   s : MutSlice[Double],
+  ds : MutSlice[Double],
+  step : Double,
 ) -> Bool {
   let dim1 = self.alpha.length()
-  for i in 0..<dim1 {
-    if s[i] <= 0.0 {
-      return false
-    }
-  }
+  let dim2 = self.dim2
+  let sd = s.data
+  let so = s.off
+  let dsd = ds.data
+  let dso = ds.off
+  let two_a = self.two_alpha
   let mut log_prod = 0.0
   for i in 0..<dim1 {
-    log_prod += 2.0 * self.alpha[i] * logsafe(s[i])
+    let si = sd[so + i] + step * dsd[dso + i]
+    if si <= 0.0 {
+      return false
+    }
+    log_prod += two_a[i] * logsafe(si)
   }
-  let tail_sq = slice_sumsq(s.sub(dim1, dim1 + self.dim2))
+  let mut tail_sq = 0.0
+  for i in 0..<dim2 {
+    let wi = sd[so + dim1 + i] + step * dsd[dso + dim1 + i]
+    tail_sq += wi * wi
+  }
   @math.exp(log_prod) - tail_sq > 0.0
 }
 
 ///|
-fn GenPowerCone::is_dual_feasible(
+fn GenPowerCone::is_dual_feasible_shifted(
   self : GenPowerCone,
   z : MutSlice[Double],
+  dz : MutSlice[Double],
+  step : Double,
 ) -> Bool {
   let dim1 = self.alpha.length()
+  let dim2 = self.dim2
+  let zd = z.data
+  let zo = z.off
+  let dzd = dz.data
+  let dzo = dz.off
+  let two_a = self.two_alpha
+  let mut log_prod = self.log_alpha_term
   for i in 0..<dim1 {
-    if z[i] <= 0.0 {
+    let zi = zd[zo + i] + step * dzd[dzo + i]
+    if zi <= 0.0 {
       return false
     }
+    log_prod += two_a[i] * logsafe(zi)
   }
-  let mut log_prod = 0.0
-  for i in 0..<dim1 {
-    log_prod += 2.0 * self.alpha[i] * logsafe(z[i] / self.alpha[i])
+  let mut tail_sq = 0.0
+  for i in 0..<dim2 {
+    let wi = zd[zo + dim1 + i] + step * dzd[dzo + dim1 + i]
+    tail_sq += wi * wi
   }
-  let tail_sq = slice_sumsq(z.sub(dim1, dim1 + self.dim2))
   @math.exp(log_prod) - tail_sq > 0.0
 }
 
 ///|
-fn GenPowerCone::barrier_dual(
+fn GenPowerCone::barrier_dual_arr(
   self : GenPowerCone,
-  z : MutSlice[Double],
+  z : Array[Double],
 ) -> Double {
   let dim1 = self.alpha.length()
-  let mut res = 0.0
+  let dim2 = self.dim2
+  let alpha = self.alpha
+  let two_a = self.two_alpha
+  let mut res = self.log_alpha_term
+  let mut barrier = 0.0
   for i in 0..<dim1 {
-    res += 2.0 * self.alpha[i] * logsafe(z[i] / self.alpha[i])
+    let lzi = logsafe(z[i])
+    res += two_a[i] * lzi
+    barrier -= lzi * (1.0 - alpha[i])
   }
-  let r_exp = @math.exp(res) - slice_sumsq(z.sub(dim1, dim1 + self.dim2))
-  let mut barrier = -logsafe(r_exp)
-  for i in 0..<dim1 {
-    barrier -= logsafe(z[i]) * (1.0 - self.alpha[i])
+  let mut tail_sq = 0.0
+  for i in 0..<dim2 {
+    let wi = z[dim1 + i]
+    tail_sq += wi * wi
   }
-  barrier
+  barrier - logsafe(@math.exp(res) - tail_sq)
 }
 
 ///|
 fn newton_raphson_genpowcone(
   norm_r : Double,
-  p : MutSlice[Double],
+  log_phi : Double,
   phi : Double,
-  alpha : Array[Double],
+  two_alpha : Array[Double],
+  one_plus_a_over_a : Array[Double],
   psi : Double,
 ) -> Double {
-  let x0 = -1.0 / norm_r +
-    (psi * norm_r + ((phi / (norm_r * norm_r) + psi * psi - 1.0) * phi).sqrt()) /
-    (phi - norm_r * norm_r)
-  let f0 = fn(x : Double) -> Double {
-    let mut f = -logsafe(2.0 * x / norm_r + x * x)
-    for i in 0..<alpha.length() {
-      let ai = alpha[i]
-      f += 2.0 * ai * (logsafe(x * norm_r + (1.0 + ai) / ai) - logsafe(p[i]))
+  let inv_nr = 1.0 / norm_r
+  let nr2 = norm_r * norm_r
+  let mut x = -inv_nr +
+    (psi * norm_r + ((phi / nr2 + psi * psi - 1.0) * phi).sqrt()) / (phi - nr2)
+  let two_inv_nr = 2.0 * inv_nr
+  let dim1 = two_alpha.length()
+  let sqrt_eps = EPSILON.sqrt()
+  for _ in 0..<100 {
+    let x2_term = x * x + two_inv_nr * x
+    let x_nr = x * norm_r
+    let mut f0 = -logsafe(x2_term) - log_phi
+    let mut f1 = -(2.0 * x + two_inv_nr) / x2_term
+    for i in 0..<dim1 {
+      let a2 = two_alpha[i]
+      let denom = x_nr + one_plus_a_over_a[i]
+      f0 += a2 * logsafe(denom)
+      f1 += a2 * norm_r / denom
     }
-    f
-  }
-  let f1 = fn(x : Double) -> Double {
-    let mut f = -(2.0 * x + 2.0 / norm_r) / (x * x + 2.0 * x / norm_r)
-    for i in 0..<alpha.length() {
-      let ai = alpha[i]
-      f += 2.0 * ai * norm_r / (norm_r * x + (1.0 + ai) / ai)
+    let dx = -f0 / f1
+    if dx < EPSILON || (dx / x).abs() < sqrt_eps || f1.abs() < EPSILON {
+      break
     }
-    f
+    x += dx
   }
-  newton_raphson_onesided(x0, f0, f1)
+  x
 }
 
 ///|
-fn GenPowerCone::gradient_primal(
+fn GenPowerCone::gradient_primal_arr(
   self : GenPowerCone,
-  g : MutSlice[Double],
-  s : MutSlice[Double],
+  g : Array[Double],
+  s : Array[Double],
 ) -> Unit {
   let dim1 = self.alpha.length()
-  let mut phi = 1.0
+  let dim2 = self.dim2
+  let alpha = self.alpha
+  let two_a = self.two_alpha
+  let mut log_phi = 0.0
   for i in 0..<dim1 {
-    phi *= @math.pow(s[i], 2.0 * self.alpha[i])
+    log_phi += two_a[i] * logsafe(s[i])
   }
-  let p = s.sub(0, dim1)
-  let r = s.sub(dim1, dim1 + self.dim2)
-  let gp = g.sub(0, dim1)
-  let gr = g.sub(dim1, dim1 + self.dim2)
-  let norm_r = slice_norm(r)
+  let phi = @math.exp(log_phi)
+  let mut tail_sq = 0.0
+  for i in 0..<dim2 {
+    let ri = s[dim1 + i]
+    tail_sq += ri * ri
+  }
+  let norm_r = tail_sq.sqrt()
   if norm_r > EPSILON {
-    let g1 = newton_raphson_genpowcone(norm_r, p, phi, self.alpha, self.psi)
-    for i in 0..<self.dim2 {
-      gr[i] = g1 / norm_r * r[i]
+    let g1 = newton_raphson_genpowcone(
+      norm_r,
+      log_phi,
+      phi,
+      two_a,
+      self.one_plus_a_over_a,
+      self.psi,
+    )
+    let g1_over_nr = g1 / norm_r
+    for i in 0..<dim2 {
+      g[dim1 + i] = g1_over_nr * s[dim1 + i]
     }
+    let g1_nr = g1 * norm_r
     for i in 0..<dim1 {
-      let ai = self.alpha[i]
-      gp[i] = -(1.0 + ai + ai * g1 * norm_r) / p[i]
+      let ai = alpha[i]
+      g[i] = -(1.0 + ai + ai * g1_nr) / s[i]
     }
   } else {
-    slice_fill(gr, 0.0)
+    for i in 0..<dim2 {
+      g[dim1 + i] = 0.0
+    }
     for i in 0..<dim1 {
-      gp[i] = -(1.0 + self.alpha[i]) / p[i]
+      g[i] = -(1.0 + alpha[i]) / s[i]
     }
   }
 }
 
 ///|
-fn GenPowerCone::barrier_primal(
+fn GenPowerCone::barrier_primal_arr(
   self : GenPowerCone,
-  s : MutSlice[Double],
+  s : Array[Double],
 ) -> Double {
-  let g = MutSlice::from_array(self.work_pb)
-  self.gradient_primal(g, s)
-  slice_negate(g)
-  -self.barrier_dual(g) - (self.alpha.length() + 1).to_double()
+  let g = self.work_pb
+  self.gradient_primal_arr(g, s)
+  for i in 0..<g.length() {
+    g[i] = -g[i]
+  }
+  -self.barrier_dual_arr(g) - (self.alpha.length() + 1).to_double()
 }
 
 ///|
@@ -1139,38 +1161,54 @@ fn GenPowerCone::update_dual_grad_h(
   z : MutSlice[Double],
 ) -> Unit {
   let dim1 = self.alpha.length()
-  let mut phi = 1.0
+  let dim2 = self.dim2
+  let zd = z.data
+  let zo = z.off
+  let alpha = self.alpha
+  let two_a = self.two_alpha
+  let mut log_phi = self.log_alpha_term
   for i in 0..<dim1 {
-    phi *= @math.pow(z[i] / self.alpha[i], 2.0 * self.alpha[i])
+    log_phi += two_a[i] * logsafe(zd[zo + i])
   }
-  let norm2w = slice_sumsq(z.sub(dim1, dim1 + self.dim2))
+  let phi = @math.exp(log_phi)
+  let mut norm2w = 0.0
+  for i in 0..<dim2 {
+    let wi = zd[zo + dim1 + i]
+    norm2w += wi * wi
+  }
   let zeta = phi - norm2w
-  // Compute grad and tau (stored in self.q)
-  for i in 0..<dim1 {
-    let ai = self.alpha[i]
-    let tau_i = 2.0 * ai / z[i]
-    self.q[i] = tau_i
-    self.grad[i] = -tau_i * phi / zeta - (1.0 - ai) / z[i]
-  }
-  for i in 0..<self.dim2 {
-    self.grad[dim1 + i] = 2.0 / zeta * z[dim1 + i]
-  }
+  let inv_zeta = 1.0 / zeta
+  let phi_inv_zeta = phi * inv_zeta
   let p0 = (phi * (phi + norm2w) * 0.5).sqrt()
   let p1 = -2.0 * phi / p0
   let q0 = (zeta * phi * 0.5).sqrt()
   let r1 = 2.0 * (zeta / (phi + norm2w)).sqrt()
+  let p0_z = p0 * inv_zeta
+  let p1_z = p1 * inv_zeta
+  let q0_z = q0 * inv_zeta
+  let r1_z = r1 * inv_zeta
+  let two_z = 2.0 * inv_zeta
+  let grad = self.grad
+  let p = self.p
+  let q = self.q
+  let r = self.r
+  let d1 = self.d1
   for i in 0..<dim1 {
-    let ai = self.alpha[i]
-    self.d1[i] = self.q[i] * phi / (zeta * z[i]) + (1.0 - ai) / (z[i] * z[i])
+    let ai = alpha[i]
+    let zi = zd[zo + i]
+    let inv_zi = 1.0 / zi
+    let tau_i = two_a[i] * inv_zi
+    grad[i] = -tau_i * phi_inv_zeta - (1.0 - ai) * inv_zi
+    d1[i] = (tau_i * phi_inv_zeta + (1.0 - ai) * inv_zi) * inv_zi
+    p[i] = p0_z * tau_i
+    q[i] = q0_z * tau_i
   }
-  self.d2 = 2.0 / zeta
-  for i in 0..<dim1 {
-    self.p[i] = p0 / zeta * self.q[i]
-    self.q[i] = self.q[i] * (q0 / zeta)
-  }
-  for i in 0..<self.dim2 {
-    self.p[dim1 + i] = p1 / zeta * z[dim1 + i]
-    self.r[i] = r1 / zeta * z[dim1 + i]
+  self.d2 = two_z
+  for i in 0..<dim2 {
+    let wi = zd[zo + dim1 + i]
+    grad[dim1 + i] = two_z * wi
+    p[dim1 + i] = p1_z * wi
+    r[i] = r1_z * wi
   }
 }
 
@@ -1764,20 +1802,39 @@ fn ConeImpl::mul_hs(
     Pow(c) => c.hs.mul(y, x)
     GenPow(c) => {
       let dim1 = c.alpha.length()
-      let ps = MutSlice::from_array(c.p)
-      let qs = MutSlice::from_array(c.q)
-      let rs = MutSlice::from_array(c.r)
-      let coef_p = slice_dot(ps, x)
-      let coef_q = slice_dot(qs, x.sub(0, dim1))
-      let coef_r = slice_dot(rs, x.sub(dim1, dim1 + c.dim2))
+      let dim2 = c.dim2
+      let dim = dim1 + dim2
+      let xd = x.data
+      let xo = x.off
+      let yd = y.data
+      let yo = y.off
+      let p = c.p
+      let q = c.q
+      let r = c.r
+      let d1 = c.d1
+      let d2 = c.d2
+      let mu = c.mu
+      let mut coef_p = 0.0
+      let mut coef_q = 0.0
       for i in 0..<dim1 {
-        y[i] = c.d1[i] * x[i] - coef_q * c.q[i]
+        let xi = xd[xo + i]
+        coef_p += p[i] * xi
+        coef_q += q[i] * xi
       }
-      for i in 0..<c.dim2 {
-        y[dim1 + i] = c.d2 * x[dim1 + i] - coef_r * c.r[i]
+      let mut coef_r = 0.0
+      for i in 0..<dim2 {
+        let xi = xd[xo + dim1 + i]
+        coef_p += p[dim1 + i] * xi
+        coef_r += r[i] * xi
       }
-      slice_axpby(y, coef_p, ps, 1.0)
-      slice_scale(y, c.mu)
+      for i in 0..<dim1 {
+        yd[yo + i] = mu * (d1[i] * xd[xo + i] - coef_q * q[i] + coef_p * p[i])
+      }
+      for i in 0..<dim2 {
+        yd[yo + dim1 + i] = mu *
+          (d2 * xd[xo + dim1 + i] - coef_r * r[i] + coef_p * p[dim1 + i])
+      }
+      ignore(dim)
     }
     PSD(c) => {
       psd_mul_wx(
@@ -2189,25 +2246,30 @@ fn ConeImpl::step_length(
       (az, a_s)
     }
     GenPow(c) => {
-      let work = MutSlice::from_array(c.work)
-      let az = backtrack_search(
-        dz,
-        z,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        fn(w) { c.is_dual_feasible(w) },
-        work,
-      )
-      let a_s = backtrack_search(
-        ds,
-        s,
-        alpha_max,
-        settings.min_terminate_step_length,
-        settings.linesearch_backtrack_step,
-        fn(w) { c.is_primal_feasible(w) },
-        work,
-      )
+      let step = settings.linesearch_backtrack_step
+      let amin = settings.min_terminate_step_length
+      let mut az = alpha_max
+      while true {
+        if c.is_dual_feasible_shifted(z, dz, az) {
+          break
+        }
+        az *= step
+        if az < amin {
+          az = 0.0
+          break
+        }
+      }
+      let mut a_s = alpha_max
+      while true {
+        if c.is_primal_feasible_shifted(s, ds, a_s) {
+          break
+        }
+        a_s *= step
+        if a_s < amin {
+          a_s = 0.0
+          break
+        }
+      }
       (az, a_s)
     }
     PSD(c) => {
@@ -2307,11 +2369,24 @@ fn ConeImpl::compute_barrier(
         s[2] + alpha * ds[2],
       )
     GenPow(c) => {
-      let work = MutSlice::from_array(c.work)
-      slice_waxpby(work, 1.0, s, alpha, ds)
-      let bp = c.barrier_primal(work)
-      slice_waxpby(work, 1.0, z, alpha, dz)
-      let bd = c.barrier_dual(work)
+      let work = c.work
+      let dim = work.length()
+      let sd = s.data
+      let so = s.off
+      let dsd = ds.data
+      let dso = ds.off
+      for i in 0..<dim {
+        work[i] = sd[so + i] + alpha * dsd[dso + i]
+      }
+      let bp = c.barrier_primal_arr(work)
+      let zd = z.data
+      let zo = z.off
+      let dzd = dz.data
+      let dzo = dz.off
+      for i in 0..<dim {
+        work[i] = zd[zo + i] + alpha * dzd[dzo + i]
+      }
+      let bd = c.barrier_dual_arr(work)
       bp + bd
     }
     PSD(c) => {

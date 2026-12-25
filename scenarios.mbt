@@ -545,3 +545,86 @@ pub fn solve_max_cut_sdp(
     certificate: cert,
   }
 }
+
+// =========================================================================
+// Scenario 4: Cobb-Douglas / Geometric-Mean Resource Allocation (GenPowerCone)
+// =========================================================================
+
+///|
+#derive(Debug)
+pub(all) struct CobbDouglasResult {
+  allocations : Array[Double]
+  output_value : Double
+  status : SolverStatus
+  iterations : Int32
+  certificate : CertificateReport
+}
+
+///|
+/// Maximize Cobb-Douglas geometric-mean production `prod_i x_i^{alpha_i}`
+/// subject to linear budget `sum_i unit_costs[i] * x_i <= budget` and `x_i >= 0`,
+/// formulated directly with `GenPowerConeT(alpha, 1)`.
+pub fn solve_cobb_douglas_allocation(
+  exponents : ArrayView[Double],
+  unit_costs : ArrayView[Double],
+  budget : Double,
+  settings~ : DefaultSettings = DefaultSettings::default(),
+) -> CobbDouglasResult raise SolverError {
+  let k = exponents.length()
+  if k < 2 {
+    raise SolverError::BadInputData(
+      "Cobb-Douglas allocation requires at least 2 factors",
+    )
+  }
+  if unit_costs.length() != k {
+    raise SolverError::BadInputData(
+      "unit_costs length must match exponents length",
+    )
+  }
+  if !budget.is_finite() || budget <= 0.0 {
+    raise SolverError::BadInputData("budget must be finite and positive")
+  }
+  let mut sum_a = 0.0
+  let alpha : Array[Double] = []
+  for i in 0..<k {
+    let ai = exponents[i]
+    let ci = unit_costs[i]
+    if !ai.is_finite() || ai <= 0.0 {
+      raise SolverError::BadInputData("exponents must be finite and positive")
+    }
+    if !ci.is_finite() || ci <= 0.0 {
+      raise SolverError::BadInputData("unit_costs must be finite and positive")
+    }
+    sum_a += ai
+    alpha.push(ai)
+  }
+  for i in 0..<k {
+    alpha[i] /= sum_a
+  }
+  // Variables: x_0..x_{k-1}, t (epigraph output); minimize -t
+  // s.t. (x_0, ..., x_{k-1}, t) in GenPowerConeT(alpha, 1) and cost^T x == budget
+  let pb = ProblemBuilder::new(k + 1)
+  pb.set_linear_term(k, -1.0)
+  let gp_rows : Array[Array[(Int32, Double)]] = Array::makei(k + 1, fn(i) {
+    [(i, -1.0)]
+  })
+  pb.add_cone_block(
+    gp_rows[:],
+    Array::make(k + 1, 0.0)[:],
+    GenPowerConeT(alpha, 1),
+  )
+  let cost_terms = Array::makei(k, fn(i) { (i, unit_costs[i]) })
+  pb.add_eq_constraint(cost_terms[:], budget)
+  let (p, q, a, b, cones) = pb.build()
+  let solver = DefaultSolver::new(p, q[:], a, b[:], cones[:], settings)
+  solver.solve()
+  let cert = verify_solution(p, q[:], a, b[:], cones[:], solver.solution)
+  let allocs = Array::makei(k, fn(i) { solver.solution.x[i] })
+  {
+    allocations: allocs,
+    output_value: solver.solution.x[k],
+    status: solver.solution.status,
+    iterations: solver.solution.iterations,
+    certificate: cert,
+  }
+}
