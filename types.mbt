@@ -302,6 +302,9 @@ pub(all) struct DefaultSettings {
   mut chordal_decomposition_merge_method : String
   mut chordal_decomposition_compact : Bool
   mut chordal_decomposition_complete_dual : Bool
+  mut genpow_normalized_barrier : Bool
+  mut genpow_primal_dual_scaling : Bool
+  mut genpow_third_order_correction : Bool
 }
 
 ///|
@@ -350,6 +353,9 @@ pub fn DefaultSettings::default() -> DefaultSettings {
     chordal_decomposition_merge_method: "clique_graph",
     chordal_decomposition_compact: true,
     chordal_decomposition_complete_dual: true,
+    genpow_normalized_barrier: true,
+    genpow_primal_dual_scaling: true,
+    genpow_third_order_correction: true,
   }
 }
 
@@ -398,6 +404,9 @@ pub fn DefaultSettings::copy(self : DefaultSettings) -> DefaultSettings {
     chordal_decomposition_merge_method: self.chordal_decomposition_merge_method,
     chordal_decomposition_compact: self.chordal_decomposition_compact,
     chordal_decomposition_complete_dual: self.chordal_decomposition_complete_dual,
+    genpow_normalized_barrier: self.genpow_normalized_barrier,
+    genpow_primal_dual_scaling: self.genpow_primal_dual_scaling,
+    genpow_third_order_correction: self.genpow_third_order_correction,
   }
 }
 

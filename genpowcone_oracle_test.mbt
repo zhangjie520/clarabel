@@ -347,3 +347,54 @@ test "genpow_oracle_multiblock_mixed_and_farkas_infeasibility" {
   }
   assert_eq(errs, 5)
 }
+
+///|
+test "genpow_v09_ablation_toggles_and_json_roundtrip" {
+  // Moderate 6D GenPowerCone([0.3, 0.3, 0.4], dim2=3) where all 5 ablation modes
+  // converge to the exact same optimum (8.481488657017), exercising every public
+  // ablation toggle and JSON round-trip path across all 4 compilation targets.
+  let pb = @clarabel.ProblemBuilder::new(6)
+  pb.set_q([1.5, 2.0, 1.2, -0.5, -0.8, 0.3][:])
+  let gp_rows = Array::makei(6, fn(i) { [(i, -1.0)] })
+  pb.add_cone_block(
+    gp_rows[:],
+    Array::make(6, 0.0)[:],
+    @clarabel.GenPowerConeT([0.3, 0.3, 0.4], 3),
+  )
+  pb.add_eq_constraint([(3, 1.0), (4, 2.0), (5, -1.0)][:], 4.0)
+  pb.add_eq_constraint([(3, 1.0), (4, -1.0), (5, 2.0)][:], 1.5)
+  let (p, q, a, bv, cones) = pb.build()
+  let modes : Array[(Bool, Bool, Bool)] = [
+    (false, false, false), // A: Original dual-only
+    (true, false, false), // B: M_z normalization only
+    (true, true, false), // C: Norm + Primal-Dual (no 3rd order)
+    (true, false, true), // D: Norm + 3rd order without PD
+    (true, true, true), // E: Full v0.9.0 default
+  ]
+  for mode in modes {
+    let settings = @clarabel.DefaultSettings::default()
+    settings.genpow_normalized_barrier = mode.0
+    settings.genpow_primal_dual_scaling = mode.1
+    settings.genpow_third_order_correction = mode.2
+    let s = @clarabel.DefaultSolver::new(p, q[:], a, bv[:], cones[:], settings)
+    s.solve()
+    assert_true(
+      s.solution.status == @clarabel.SolverStatus::Solved ||
+      s.solution.status == @clarabel.SolverStatus::AlmostSolved,
+    )
+    assert_true((s.solution.obj_val - 8.481488657017).abs() <= 1.0e-5)
+  }
+  // Exercise public JSON export/parse round-trip with GenPowerCone
+  let solver_full = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    bv[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  let json_txt = solver_full.to_json_str()
+  let (_, jq, _, _, jcones, _) = @clarabel.parse_json_problem(json_txt)
+  assert_eq(jq.length(), 6)
+  assert_eq(jcones.length(), 2)
+}

@@ -339,6 +339,18 @@ fn parse_settings_json(j : Json) -> DefaultSettings raise SolverError {
     Some(v) => s.chordal_decomposition_complete_dual = json_to_bool(v)
     None => ()
   }
+  match m.get("genpow_normalized_barrier") {
+    Some(v) => s.genpow_normalized_barrier = json_to_bool(v)
+    None => ()
+  }
+  match m.get("genpow_primal_dual_scaling") {
+    Some(v) => s.genpow_primal_dual_scaling = json_to_bool(v)
+    None => ()
+  }
+  match m.get("genpow_third_order_correction") {
+    Some(v) => s.genpow_third_order_correction = json_to_bool(v)
+    None => ()
+  }
   if s.time_limit >= @double.max_value * 0.999999 {
     s.time_limit = @double.infinity
   }
@@ -346,11 +358,17 @@ fn parse_settings_json(j : Json) -> DefaultSettings raise SolverError {
 }
 
 ///|
-/// Deserialize a Clarabel.rs-compatible JSON problem string into a ready-to-solve `DefaultSolver`.
-pub fn DefaultSolver::from_json_str(
+/// Parse a Clarabel.rs-compatible JSON problem string into `(P, q, A, b, cones, settings)`.
+pub fn parse_json_problem(
   json_str : String,
-  settings? : DefaultSettings,
-) -> DefaultSolver raise SolverError {
+) -> (
+  CscMatrix,
+  Array[Double],
+  CscMatrix,
+  Array[Double],
+  Array[SupportedConeT],
+  DefaultSettings,
+) raise SolverError {
   let root = @json.parse(json_str) catch {
     e => raise SolverError::JsonError("JSON parse error: " + e.to_string())
   }
@@ -364,13 +382,23 @@ pub fn DefaultSolver::from_json_str(
   for jc in raw_cones {
     cones.push(parse_cone_json(jc))
   }
+  let settings = match m.get("settings") {
+    Some(js) => parse_settings_json(js)
+    None => DefaultSettings::default()
+  }
+  (p, q, a, b, cones, settings)
+}
+
+///|
+/// Deserialize a Clarabel.rs-compatible JSON problem string into a ready-to-solve `DefaultSolver`.
+pub fn DefaultSolver::from_json_str(
+  json_str : String,
+  settings? : DefaultSettings,
+) -> DefaultSolver raise SolverError {
+  let (p, q, a, b, cones, parsed_settings) = parse_json_problem(json_str)
   let final_settings = match settings {
     Some(s) => s
-    None =>
-      match m.get("settings") {
-        Some(js) => parse_settings_json(js)
-        None => DefaultSettings::default()
-      }
+    None => parsed_settings
   }
   DefaultSolver::new(p, q[:], a, b[:], cones[:], final_settings)
 }
