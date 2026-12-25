@@ -34,6 +34,8 @@ pub fn parse_sdpa(String) -> SdpaProblem raise SolverError
 
 pub fn set_infinity(Double) -> Unit
 
+pub fn solve_cobb_douglas_allocation(ArrayView[Double], ArrayView[Double], Double, settings? : DefaultSettings) -> CobbDouglasResult raise SolverError
+
 pub fn solve_logistic_regression(ArrayView[Array[Double]], ArrayView[Double], l2_reg? : Double, settings? : DefaultSettings) -> LogisticRegressionResult raise SolverError
 
 pub fn solve_markowitz_portfolio(ArrayView[Double], ArrayView[Array[Double]], risk_aversion? : Double, max_volatility? : Double?, max_weight? : Double, settings? : DefaultSettings) -> PortfolioResult raise SolverError
@@ -132,6 +134,15 @@ pub(all) struct CertificateReport {
   is_certified : Bool
 }
 pub fn CertificateReport::summary(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct CobbDouglasResult {
+  allocations : Array[Double]
+  output_value : Double
+  status : SolverStatus
+  iterations : Int32
+  certificate : CertificateReport
+}
 
 #derive(@debug.Debug)
 pub(all) struct ConeMembershipReport {
