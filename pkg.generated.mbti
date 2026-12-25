@@ -28,6 +28,10 @@ pub fn get_infinity() -> Double
 
 pub fn logsafe(Double) -> Double
 
+pub fn parse_mps(String) -> MpsProblem raise SolverError
+
+pub fn parse_sdpa(String) -> SdpaProblem raise SolverError
+
 pub fn set_infinity(Double) -> Unit
 
 pub fn solve_logistic_regression(ArrayView[Array[Double]], ArrayView[Double], l2_reg? : Double, settings? : DefaultSettings) -> LogisticRegressionResult raise SolverError
@@ -452,6 +456,23 @@ pub(all) struct MaxEntropyResult {
   certificate : CertificateReport
 }
 
+#derive(@debug.Debug)
+pub(all) struct MpsProblem {
+  name : String
+  sense : String
+  var_names : Array[String]
+  row_names : Array[String]
+  obj_offset : Double
+  p : CscMatrix
+  q : Array[Double]
+  a : CscMatrix
+  b : Array[Double]
+  cones : Array[SupportedConeT]
+}
+pub fn MpsProblem::to_solver(Self, settings? : DefaultSettings) -> DefaultSolver raise SolverError
+pub fn MpsProblem::true_objective(Self, Double) -> Double
+pub fn MpsProblem::validate(Self) -> ProblemValidationReport raise SolverError
+
 type MutSlice[T]
 
 #derive(@debug.Debug)
@@ -548,6 +569,23 @@ pub(all) enum ScalingStrategy {
   PrimalDual
   Dual
 }
+
+#derive(@debug.Debug)
+pub(all) struct SdpaProblem {
+  m_dim : Int32
+  n_blocks : Int32
+  block_struct : Array[Int32]
+  c : Array[Double]
+  p : CscMatrix
+  q : Array[Double]
+  a : CscMatrix
+  b : Array[Double]
+  cones : Array[SupportedConeT]
+}
+pub fn SdpaProblem::extract_dual_blocks(Self, DefaultSolution) -> Array[Array[Array[Double]]] raise SolverError
+pub fn SdpaProblem::extract_slack_blocks(Self, DefaultSolution) -> Array[Array[Array[Double]]] raise SolverError
+pub fn SdpaProblem::to_solver(Self, settings? : DefaultSettings) -> DefaultSolver raise SolverError
+pub fn SdpaProblem::validate(Self) -> ProblemValidationReport raise SolverError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SolverStatus {

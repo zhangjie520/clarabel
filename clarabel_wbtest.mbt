@@ -142,3 +142,118 @@ test "wb_dense_sym3" {
   let dot_xy = vec_dot(x[:], y[:])
   assert_true((q - dot_xy).abs() < 1.0e-12)
 }
+
+///|
+test "wb_amd_qdldl_dense_edge_cases" {
+  // invperm valid & invalid
+  let ip = invperm([2, 0, 1][:])
+  assert_eq(ip, [1, 2, 0])
+  let mut bad_perm = false
+  try {
+    let _ = invperm([0, 0, 1][:])
+  } catch {
+    QDLDLError::InvalidPermutation => bad_perm = true
+    _ => ()
+  }
+  assert_true(bad_perm)
+
+  // amd_order empty matrix
+  let (ep, eip) = amd_order(CscMatrix::zeros(0, 0), 1.5)
+  assert_eq(ep.length(), 0)
+  assert_eq(eip.length(), 0)
+
+  // QDLDL error cases: IncompatibleDimension, NotUpperTriangular, EmptyColumn, ZeroPivot, explicit perm & dsigns=None
+  let qopts_noreg : QDLDLSettings = {
+    amd_dense_scale: 1.5,
+    perm: Some([1, 0]),
+    logical: false,
+    dsigns: None,
+    regularize_enable: false,
+    regularize_eps: 1.0e-13,
+    regularize_delta: 2.0e-7,
+  }
+  let mut q_err = 0
+  try {
+    let _ = QDLDLFactorisation::new(CscMatrix::zeros(2, 3), qopts_noreg)
+  } catch {
+    QDLDLError::IncompatibleDimension => q_err += 1
+    _ => ()
+  }
+  try {
+    let lower = CscMatrix::new(2, 2, [0, 2, 3], [0, 1, 1], [1.0, 0.5, 1.0])
+    let _ = QDLDLFactorisation::new(lower, qopts_noreg)
+  } catch {
+    QDLDLError::NotUpperTriangular => q_err += 1
+    _ => ()
+  }
+  try {
+    let empty_col = CscMatrix::new(2, 2, [0, 0, 1], [1], [1.0])
+    let _ = QDLDLFactorisation::new(empty_col, qopts_noreg)
+  } catch {
+    QDLDLError::EmptyColumn => q_err += 1
+    _ => ()
+  }
+  try {
+    let zero_piv = CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [0.0, 1.0])
+    let _ = QDLDLFactorisation::new(zero_piv, qopts_noreg)
+  } catch {
+    QDLDLError::ZeroPivot => q_err += 1
+    _ => ()
+  }
+  assert_eq(q_err, 4)
+
+  // QDLDL dynamic regularization on near-zero pivot + explicit perm
+  let qopts_reg : QDLDLSettings = {
+    amd_dense_scale: 1.5,
+    perm: Some([0, 1]),
+    logical: false,
+    dsigns: Some([1, -1]),
+    regularize_enable: true,
+    regularize_eps: 1.0e-6,
+    regularize_delta: 1.0e-4,
+  }
+  let near_sing = CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [0.0, 0.0])
+  let ldl_reg = QDLDLFactorisation::new(near_sing, qopts_reg)
+  let sol_reg = [1.0, 1.0]
+  ldl_reg.solve(sol_reg)
+  assert_true(vec_is_finite(sol_reg[:]))
+
+  // DenseSVD: 1x1 (negative entry) and rank-1 3x3 (triggers Gram-Schmidt completion!)
+  let d1 = DenseMat::zeros(1, 1)
+  d1.set(0, 0, -3.5)
+  let svd1 = DenseSVD::new(1)
+  svd1.factor(d1)
+  assert_true((svd1.s[0] - 3.5).abs() < 1.0e-12)
+
+  let rank1 = DenseMat::zeros(3, 3)
+  for r in 0..<3 {
+    for c in 0..<3 {
+      rank1.set(r, c, (r + 1).to_double() * (c + 1).to_double())
+    }
+  }
+  let svd3 = DenseSVD::new(3)
+  svd3.factor(rank1)
+  assert_true((svd3.s[0] - 14.0).abs() < 1.0e-10)
+  assert_true(svd3.s[1].abs() < 1.0e-10)
+  assert_true(svd3.s[2].abs() < 1.0e-10)
+
+  // Non-SPD Cholesky returns false + DenseMat::mul beta != 0 and transpose combos
+  let neg = DenseMat::zeros(2, 2)
+  neg.set(0, 0, -1.0)
+  neg.set(1, 1, 2.0)
+  assert_false(DenseCholesky::new(2).factor(neg))
+
+  let m2 = DenseMat::zeros(2, 2)
+  m2.set(0, 0, 1.0)
+  m2.set(0, 1, 2.0)
+  m2.set(1, 0, 3.0)
+  m2.set(1, 1, 4.0)
+  let out = DenseMat::zeros(2, 2)
+  out.set(0, 0, 1.0)
+  out.mul(true, m2, false, m2, 1.0, 2.0)
+  assert_true((out.get(0, 0) - 12.0).abs() < 1.0e-12)
+  out.mul(true, m2, true, m2, 1.0, 0.5)
+  assert_true(out.get(0, 0).is_finite())
+  out.mul(false, m2, false, m2, 1.0, 0.5)
+  assert_true(out.get(0, 0).is_finite())
+}

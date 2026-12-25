@@ -164,7 +164,7 @@ pub fn CscMatrix::check_format(
   for c in 0..<self.n {
     let start = self.colptr[c]
     let stop = self.colptr[c + 1]
-    if stop < start {
+    if stop < start || stop > self.rowval.length() {
       raise SparseFormatError::BadColPtr
     }
     let mut prev = -1
