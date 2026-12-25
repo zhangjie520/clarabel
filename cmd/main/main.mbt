@@ -1,7 +1,8 @@
 ///|
 /// Interactive CLI showcase for Pure-MoonBit Clarabel (`zhangjie520/clarabel`).
-/// Demonstrates 3 complete real-world conic optimization scenarios plus
-/// independent primal-dual certificate auditing.
+/// Demonstrates 4 complete real-world conic optimization scenarios across
+/// SOCP, ExponentialCone, PSDTriangleCone, and GenPowerCone plus independent
+/// primal-dual certificate auditing.
 /// Run with: `moon run cmd/main`
 
 ///|
@@ -136,4 +137,27 @@ fn main {
     maxcut.rounded_cut_value.to_string(),
   )
   println("  audit:  " + maxcut.certificate.summary())
+
+  // -----------------------------------------------------------------------
+  // Scenario 4: Economics — Cobb-Douglas Resource Allocation (GenPowerCone)
+  // -----------------------------------------------------------------------
+  let alloc = @clarabel.solve_cobb_douglas_allocation(
+    [0.4, 0.35, 0.25][:],
+    [2.0, 1.5, 1.0][:],
+    10.0,
+  ) catch {
+    e => abort("Scenario 4 failed: " + e.to_string())
+  }
+  println(
+    "\n[Scenario 4] Cobb-Douglas Resource Allocation (GenPowerCone, 3 factors)",
+  )
+  println(
+    "  status=" +
+    alloc.status.to_string() +
+    " iters=" +
+    alloc.iterations.to_string() +
+    " output=" +
+    alloc.output_value.to_string(),
+  )
+  println("  audit:  " + alloc.certificate.summary())
 }

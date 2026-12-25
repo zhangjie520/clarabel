@@ -56,9 +56,27 @@ $$
 
 ---
 
-## 三大完整真实场景示例（`scenarios.mbt` + `cmd/main`）
+## 安装与引入 (`mooncakes.io`)
 
-运行 `moon run cmd/main` 可一键演示以下 3 个完整真实工程场景并输出独立 `[CERTIFIED]` 审计证书：
+要求 `moonc >= 1.0.0-rc1`，通过 [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) 一行引入：
+
+```bash
+moon add zhangjie520/clarabel
+```
+
+在你的包配置文件 `moon.pkg` 中导入即可使用：
+
+```moonbit
+import {
+  "zhangjie520/clarabel",
+}
+```
+
+---
+
+## 四大完整真实场景示例（`scenarios.mbt` + `cmd/main`）
+
+运行 `moon run cmd/main` 可一键演示以下 4 个完整真实工程场景并输出独立 `[CERTIFIED]` 审计证书：
 
 ### 场景 1：量化金融 — Markowitz 均值-方差组合优化（`SOCP`）
 
@@ -110,6 +128,18 @@ let logreg = @clarabel.solve_logistic_regression(
 let c5_edges = [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0), (3, 4, 1.0), (4, 0, 1.0)]
 let maxcut = @clarabel.solve_max_cut_sdp(5, c5_edges[:])
 // 实测：5 步收敛，SDP 上界 = 4.52254247（理论精确值 5*(5+sqrt(5))/8），舍入整数割 = 4.0，[CERTIFIED]
+```
+
+### 场景 4：微观经济与资源分配 — Cobb-Douglas 生产函数最大化（`GenPowerCone`）
+
+```moonbit
+// 预算 10.0、价格 [2.0, 1.5, 1.0]、弹性 [0.4, 0.35, 0.25] 的多要素 Cobb-Douglas 广义幂锥优化
+let alloc = @clarabel.solve_cobb_douglas_allocation(
+  [0.4, 0.35, 0.25][:],
+  [2.0, 1.5, 1.0][:],
+  10.0,
+)
+// 精确恢复解析最优配置 x* = [2.0, 2.3333, 2.5]，[CERTIFIED]
 ```
 
 ### 易用建模与独立审计示例（`ProblemBuilder` + `verify_solution`）

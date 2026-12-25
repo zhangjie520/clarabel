@@ -65,6 +65,25 @@ It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`*
 
 ---
 
+## Installation (Mooncakes.io)
+
+Add `zhangjie520/clarabel` from [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) (`moonc >= 1.0.0-rc1`):
+
+```bash
+moon add zhangjie520/clarabel
+```
+
+Then import it in your package's `moon.pkg`:
+
+```moonbit nocheck
+///|
+import {
+  "zhangjie520/clarabel",
+}
+```
+
+---
+
 ## Quick Start & Builder API
 
 ### 1. Run Verification, Real-World Showcase & 64-Problem Industrial Suite
@@ -141,9 +160,9 @@ fn build_sparse_triu() -> @clarabel.CscMatrix raise {
 
 ---
 
-## 3 Real-World Conic Optimization Scenarios (`scenarios.mbt`)
+## 4 Real-World Conic Optimization Scenarios (`scenarios.mbt`)
 
-All three production scenarios are implemented in [`scenarios.mbt`](./scenarios.mbt), verified end-to-end in [`scenarios_test.mbt`](./scenarios_test.mbt), and runnable via `moon run cmd/main`:
+All four production scenarios are implemented in [`scenarios.mbt`](./scenarios.mbt), verified end-to-end in [`scenarios_test.mbt`](./scenarios_test.mbt) & [`genpowcone_oracle_test.mbt`](./genpowcone_oracle_test.mbt), and runnable via `moon run cmd/main`:
 
 ### Scenario 1: Quantitative Finance — Markowitz Mean-Variance Portfolio Optimization (`SOCP`)
 
@@ -209,6 +228,20 @@ let c5_edges = [(0, 1, 1.0), (1, 2, 1.0), (2, 3, 1.0), (3, 4, 1.0), (4, 0, 1.0)]
 let maxcut = @clarabel.solve_max_cut_sdp(5, c5_edges[:])
 // maxcut.sdp_upper_bound ~= 4.52254249 (= 5*(5+sqrt(5))/8), maxcut.rounded_cut_value == 4.0
 // maxcut.certificate.is_certified == true
+```
+
+### Scenario 4: Economics — Cobb-Douglas Resource Allocation (`GenPowerCone`)
+
+Maximizes multi-factor Cobb-Douglas utility $\prod_i x_i^{\alpha_i}$ under a linear budget constraint $\sum_i p_i x_i \le B$ using the high-dimensional `GenPowerConeT(alpha, 1)`:
+
+```moonbit nocheck
+///|
+let alloc = @clarabel.solve_cobb_douglas_allocation(
+  [0.4, 0.35, 0.25][:],
+  [2.0, 1.5, 1.0][:],
+  10.0,
+)
+// Exact optimality: x_i* = alpha_i * B / p_i = [2.0, 2.3333, 2.5], certificate.is_certified == true
 ```
 
 ### Parametric Batch Solving & Telemetry Hooks (`parametric.mbt`)
