@@ -38,7 +38,7 @@ jobs:
               let b = vec![1.0];
               let cones = [ZeroConeT(1)];
               let settings = DefaultSettings::default();
-              let mut solver = DefaultSolver::new(&p, &q, &a, &b, &cones, settings);
+              let mut solver = DefaultSolver::new(&p, &q, &a, &b, &cones, settings).unwrap();
               solver.solve();
               solver.solution.obj_val
           }
@@ -46,7 +46,7 @@ jobs:
           cd /tmp/clarabel_wasm_probe
           cargo build --release --target wasm32-unknown-unknown
           WASM=target/wasm32-unknown-unknown/release/clarabel_wasm_probe.wasm
-          ls -lh "$WASM"
+          wc -c "$WASM" | awk '{printf "raw_bytes=%d (%.1f KB)\n", $1, $1/1024}'
           gzip -9 -c "$WASM" | wc -c | awk '{printf "gzip_bytes=%d (%.1f KB)\n", $1, $1/1024}'
 
       - name: Probe 2 — Clarabel.rs v0.11.1 WITH --features sdp to wasm32-unknown-unknown (expected external BLAS/LAPACK failure)
