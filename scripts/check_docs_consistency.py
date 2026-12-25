@@ -21,7 +21,7 @@ def main() -> int:
     errors: list[str] = []
 
     # 1. Extract canonical version from moon.mod
-    moon_mod = (ROOT / "moon.mod").read_text()
+    moon_mod = (ROOT / "moon.mod").read_text(encoding="utf-8")
     m_ver = re.search(r'^version\s*=\s*"([^"]+)"', moon_mod, re.MULTILINE)
     if not m_ver:
         print("FATAL: could not parse version from moon.mod", file=sys.stderr)
@@ -45,7 +45,7 @@ def main() -> int:
         if not p.exists():
             fail(f"Missing required doc: {rel}", errors)
             continue
-        txt = p.read_text()
+        txt = p.read_text(encoding="utf-8")
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
@@ -54,7 +54,11 @@ def main() -> int:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 
     # 3. Verify zero contradictory duplicate metrics across docs
-    docs_text = {rel: (ROOT / rel).read_text() for rel in versioned_files if (ROOT / rel).exists()}
+    docs_text = {
+        rel: (ROOT / rel).read_text(encoding="utf-8")
+        for rel in versioned_files
+        if (ROOT / rel).exists()
+    }
 
     # Known historical contradictions caught by v0.6.0 red-team audit
     for rel, txt in docs_text.items():
