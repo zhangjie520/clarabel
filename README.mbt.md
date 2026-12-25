@@ -3,9 +3,9 @@
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#verification--benchmarks)
-[![Coverage: 93.2%](https://img.shields.io/badge/Coverage-93.2%25-brightgreen.svg)](#verification--benchmarks)
+[![Coverage: 92.3% (Core 94.3%)](https://img.shields.io/badge/Coverage-92.3%25%20(Core%2094.3%25)-brightgreen.svg)](#verification--benchmarks)
 
-[中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Demo**](https://zhangjie520.github.io/clarabel/demo/) · [**Benchmarks vs Clarabel.rs 0.11.1**](./BENCHMARKS.md) · [**Mooncakes Release Checklist**](./RELEASE_CHECKLIST.md)
+[中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Demo**](https://zhangjie520.github.io/clarabel/demo/) · [**64-Problem Industrial Suite (up to n=2,000)**](./INDUSTRIAL_BENCHMARKS.md) · [**Benchmarks vs Clarabel.rs 0.11.1**](./BENCHMARKS.md) · [**Known Limitations**](./LIMITATIONS.md) · [**Mooncakes Release Checklist**](./RELEASE_CHECKLIST.md)
 
 **`clarabel.mbt`** (`zhangjie520/clarabel`) is a **100% pure-MoonBit, zero-FFI** port of [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs) (`v0.11.1`, Oxford Control Group, Apache-2.0) — a fast interior-point solver for convex conic optimization problems in standard form:
 
@@ -65,17 +65,39 @@ It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`*
 
 ---
 
-## Quick Start & Builder API
+## Installation (Mooncakes.io)
 
-### 1. Run Verification & Real-World CLI Showcase
+Add `zhangjie520/clarabel` from [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) (`moonc >= 1.0.0-rc1`):
 
 ```bash
-# Strict 0-warning check and all 113 tests across wasm, wasm-gc, js, native (--release)
+moon add zhangjie520/clarabel
+```
+
+Then import it in your package's `moon.pkg`:
+
+```moonbit nocheck
+///|
+import {
+  "zhangjie520/clarabel",
+}
+```
+
+---
+
+## Quick Start & Builder API
+
+### 1. Run Verification, Real-World Showcase & 64-Problem Industrial Suite
+
+```bash
+# Strict 0-warning check and all 120 tests across wasm, wasm-gc, js, native (--release)
 moon check --deny-warn --target all
 moon test --target all --release
 
-# Run the 3 real-world conic optimization scenarios with live certificate auditing
+# Run the real-world conic optimization scenarios with live certificate auditing
 moon run cmd/main
+
+# Run the 64-problem industrial sparse benchmark & KKT audit suite (up to n=2,000 / m=6,048)
+moon run --target native --release cmd/industrial_bench
 
 # Run all 18 release performance benchmarks
 moon bench --target native --release
@@ -138,9 +160,9 @@ fn build_sparse_triu() -> @clarabel.CscMatrix raise {
 
 ---
 
-## 3 Real-World Conic Optimization Scenarios (`scenarios.mbt`)
+## 4 Real-World Conic Optimization Scenarios (`scenarios.mbt`)
 
-All three production scenarios are implemented in [`scenarios.mbt`](./scenarios.mbt), verified end-to-end in [`scenarios_test.mbt`](./scenarios_test.mbt), and runnable via `moon run cmd/main`:
+All four production scenarios are implemented in [`scenarios.mbt`](./scenarios.mbt), verified end-to-end in [`scenarios_test.mbt`](./scenarios_test.mbt) & [`genpowcone_oracle_test.mbt`](./genpowcone_oracle_test.mbt), and runnable via `moon run cmd/main`:
 
 ### Scenario 1: Quantitative Finance — Markowitz Mean-Variance Portfolio Optimization (`SOCP`)
 
@@ -208,6 +230,20 @@ let maxcut = @clarabel.solve_max_cut_sdp(5, c5_edges[:])
 // maxcut.certificate.is_certified == true
 ```
 
+### Scenario 4: Economics — Cobb-Douglas Resource Allocation (`GenPowerCone`)
+
+Maximizes multi-factor Cobb-Douglas utility $\prod_i x_i^{\alpha_i}$ under a linear budget constraint $\sum_i p_i x_i \le B$ using the high-dimensional `GenPowerConeT(alpha, 1)`:
+
+```moonbit nocheck
+///|
+let alloc = @clarabel.solve_cobb_douglas_allocation(
+  [0.4, 0.35, 0.25][:],
+  [2.0, 1.5, 1.0][:],
+  10.0,
+)
+// Exact optimality: x_i* = alpha_i * B / p_i = [2.0, 2.3333, 2.5], certificate.is_certified == true
+```
+
 ### Parametric Batch Solving & Telemetry Hooks (`parametric.mbt`)
 
 ```moonbit nocheck
@@ -248,42 +284,48 @@ let slack_blocks = sp.extract_slack_blocks(sdp_solver.solution)
 
 ## Verification & Benchmarks
 
-Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green** (see full 20-case accuracy parity & two-pass speedup report in [**`BENCHMARKS.md`**](./BENCHMARKS.md)):
+Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green**:
+- [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **64 / 64** industrial sparse problems up to **`n = 2,000 / m = 6,048`** — **100% status parity** vs Rust `Clarabel.rs v0.11.1`, **64 / 64 strict KKT/Farkas certification (`tol = 1e-6`)**, **`max |Δobj| = 3.87e-09`**, and **`1.44×` overall Native/Rust geometric mean** (`1.25×` on LP, `1.37×` on QP, `1.36×` on MPC, `0.76×–1.04×` on 4×4–6×6 SDP).
+- [**`BENCHMARKS.md`**](./BENCHMARKS.md): **18-problem** multi-backend (`native`, `wasm`, `js`) microbenchmark suite & three-pass hot-kernel speedup ledger.
+- [**`LIMITATIONS.md`**](./LIMITATIONS.md): Candid quantitative documentation of known numerical & architectural boundaries (dense $O(n^4)$ SDP wall pre-Chordal Decomposition, single-threaded QDLDL ceiling, $\kappa > 10^{12}$ f64 limits, `GenPowerCone` dual-only scaling, and cross-platform 1-ULP transcendental drift).
 
 - **`moon check --deny-warn --target all`**: **`0` warnings, `0` errors** across `wasm`, `wasm-gc`, `js`, and `native` (verified on `moonc v1.0.0-rc2` & `v1.0.0-rc3`).
-- **`moon test --target all --release`**: **`113 / 113` passed (`0` failed)** across all 4 targets, achieving **`93.2%` overall line coverage** (`94.3%` across the core solver package):
+- **`moon test --target all --release`**: **`120 / 120` passed (`0` failed)** across all 4 targets, achieving **`92.3%` overall line coverage** (`94.3%` across the core solver package):
   - **5** white-box dense/sparse/QDLDL/AMD/Wright-$\omega$ kernel invariant tests (`clarabel_wbtest.mbt`)
   - **43** full port of official `Clarabel.rs` integration suites (`clarabel_test.mbt`)
-  - **27** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`, including **20 / 20 certified parity** against upstream `Clarabel.rs v0.11.1` across all 7 cones, MPC/Frontier parametric sweeps, QPS & SDPA files)
+  - **27** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`)
+  - **2** `GenPowerCone` high-dimensional (`dim2 = 1..4`) Rust oracle parity, Cobb-Douglas allocation & validation suites (`genpowcone_oracle_test.mbt`)
+  - **4** large-scale industrial oracle regression suites spanning all 6 families (`industrial_oracle_test.mbt`: 20×20 transport LP, 200-period inventory LP, 15×15 2D PDE Laplacian QP, 500-var Box QP, 100-sample SVM, 50-pt Minimum Enclosing Ball, Basis Pursuit, H=25 LQR-MPC, 10×10 Petersen SDP, $\kappa=10^{10}$ ill-conditioned QP, rank-deficient all-7-cone)
   - **5** `CscBuilder`, `ProblemBuilder`, and `validate_problem` unit tests (`builder_test.mbt`)
   - **3** independent primal-dual certificate, all-7-cone membership, and Farkas infeasibility verifier tests (`diagnostics_test.mbt`)
   - **4** real-world scenario end-to-end tests (`scenarios_test.mbt`: Portfolio SOCP, Max-Entropy, Logistic Regression, Max-Cut SDP)
   - **3** parametric batch solver, efficient frontier sweep, MPC tracking, and telemetry callback tests (`parametric_test.mbt`)
   - **6** MPS/QPS & SDPA `.dat-s` parser end-to-end & diagnostic tests (`mps_sdpa_test.mbt`)
   - **16** hard numerical boundary, simultaneous 7-cone, rank-deficient equality, Farkas & coverage hardening tests (`stress_test.mbt` + `coverage_hardening_test.mbt`)
-  - **1** WebAssembly v2 JSON/MPS/SDPA/Benchmark bridge test (`cmd/wasm_demo/wasm_demo_test.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
-- **Pure-Wasm Interactive Browser Workbench v2 ([`docs/demo/`](./docs/demo/))**: Zero-dependency `389.7 KB` pure-MoonBit WebAssembly binary solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-click Live Wasm Benchmark Suite** (all 7 cones + 12-step LQR-MPC) with live $\log_{10}$ convergence curves and independent KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
+  - **2** executable package verification tests (`cmd/wasm_demo/wasm_demo_test.mbt`, `cmd/industrial_bench/industrial_bench_wbtest.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
+- **Pure-Wasm Interactive Browser Workbench v2 ([`docs/demo/`](./docs/demo/))**: Zero-dependency `391.1 KB` pure-MoonBit WebAssembly binary solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-click Live Wasm Benchmark Suite** (all 7 cones + 12-step LQR-MPC) with live $\log_{10}$ convergence curves and independent KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
 
 ### Release Benchmarks (`moon bench --release` vs upstream `Clarabel.rs v0.11.1`)
 
-Selected highlights from the full **18-problem** benchmark suite in [`BENCHMARKS.md`](./BENCHMARKS.md):
+Selected highlights from [`BENCHMARKS.md`](./BENCHMARKS.md) & [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md):
 
-| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.2.0` Native | Native / Rust | `clarabel.mbt v0.2.0` Wasm |
+| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.3.0` Native | Native / Rust | `clarabel.mbt v0.3.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs` | **`24.09 µs`** | **0.94×** *(faster!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4` *(PSD 4×4)* | `74.25 µs` | **`66.78 µs`** | **0.90×** *(faster!)* | `142.18 µs` |
 | `bench_sdp_maxcut_6x6` *(PSD 6×6)* | `142.00 µs` | **`150.00 µs`** | **1.06×** | `337.32 µs` |
+| `lp_chain_n2000` *(LP, 2,000 vars / 6,048 cons)* | `11.62 ms` | **`13.62 ms`** | **1.17×** | — |
+| `qp_tridiag_n1500` *(QP, 1,500 vars / 3,015 cons)* | `4.67 ms` | **`5.64 ms`** | **1.21×** | — |
+| `qp_laplacian2d_40x40` *(2D PDE, 1,600 vars)* | `7.08 ms` | **`9.99 ms`** | **1.41×** | — |
 | `bench_sparse_lp_n200` *(LP, 603 cons)* | `1.05 ms` | **`1.20 ms`** | **1.14×** | `2.69 ms` |
 | `bench_sparse_socp_portfolio_10d` *(SOCP)* | `39.47 µs` | **`45.74 µs`** | **1.16×** | `129.65 µs` |
 | `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs` | **`325.96 µs`** | **1.21×** | `799.88 µs` |
-| `bench_sparse_lp_n600` *(LP, 1,813 cons)* | `3.11 ms` | **`3.78 ms`** | **1.22×** | `8.72 ms` |
-| `bench_tridiag_qp_n300` *(QP, 605 cons)* | `927.73 µs` | **`1.14 ms`** | **1.23×** | `2.56 ms` |
 | `bench_mpc_parametric_12step` *(10× LQR-MPC)* | `837.77 µs` | **`1.11 ms`** | **1.32×** | `2.78 ms` |
 | `bench_expcone_max_entropy_5` *(ExpCone)* | `46.39 µs` | **`71.61 µs`** | **1.54×** | `160.53 µs` |
 | `bench_powercone_pnorm_10` *(10× PowerCone)* | `144.00 µs` | **`248.15 µs`** | **1.72×** | `601.89 µs` |
-| `bench_genpowercone_pnorm_8` *(8×4D GenPow)* | `138.61 µs` | **`311.06 µs`** | **2.24×** | `812.29 µs` |
+| `bench_genpowercone_pnorm_8` *(8×4D GenPow)* | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
 
-See [`BENCHMARKS.md`](./BENCHMARKS.md) for all 18 problems (including LASSO, Huber, 50-ExpCone Logistic Regression, JS timings, 20-case parity table, and **up to 1.63× Wasm / 1.36× Native speedup** vs initial baseline).
+See [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md) for all **64 industrial problems** (`1.44×` overall Native/Rust geomean) and [`BENCHMARKS.md`](./BENCHMARKS.md) for all 18 microbenchmarks across Native/Wasm/JS (**up to 1.63× Wasm / 1.36× Native speedup** vs initial baseline).
 
 ---
 
