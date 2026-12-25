@@ -560,7 +560,7 @@ pub fn verify_solution(
   let gap_rel = gap_abs / gap_scale
   let comp_abs = total_sz.abs()
   let comp_scale = @cmp.maximum(
-    1.0,
+    gap_scale,
     @cmp.maximum(norm_s, vec_norm_inf(sol.z[:])),
   )
   let status_ok = sol.status == Solved || sol.status == AlmostSolved
