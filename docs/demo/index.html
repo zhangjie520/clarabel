@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>clarabel.mbt — Pure-MoonBit WebAssembly Conic Optimization Workbench</title>
+  <title>clarabel.mbt v0.2.0 — Pure-MoonBit WebAssembly Conic Optimization Workbench</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -30,7 +30,7 @@
       min-height: 100vh;
     }
     .container {
-      max-width: 1240px;
+      max-width: 1280px;
       margin: 0 auto;
       padding: 20px 18px 48px;
     }
@@ -76,6 +76,11 @@
       color: var(--emerald);
       border-color: rgba(52, 211, 153, 0.3);
     }
+    .pill.warn {
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.32);
+    }
     .pill.err {
       background: rgba(251, 113, 133, 0.14);
       color: var(--rose);
@@ -112,7 +117,7 @@
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       font-weight: 600;
       transition: all 0.15s;
     }
@@ -122,14 +127,36 @@
       color: var(--text);
       border-color: var(--cyan);
     }
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .subtab {
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .subtab.active {
+      color: var(--cyan);
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+    }
 
     .grid {
       display: grid;
-      grid-template-columns: minmax(320px, 430px) 1fr;
+      grid-template-columns: minmax(340px, 460px) 1fr;
       gap: 18px;
       align-items: start;
     }
-    @media (max-width: 960px) {
+    @media (max-width: 980px) {
       .grid { grid-template-columns: 1fr; }
     }
     .card {
@@ -147,6 +174,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .subtext {
       color: var(--muted);
@@ -179,10 +207,10 @@
       border-radius: 8px;
       padding: 8px 10px;
       font-family: var(--mono);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
     }
     textarea {
-      min-height: 210px;
+      min-height: 235px;
       resize: vertical;
       line-height: 1.45;
     }
@@ -201,8 +229,10 @@
       border-radius: 8px;
       font-size: 0.84rem;
       font-weight: 600;
+      transition: background 0.15s;
     }
     .btn:hover { background: rgba(56, 189, 248, 0.28); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
     .btn.secondary {
       border-color: var(--border);
       background: var(--panel-2);
@@ -230,7 +260,7 @@
     }
     .kpi-value {
       font-family: var(--mono);
-      font-size: 1.08rem;
+      font-size: 1.05rem;
       font-weight: 700;
       margin-top: 3px;
       color: var(--text);
@@ -263,10 +293,10 @@
 
     .audit-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 8px;
       font-family: var(--mono);
-      font-size: 0.79rem;
+      font-size: 0.78rem;
     }
     .audit-item {
       background: var(--panel-2);
@@ -274,32 +304,59 @@
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .audit-item span { display: block; color: var(--muted); font-size: 0.71rem; }
+    .audit-item span { display: block; color: var(--muted); font-size: 0.7rem; }
 
     table.telemetry {
       width: 100%;
       border-collapse: collapse;
       font-family: var(--mono);
-      font-size: 0.77rem;
-      margin-top: 10px;
+      font-size: 0.76rem;
+      margin-top: 8px;
     }
     table.telemetry th, table.telemetry td {
       text-align: right;
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-bottom: 1px solid #1d283f;
     }
     table.telemetry th {
       color: var(--muted);
       font-weight: 600;
       background: #0e1628;
+      position: sticky;
+      top: 0;
     }
-    table.telemetry th:first-child, table.telemetry td:first-child { text-align: center; }
+    table.telemetry th:first-child, table.telemetry td:first-child { text-align: left; }
+    table.telemetry tr.clickable { cursor: pointer; }
+    table.telemetry tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
     .table-scroll {
-      max-height: 220px;
+      max-height: 240px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
       margin-top: 10px;
+    }
+    .bench-table-scroll {
+      max-height: 410px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    .mat-grid {
+      display: inline-grid;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      background: #0c1324;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .mat-cell {
+      padding: 4px 7px;
+      border-radius: 4px;
+      text-align: right;
+      background: var(--panel-2);
     }
     .hidden { display: none !important; }
     .banner-err {
@@ -331,28 +388,29 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">Pure MoonBit → WebAssembly</span>
+          <span class="pill">v0.2.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
-        <p>Zero-FFI, zero-dependency 7-cone interior-point solver (LP · QP · SOCP · ExpCone · PowerCone · GenPower · SDP) running live in your browser.</p>
+        <p>Zero-FFI, zero-dependency 7-cone interior-point solver (LP · QP · SOCP · ExpCone · PowerCone · GenPower · SDP) + MPS/QPS &amp; SDPA parsers running live in your browser.</p>
       </div>
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/BENCHMARKS.md" target="_blank" rel="noreferrer">Benchmarks vs Clarabel.rs</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/BENCHMARKS.md" target="_blank" rel="noreferrer">20-Case Benchmarks vs Clarabel.rs</a>
       </div>
     </header>
 
     <div id="errorBanner" class="banner-err hidden"></div>
 
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="portfolio">1. Portfolio Optimization (SOCP)</button>
-      <button class="tab" data-tab="maxcut">2. Graph Max-Cut (PSD / SDP)</button>
-      <button class="tab" data-tab="maxent">3. Max-Entropy (Exponential Cone)</button>
-      <button class="tab" data-tab="custom_json">4. Custom Clarabel JSON</button>
+      <button class="tab active" data-tab="portfolio">1. Portfolio (SOCP)</button>
+      <button class="tab" data-tab="maxcut">2. Max-Cut (SDP)</button>
+      <button class="tab" data-tab="maxent">3. Max-Entropy (ExpCone)</button>
+      <button class="tab" data-tab="custom">4. Custom Studio (JSON · MPS/QPS · SDPA)</button>
+      <button class="tab" data-tab="benchmarks">5. Live Wasm Benchmark Suite</button>
     </div>
 
-    <div class="grid">
-      <!-- Left Column: Interactive Controls + Domain Visualization -->
+    <!-- Standard 2-column Interactive Workbench View -->
+    <div id="workbenchView" class="grid">
       <div>
         <!-- Controls: Portfolio SOCP -->
         <div id="panel-portfolio" class="card">
@@ -413,16 +471,19 @@
           </div>
         </div>
 
-        <!-- Controls: Custom JSON -->
-        <div id="panel-custom_json" class="card hidden">
-          <h2>Custom Clarabel.rs JSON Solver <span class="pill">All 7 Cones</span></h2>
-          <p class="subtext">Edit any Clarabel.rs JSON problem and solve it live in WebAssembly via <code>DefaultSolver::from_json_str</code>.</p>
-          <textarea id="ctrl-json" spellcheck="false"></textarea>
+        <!-- Controls: Custom Studio (JSON / MPS-QPS / SDPA) -->
+        <div id="panel-custom" class="card hidden">
+          <h2>Custom Problem Studio <span id="customFormatPill" class="pill">Clarabel JSON</span></h2>
+          <div class="subtabs">
+            <button class="subtab active" data-fmt="json">Clarabel JSON</button>
+            <button class="subtab" data-fmt="mps">MPS / QPS (LP &amp; QP)</button>
+            <button class="subtab" data-fmt="sdpa">SDPA .dat-s (SDP)</button>
+          </div>
+          <p id="customHint" class="subtext">Edit any Clarabel.rs JSON problem (all 7 cones) and solve live in WebAssembly.</p>
+          <textarea id="ctrl-custom" spellcheck="false"></textarea>
           <div class="btn-row">
-            <button id="btn-solve-json" class="btn">Solve in WebAssembly</button>
-            <button class="btn secondary" data-preset="qp">Preset: QP</button>
-            <button class="btn secondary" data-preset="socp">Preset: SOCP</button>
-            <button class="btn secondary" data-preset="exp">Preset: ExpCone</button>
+            <button id="btn-solve-custom" class="btn">Solve in WebAssembly</button>
+            <span id="customPresetRow" style="display:contents"></span>
           </div>
         </div>
 
@@ -434,7 +495,6 @@
         </div>
       </div>
 
-      <!-- Right Column: KPIs, Live Convergence Curve, KKT Certificate Audit & Telemetry -->
       <div>
         <div id="kpiGrid" class="kpi-grid"></div>
 
@@ -479,8 +539,61 @@
       </div>
     </div>
 
+    <!-- Dedicated Tab 5: Live Browser Wasm Benchmark Suite -->
+    <div id="benchView" class="hidden">
+      <div class="card">
+        <h2>
+          <span>Live Browser WebAssembly Benchmark Suite (All 7 Cones + Parametric MPC)</span>
+          <span id="benchProgressPill" class="pill">Ready · 10 problems</span>
+        </h2>
+        <p class="subtext">
+          Runs all 10 multi-cone benchmarks directly inside your browser's WebAssembly VM (1 warmup + repeated timed solves), checks exact objective parity against upstream Rust <code>Clarabel.rs v0.11.1</code>, and runs independent KKT certification on every problem. Click any completed row to inspect its convergence curve below.
+        </p>
+        <div class="btn-row" style="margin-bottom: 14px;">
+          <button id="btn-run-bench" class="btn">▶ Run All 10 Live Wasm Benchmarks</button>
+          <select id="ctrl-bench-repeats" style="width: auto;">
+            <option value="5">5 runs / problem (fast)</option>
+            <option value="12" selected>12 runs / problem (balanced)</option>
+            <option value="25">25 runs / problem (tight σ)</option>
+          </select>
+        </div>
+
+        <div id="benchChartWrap" class="chart-wrap"></div>
+        <div class="legend" style="margin-bottom: 6px;">
+          <span><i class="dot" style="background: var(--cyan)"></i>Live Browser Wasm (your machine, µs)</span>
+          <span><i class="dot" style="background: var(--emerald)"></i>Rust Clarabel.rs v0.11.1 Native Reference (Apple Silicon, µs)</span>
+        </div>
+
+        <div class="bench-table-scroll">
+          <table class="telemetry">
+            <thead>
+              <tr>
+                <th>Benchmark Problem</th>
+                <th>Cone Class</th>
+                <th>Size</th>
+                <th>Iters</th>
+                <th>Browser Wasm</th>
+                <th>Rust 0.11.1 Ref</th>
+                <th>|Δobj| vs Rust</th>
+                <th>KKT Audit</th>
+              </tr>
+            </thead>
+            <tbody id="benchTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="benchTraceCard" class="card hidden" style="margin-top: 16px;">
+        <h2>
+          <span id="benchTraceTitle">Selected Benchmark Convergence Curve</span>
+          <span id="benchTraceBadge" class="pill ok">—</span>
+        </h2>
+        <div id="benchTraceChartWrap" class="chart-wrap"></div>
+      </div>
+    </div>
+
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.2.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
       <span><a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">Source on GitHub</a></span>
     </footer>
   </div>
@@ -489,37 +602,222 @@
     import { loadClarabelWasm } from "./wasm_bridge.js";
 
     const ASSET_NAMES = ["US Equity", "Intl Equity", "Corp Bond", "Treasury", "Gold"];
-    const JSON_PRESETS = {
-      qp: {
-        P: { m: 2, n: 2, colptr: [0, 1, 3], rowval: [0, 0, 1], nzval: [4.0, 1.0, 2.0] },
-        q: [1.0, 1.0],
-        A: { m: 6, n: 2, colptr: [0, 4, 8], rowval: [0, 1, 3, 4, 0, 2, 3, 5], nzval: [-1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0] },
-        b: [-1.0, 0.0, 0.0, 1.0, 0.7, 0.7],
-        cones: [{ NonnegativeConeT: 6 }],
+
+    const CUSTOM_PRESETS = {
+      json: {
+        hint: "Edit any Clarabel.rs JSON problem (Zero / Nonneg / SOC / Exp / Power / GenPower / PSD) and solve live in WebAssembly.",
+        pill: "Clarabel JSON",
+        presets: [
+          {
+            label: "QP (3×3)",
+            content: JSON.stringify({
+              P: { m: 2, n: 2, colptr: [0, 1, 3], rowval: [0, 0, 1], nzval: [4.0, 1.0, 2.0] },
+              q: [1.0, 1.0],
+              A: { m: 6, n: 2, colptr: [0, 4, 8], rowval: [0, 1, 3, 4, 0, 2, 3, 5], nzval: [-1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0] },
+              b: [-1.0, 0.0, 0.0, 1.0, 0.7, 0.7],
+              cones: [{ NonnegativeConeT: 6 }],
+            }, null, 2),
+          },
+          {
+            label: "SOCP",
+            content: JSON.stringify({
+              P: { m: 2, n: 2, colptr: [0, 0, 1], rowval: [1], nzval: [2.0] },
+              q: [0.0, 0.0],
+              A: { m: 3, n: 2, colptr: [0, 1, 2], rowval: [1, 2], nzval: [-2.0, -1.0] },
+              b: [1.0, -2.0, -2.0],
+              cones: [{ SecondOrderConeT: 3 }],
+            }, null, 2),
+          },
+          {
+            label: "ExpCone",
+            content: JSON.stringify({
+              P: { m: 3, n: 3, colptr: [0, 0, 0, 0], rowval: [], nzval: [] },
+              q: [-1.0, 0.0, 0.0],
+              A: { m: 5, n: 3, colptr: [0, 1, 3, 5], rowval: [0, 1, 3, 2, 4], nzval: [-1.0, -1.0, 1.0, -1.0, 1.0] },
+              b: [0.0, 0.0, 0.0, 1.0, Math.exp(5.0)],
+              cones: ["ExponentialConeT", { ZeroConeT: 2 }],
+            }, null, 2),
+          },
+        ],
       },
-      socp: {
-        P: { m: 2, n: 2, colptr: [0, 0, 1], rowval: [1], nzval: [2.0] },
-        q: [0.0, 0.0],
-        A: { m: 3, n: 2, colptr: [0, 1, 2], rowval: [1, 2], nzval: [-2.0, -1.0] },
-        b: [1.0, -2.0, -2.0],
-        cones: [{ SecondOrderConeT: 3 }],
+      mps: {
+        hint: "Paste any standard Netlib/Maros-Meszaros MPS or QPS file (ROWS, COLUMNS, RHS, RANGES, BOUNDS, QUADOBJ/QMATRIX) — parsed & audited in pure MoonBit Wasm.",
+        pill: "MPS / QPS",
+        presets: [
+          {
+            label: "QPS (QUADOBJ)",
+            content: [
+              "* Canonical Clarabel Quadratic Program in QPS format (opt = 1.88)",
+              "NAME          CLARABEL_QP",
+              "ROWS",
+              " N  OBJ",
+              " E  SUM1",
+              "COLUMNS",
+              "    X1        OBJ        1.0       SUM1       1.0",
+              "    X2        OBJ        1.0       SUM1       1.0",
+              "RHS",
+              "    RHS1      SUM1       1.0",
+              "BOUNDS",
+              " UP BND1      X1         0.7",
+              " UP BND1      X2         0.7",
+              "QUADOBJ",
+              "    X1        X1         4.0",
+              "    X2        X1         1.0",
+              "    X2        X2         2.0",
+              "ENDATA",
+            ].join("\n"),
+          },
+          {
+            label: "Production LP (MAX)",
+            content: [
+              "* Multi-product profit maximization LP with RANGES & BOUNDS",
+              "NAME          PROD_PROFIT",
+              "OBJSENSE      MAX",
+              "ROWS",
+              " N  PROFIT",
+              " L  LABOR",
+              " L  MATERIAL",
+              " G  CONTRACT",
+              "COLUMNS",
+              "    WIDGET_A  PROFIT     40.0      LABOR      2.0",
+              "    WIDGET_A  MATERIAL   3.0       CONTRACT   1.0",
+              "    WIDGET_B  PROFIT     30.0      LABOR      1.0",
+              "    WIDGET_B  MATERIAL   2.0       CONTRACT   1.0",
+              "    WIDGET_C  PROFIT     55.0      LABOR      3.0",
+              "    WIDGET_C  MATERIAL   4.0",
+              "RHS",
+              "    CAP       LABOR      100.0     MATERIAL   140.0",
+              "    CAP       CONTRACT   25.0",
+              "BOUNDS",
+              " LO BND       WIDGET_A   5.0",
+              " UP BND       WIDGET_C   20.0",
+              "ENDATA",
+            ].join("\n"),
+          },
+          {
+            label: "QPS (QMATRIX)",
+            content: [
+              "* Portfolio-style 3-variable QP with full symmetric QMATRIX",
+              "NAME          QMAT_DEMO",
+              "ROWS",
+              " N  COST",
+              " E  BUDGET",
+              "COLUMNS",
+              "    W1        COST      -0.11      BUDGET     1.0",
+              "    W2        COST      -0.13      BUDGET     1.0",
+              "    W3        COST      -0.06      BUDGET     1.0",
+              "RHS",
+              "    R1        BUDGET     1.0",
+              "BOUNDS",
+              " UP B         W1         0.6",
+              " UP B         W2         0.6",
+              " UP B         W3         0.8",
+              "QMATRIX",
+              "    W1        W1         0.20",
+              "    W1        W2         0.06",
+              "    W2        W1         0.06",
+              "    W2        W2         0.28",
+              "    W3        W3         0.04",
+              "ENDATA",
+            ].join("\n"),
+          },
+        ],
       },
-      exp: {
-        P: { m: 3, n: 3, colptr: [0, 0, 0, 0], rowval: [], nzval: [] },
-        q: [-1.0, 0.0, 0.0],
-        A: { m: 5, n: 3, colptr: [0, 1, 3, 5], rowval: [0, 1, 3, 2, 4], nzval: [-1.0, -1.0, 1.0, -1.0, 1.0] },
-        b: [0.0, 0.0, 0.0, 1.0, Math.exp(5.0)],
-        cones: ["ExponentialConeT", { ZeroConeT: 2 }],
+      sdpa: {
+        hint: "Paste any SDPLIB sparse .dat-s Semidefinite Program (supporting both positive PSD blocks and negative diagonal LP blocks) — parsed & audited in pure MoonBit Wasm.",
+        pill: "SDPA .dat-s",
+        presets: [
+          {
+            label: "C5 Max-Cut SDP",
+            content: [
+              '" C5 Pentagon Max-Cut SDP (exact GW upper bound = 4.522542486)',
+              "5 = mDIM",
+              "1 = nBLOCK",
+              "5 = bLOCKsTRUCT",
+              "1.0 1.0 1.0 1.0 1.0",
+              "0 1 1 1 0.5",
+              "0 1 2 2 0.5",
+              "0 1 3 3 0.5",
+              "0 1 4 4 0.5",
+              "0 1 5 5 0.5",
+              "0 1 1 2 -0.25",
+              "0 1 2 3 -0.25",
+              "0 1 3 4 -0.25",
+              "0 1 4 5 -0.25",
+              "0 1 1 5 -0.25",
+              "1 1 1 1 1.0",
+              "2 1 2 2 1.0",
+              "3 1 3 3 1.0",
+              "4 1 4 4 1.0",
+              "5 1 5 5 1.0",
+            ].join("\n"),
+          },
+          {
+            label: "Mixed 3×3 PSD + LP",
+            content: [
+              '" Multi-block SDPLIB format: 3x3 PSD block + 2D linear block',
+              "2 = mDIM",
+              "2 = nBLOCK",
+              "{3, -2} = bLOCKsTRUCT",
+              "(2.0, 3.0)",
+              "0 1 1 1 1.0",
+              "0 1 1 2 0.5",
+              "0 1 2 2 1.0",
+              "0 1 2 3 0.5",
+              "0 1 3 3 1.0",
+              "0 2 1 1 0.5",
+              "0 2 2 2 0.25",
+              "1 1 1 1 1.0",
+              "1 1 2 2 1.0",
+              "1 1 3 3 1.0",
+              "1 2 1 1 1.0",
+              "2 1 1 2 1.0",
+              "2 1 2 3 1.0",
+              "2 2 2 2 1.0",
+            ].join("\n"),
+          },
+          {
+            label: "Max-Eigenvalue 2×2",
+            content: [
+              '" Minimize x1 s.t. x1*I - [[1,1],[1,1]] >= 0 (exact opt = 2.0)',
+              "1 = mDIM",
+              "1 = nBLOCK",
+              "2 = bLOCKsTRUCT",
+              "1.0",
+              "0 1 1 1 1.0",
+              "0 1 1 2 1.0",
+              "0 1 2 2 1.0",
+              "1 1 1 1 1.0",
+              "1 1 2 2 1.0",
+            ].join("\n"),
+          },
+        ],
       },
     };
 
+    const BENCH_CASES = [
+      "qp_3x3",
+      "sparse_lp_n200",
+      "socp_portfolio_10d",
+      "expcone_maxent_5",
+      "powercone_pnorm_10",
+      "genpower_pnorm_8",
+      "sdp_maxcut_6x6",
+      "sdp_mobius_8x8",
+      "parametric_frontier_10pt",
+      "mpc_12step",
+    ];
+
     let wasmSolver = null;
     let activeTab = "portfolio";
+    let customFmt = "json";
+    let benchResults = [];
 
     const $ = (id) => document.getElementById(id);
     const fmtSci = (v) => (v == null || !Number.isFinite(v) ? "—" : v === 0 ? "0" : v.toExponential(2));
     const fmtNum = (v, d = 4) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(d));
     const fmtPct = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : (v * 100).toFixed(d) + "%");
+    const fmtUs = (us) => (us >= 1000 ? (us / 1000).toFixed(2) + " ms" : us.toFixed(1) + " µs");
 
     function showError(msg) {
       const el = $("errorBanner");
@@ -544,14 +842,11 @@
         .join("");
     }
 
-    function renderConvergenceChart(trace) {
+    function buildConvergenceSvg(trace) {
       const W = 680, H = 250, padL = 52, padR = 16, padT = 16, padB = 30;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      if (!trace || trace.length === 0) {
-        $("convChartWrap").innerHTML = "";
-        return;
-      }
+      if (!trace || trace.length === 0) return "";
       const maxIter = Math.max(1, trace[trace.length - 1].iter);
       const clampLog = (v) => {
         if (v == null || !Number.isFinite(v) || v <= 1e-16) return -14;
@@ -574,7 +869,6 @@
         gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1d283f" stroke-width="1"/>`;
         gridSvg += `<text x="${padL - 8}" y="${y + 4}" fill="#94a3b8" font-size="10" font-family="monospace" text-anchor="end">1e${e}</text>`;
       }
-      // 1e-8 tolerance threshold guide
       const yTol = yOf(-8);
       gridSvg += `<line x1="${padL}" y1="${yTol}" x2="${W - padR}" y2="${yTol}" stroke="#34d399" stroke-opacity="0.35" stroke-dasharray="4 4"/>`;
 
@@ -594,13 +888,15 @@
           pathsSvg += `<circle cx="${xOf(row.iter).toFixed(1)}" cy="${yOf(clampLog(row[s.key])).toFixed(1)}" r="2.6" fill="${s.color}"/>`;
         }
       }
+      return `<svg class="chart" viewBox="0 0 ${W} ${H}">${gridSvg}${pathsSvg}</svg>`;
+    }
 
-      $("convChartWrap").innerHTML = `
-        <svg class="chart" viewBox="0 0 ${W} ${H}">
-          ${gridSvg}
-          ${pathsSvg}
-        </svg>`;
-
+    function renderConvergenceChart(trace) {
+      $("convChartWrap").innerHTML = buildConvergenceSvg(trace);
+      if (!trace || trace.length === 0) {
+        $("telemetryBody").innerHTML = "";
+        return;
+      }
       $("telemetryBody").innerHTML = trace
         .map(
           (r) => `
@@ -641,7 +937,6 @@
 
     function renderPortfolioVisuals(res) {
       $("domainTitle").textContent = "Optimal Asset Allocation & 12-Point Efficient Frontier";
-      // 1. Horizontal bar chart of asset weights
       const W = 400, H = 185, left = 84, right = 48, barH = 22, gap = 10;
       const bars = res.weights
         .map((w, i) => {
@@ -656,7 +951,6 @@
         .join("");
       $("domainChartWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
 
-      // 2. Efficient Frontier SVG curve
       const f = res.frontier || [];
       if (f.length > 1) {
         const fw = 400, fh = 175, pl = 48, pr = 16, pt = 18, pb = 28;
@@ -744,7 +1038,6 @@
             <text x="${(x + bw / 2).toFixed(1)}" y="${H - 10}" fill="#94a3b8" font-size="10" text-anchor="middle">x=${i + 1}</text>`;
         })
         .join("");
-      // Uniform reference line
       const uY = H - pb - (1 / n / maxP) * (H - pt - pb);
       $("domainChartWrap").innerHTML = `
         <svg class="chart" viewBox="0 0 ${W} ${H}">
@@ -755,17 +1048,143 @@
     }
 
     function renderCustomVisuals(res) {
-      $("domainTitle").textContent = "Primal Solution Vector x*";
-      $("domainSecondaryWrap").innerHTML = "";
       const xs = res.x || [];
-      const rows = xs
-        .map((v, i) => `<div class="audit-item"><span>x[${i}]</span>${fmtNum(v, 8)}</div>`)
+      const names = res.var_names || xs.map((_, i) => `x[${i}]`);
+      $("domainTitle").textContent =
+        res.scenario === "custom_mps"
+          ? `MPS/QPS Solution (${res.name} · ${res.sense})`
+          : res.scenario === "custom_sdpa"
+          ? `SDPA Primal Variables x* & Slack Block X₀`
+          : "Primal Solution Vector x*";
+
+      $("domainChartWrap").innerHTML = `<div class="audit-grid">${xs
+        .slice(0, 24)
+        .map((v, i) => `<div class="audit-item"><span>${names[i]}</span>${fmtNum(v, 7)}</div>`)
+        .join("")}</div>`;
+
+      if (res.scenario === "custom_sdpa" && res.slack_blocks && res.slack_blocks.length > 0) {
+        const blk0 = res.slack_blocks[0];
+        const d = blk0.length;
+        if (d <= 8) {
+          const cells = blk0
+            .flat()
+            .map((v) => `<div class="mat-cell">${v.toFixed(3)}</div>`)
+            .join("");
+          $("domainSecondaryWrap").innerHTML = `
+            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;">Block 1 Slack Matrix X = &sum;F_k x_k &minus; F_0 &succeq; 0 (${d}×${d})</div>
+            <div class="mat-grid" style="grid-template-columns: repeat(${d}, minmax(48px, 1fr));">${cells}</div>`;
+          return;
+        }
+      }
+      $("domainSecondaryWrap").innerHTML = "";
+    }
+
+    function renderCustomSubtab(fmt) {
+      customFmt = fmt;
+      const spec = CUSTOM_PRESETS[fmt];
+      $("customFormatPill").textContent = spec.pill;
+      $("customHint").textContent = spec.hint;
+      for (const sb of document.querySelectorAll(".subtab")) {
+        sb.classList.toggle("active", sb.dataset.fmt === fmt);
+      }
+      $("customPresetRow").innerHTML = spec.presets
+        .map((p, idx) => `<button class="btn secondary" data-cpreset="${idx}">${p.label}</button>`)
         .join("");
-      $("domainChartWrap").innerHTML = `<div class="audit-grid">${rows}</div>`;
+      for (const btn of $("customPresetRow").querySelectorAll("[data-cpreset]")) {
+        btn.addEventListener("click", () => {
+          $("ctrl-custom").value = spec.presets[parseInt(btn.dataset.cpreset, 10)].content;
+          runActiveScenario();
+        });
+      }
+      $("ctrl-custom").value = spec.presets[0].content;
+    }
+
+    function renderBenchChart(rows) {
+      if (!rows.length) {
+        $("benchChartWrap").innerHTML = "";
+        return;
+      }
+      const W = 940, left = 225, right = 95, rowH = 34, top = 16, bot = 16;
+      const H = top + rows.length * rowH + bot;
+      const maxUs = Math.max(100, ...rows.map((r) => Math.max(r.browserUs, r.rust_ref_us))) * 1.08;
+      const barW = W - left - right;
+      const svgRows = rows
+        .map((r, i) => {
+          const y = top + i * rowH;
+          const bwWasm = Math.max(2, (r.browserUs / maxUs) * barW);
+          const bwRust = Math.max(2, (r.rust_ref_us / maxUs) * barW);
+          return `
+            <text x="${left - 10}" y="${y + 15}" fill="#e5edf8" font-size="11.5" text-anchor="end">${r.label}</text>
+            <rect x="${left}" y="${y + 2}" width="${bwWasm.toFixed(1)}" height="11" rx="3" fill="#38bdf8"/>
+            <text x="${(left + bwWasm + 6).toFixed(1)}" y="${y + 11}" fill="#38bdf8" font-size="10" font-family="monospace">${fmtUs(r.browserUs)}</text>
+            <rect x="${left}" y="${y + 16}" width="${bwRust.toFixed(1)}" height="9" rx="3" fill="#34d399" fill-opacity="0.85"/>
+            <text x="${(left + bwRust + 6).toFixed(1)}" y="${y + 24}" fill="#34d399" font-size="9.5" font-family="monospace">${fmtUs(r.rust_ref_us)} Rust</text>`;
+        })
+        .join("");
+      $("benchChartWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${svgRows}</svg>`;
+    }
+
+    async function runBenchmarkSuite() {
+      if (!wasmSolver) return;
+      const btn = $("btn-run-bench");
+      btn.disabled = true;
+      benchResults = [];
+      $("benchTableBody").innerHTML = "";
+      $("benchTraceCard").classList.add("hidden");
+      const repeats = parseInt($("ctrl-bench-repeats").value, 10) || 12;
+
+      for (let i = 0; i < BENCH_CASES.length; i++) {
+        const cid = BENCH_CASES[i];
+        $("benchProgressPill").textContent = `Running ${i + 1} / ${BENCH_CASES.length}: ${cid}…`;
+        $("benchProgressPill").className = "pill warn";
+        await new Promise((r) => setTimeout(r, 12));
+
+        const res = wasmSolver.solve({ scenario: "bench_case", case_id: cid, repeats });
+        if (!res.ok) {
+          showError(`Benchmark ${cid} failed: ${res.error}`);
+          break;
+        }
+        // Use high-resolution internal Wasm solve_time mean if available, else wall_ms / repeats
+        const browserUs =
+          res.mean_solve_us && res.mean_solve_us > 0
+            ? res.mean_solve_us
+            : (res.wall_ms * 1000.0) / Math.max(1, res.repeats);
+        const deltaObj = Math.abs(res.obj_val - res.rust_ref_obj);
+        const rowObj = { ...res, browserUs, deltaObj };
+        benchResults.push(rowObj);
+
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.innerHTML = `
+          <td>${res.label}</td>
+          <td>${res.cone_class}</td>
+          <td>${res.size}</td>
+          <td>${res.iterations}</td>
+          <td style="color:var(--cyan);font-weight:700">${fmtUs(browserUs)}</td>
+          <td style="color:var(--emerald)">${fmtUs(res.rust_ref_us)}</td>
+          <td>${fmtSci(deltaObj)}</td>
+          <td style="color:${res.is_certified ? "var(--emerald)" : "var(--rose)"}">${res.is_certified ? "CERTIFIED" : "CHECK"}</td>`;
+        tr.addEventListener("click", () => {
+          if (rowObj.telemetry && rowObj.telemetry.length > 0) {
+            $("benchTraceCard").classList.remove("hidden");
+            $("benchTraceTitle").textContent = `Convergence Trace — ${rowObj.label}`;
+            $("benchTraceBadge").textContent = `${rowObj.iterations} iters · ${fmtUs(rowObj.browserUs)} Wasm`;
+            $("benchTraceChartWrap").innerHTML = buildConvergenceSvg(rowObj.telemetry);
+          }
+        });
+        $("benchTableBody").appendChild(tr);
+        renderBenchChart(benchResults);
+      }
+      const allCert = benchResults.length === BENCH_CASES.length && benchResults.every((r) => r.is_certified);
+      $("benchProgressPill").textContent = allCert
+        ? `Done · 10 / 10 CERTIFIED in Browser Wasm`
+        : `Completed ${benchResults.length} / ${BENCH_CASES.length}`;
+      $("benchProgressPill").className = "pill " + (allCert ? "ok" : "warn");
+      btn.disabled = false;
     }
 
     function runActiveScenario() {
-      if (!wasmSolver) return;
+      if (!wasmSolver || activeTab === "benchmarks") return;
       showError("");
       let req;
       if (activeTab === "portfolio") {
@@ -804,8 +1223,12 @@
         $("val-nstates").textContent = String(nStates);
         $("val-mean").textContent = targetMean.toFixed(2);
         req = { scenario: "maxent", n_states: nStates, target_mean: targetMean };
+      } else if (customFmt === "mps") {
+        req = { scenario: "custom_mps", problem_mps: $("ctrl-custom").value };
+      } else if (customFmt === "sdpa") {
+        req = { scenario: "custom_sdpa", problem_sdpa: $("ctrl-custom").value };
       } else {
-        req = { scenario: "custom_json", problem_json: $("ctrl-json").value };
+        req = { scenario: "custom_json", problem_json: $("ctrl-custom").value };
       }
 
       const res = wasmSolver.solve(req);
@@ -819,7 +1242,7 @@
       if (activeTab === "portfolio") {
         renderKpis([
           { label: "Status", value: res.status, cls: "accent" },
-          { label: "Wasm Time (incl. 12-pt frontier)", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
+          { label: "Wasm Time (12-pt frontier)", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
           { label: "Expected Return", value: fmtPct(res.expected_return, 2), cls: "accent" },
           { label: "Portfolio Volatility", value: fmtPct(res.volatility, 2) },
           { label: "Sharpe Ratio", value: fmtNum(res.sharpe_ratio, 3), cls: "cyan" },
@@ -846,13 +1269,33 @@
           { label: "IPM Iterations", value: String(res.iterations) },
         ]);
         renderMaxEntVisuals(res);
+      } else if (res.scenario === "custom_mps") {
+        renderKpis([
+          { label: "Status", value: res.status, cls: "accent" },
+          { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
+          { label: `True Obj (${res.sense})`, value: fmtNum(res.true_obj, 6), cls: "accent" },
+          { label: "Size (n, m)", value: `(${res.n_vars}, ${res.n_constraints})` },
+          { label: "r_prim / r_dual", value: fmtSci(res.r_prim) },
+          { label: "IPM Iterations", value: String(res.iterations) },
+        ]);
+        renderCustomVisuals(res);
+      } else if (res.scenario === "custom_sdpa") {
+        renderKpis([
+          { label: "Status", value: res.status, cls: "accent" },
+          { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
+          { label: "Primal Objective", value: fmtNum(res.obj_val, 6), cls: "accent" },
+          { label: "Blocks", value: `[${res.block_struct.join(", ")}]` },
+          { label: "r_prim / r_dual", value: fmtSci(res.r_prim) },
+          { label: "IPM Iterations", value: String(res.iterations) },
+        ]);
+        renderCustomVisuals(res);
       } else {
         renderKpis([
           { label: "Status", value: res.status, cls: "accent" },
           { label: "Wasm Solve Time", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
           { label: "Primal Objective", value: fmtNum(res.obj_val, 6), cls: "accent" },
           { label: "Dual Objective", value: fmtNum(res.obj_val_dual, 6) },
-          { label: "r_prim / r_dual", value: `${fmtSci(res.r_prim)}` },
+          { label: "r_prim / r_dual", value: fmtSci(res.r_prim) },
           { label: "IPM Iterations", value: String(res.iterations) },
         ]);
         renderCustomVisuals(res);
@@ -862,14 +1305,29 @@
       renderAudit(res.certificate || null);
     }
 
-    // Wire tabs
+    // Wire top-level tabs
     for (const btn of document.querySelectorAll(".tab")) {
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;
         for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b === btn);
-        for (const id of ["portfolio", "maxcut", "maxent", "custom_json"]) {
-          $("panel-" + id).classList.toggle("hidden", id !== activeTab);
+        const isBench = activeTab === "benchmarks";
+        $("workbenchView").classList.toggle("hidden", isBench);
+        $("benchView").classList.toggle("hidden", !isBench);
+        if (!isBench) {
+          for (const id of ["portfolio", "maxcut", "maxent", "custom"]) {
+            $("panel-" + id).classList.toggle("hidden", id !== activeTab);
+          }
+          runActiveScenario();
+        } else if (benchResults.length === 0) {
+          runBenchmarkSuite();
         }
+      });
+    }
+
+    // Wire Custom Studio format sub-tabs
+    for (const sb of document.querySelectorAll(".subtab")) {
+      sb.addEventListener("click", () => {
+        renderCustomSubtab(sb.dataset.fmt);
         runActiveScenario();
       });
     }
@@ -880,21 +1338,15 @@
       $(id).addEventListener("change", runActiveScenario);
     }
 
-    // Wire custom JSON controls
-    $("ctrl-json").value = JSON.stringify(JSON_PRESETS.qp, null, 2);
-    $("btn-solve-json").addEventListener("click", runActiveScenario);
-    for (const pb of document.querySelectorAll("[data-preset]")) {
-      pb.addEventListener("click", () => {
-        $("ctrl-json").value = JSON.stringify(JSON_PRESETS[pb.dataset.preset], null, 2);
-        runActiveScenario();
-      });
-    }
+    $("btn-solve-custom").addEventListener("click", runActiveScenario);
+    $("btn-run-bench").addEventListener("click", runBenchmarkSuite);
+    renderCustomSubtab("json");
 
     // Boot WebAssembly engine
     try {
       wasmSolver = await loadClarabelWasm("./clarabel_demo.wasm");
       const kb = (wasmSolver.binaryBytes / 1024).toFixed(1);
-      $("wasmStatusPill").textContent = `Wasm Ready · ${kb} KB (${wasmSolver.loadMs.toFixed(1)} ms)`;
+      $("wasmStatusPill").textContent = `Wasm v${wasmSolver.wasmVersion} Ready · ${kb} KB (${wasmSolver.loadMs.toFixed(1)} ms)`;
       $("wasmStatusPill").className = "pill ok";
       runActiveScenario();
     } catch (err) {

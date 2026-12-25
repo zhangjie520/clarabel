@@ -15,7 +15,7 @@ function assert(cond, msg) {
 }
 
 const solver = await instantiateClarabelWasm(wasmBytes);
-assert(solver.wasmVersion === 1, `unexpected wasmVersion ${solver.wasmVersion}`);
+assert(solver.wasmVersion === 2, `unexpected wasmVersion ${solver.wasmVersion}`);
 
 // 1. Portfolio SOCP + 12-point frontier
 const pRes = solver.solve({
@@ -69,8 +69,85 @@ assert(cRes.ok === true && cRes.status === "Solved", `custom json solved: ${cRes
 assert(Math.abs(cRes.obj_val - 1.88) <= 1e-6, `custom obj ${cRes.obj_val}`);
 assert(cRes.telemetry.length >= 2, "custom telemetry");
 
+// 5. Custom MPS / QPS parser & solver
+const sampleQps = [
+  "NAME CLARABEL_QP",
+  "ROWS",
+  " N OBJ",
+  " E SUM1",
+  "COLUMNS",
+  " X1 OBJ 1.0 SUM1 1.0",
+  " X2 OBJ 1.0 SUM1 1.0",
+  "RHS",
+  " B SUM1 1.0",
+  "BOUNDS",
+  " UP BND X1 0.7",
+  " UP BND X2 0.7",
+  "QUADOBJ",
+  " X1 X1 4.0",
+  " X2 X1 1.0",
+  " X2 X2 2.0",
+  "ENDATA",
+].join("\n");
+const mpsRes = solver.solve({ scenario: "custom_mps", problem_mps: sampleQps });
+assert(mpsRes.ok === true && mpsRes.status === "Solved", `custom mps solved: ${mpsRes.error || mpsRes.status}`);
+assert(mpsRes.certificate.is_certified === true, "custom mps certified");
+assert(Math.abs(mpsRes.true_obj - 1.88) <= 1e-6, `custom mps obj ${mpsRes.true_obj}`);
+
+// 6. Custom SDPA .dat-s parser & solver (C5 Max-Cut SDP)
+const sampleSdpa = [
+  '" C5 Max-Cut SDP',
+  "5 = mDIM",
+  "1 = nBLOCK",
+  "5 = bLOCKsTRUCT",
+  "1.0 1.0 1.0 1.0 1.0",
+  "0 1 1 1 0.5",
+  "0 1 2 2 0.5",
+  "0 1 3 3 0.5",
+  "0 1 4 4 0.5",
+  "0 1 5 5 0.5",
+  "0 1 1 2 -0.25",
+  "0 1 2 3 -0.25",
+  "0 1 3 4 -0.25",
+  "0 1 4 5 -0.25",
+  "0 1 1 5 -0.25",
+  "1 1 1 1 1.0",
+  "2 1 2 2 1.0",
+  "3 1 3 3 1.0",
+  "4 1 4 4 1.0",
+  "5 1 5 5 1.0",
+].join("\n");
+const sdpaRes = solver.solve({ scenario: "custom_sdpa", problem_sdpa: sampleSdpa });
+assert(sdpaRes.ok === true && sdpaRes.status === "Solved", `custom sdpa solved: ${sdpaRes.error || sdpaRes.status}`);
+assert(sdpaRes.certificate.is_certified === true, "custom sdpa certified");
+assert(Math.abs(sdpaRes.obj_val - 4.522542486) <= 1e-5, `custom sdpa obj ${sdpaRes.obj_val}`);
+assert(sdpaRes.slack_blocks.length === 1 && sdpaRes.slack_blocks[0].length === 5, "custom sdpa 5x5 block");
+
+// 7. All 10 Live Wasm Benchmark Suite cases
+const benchIds = [
+  "qp_3x3",
+  "sparse_lp_n200",
+  "socp_portfolio_10d",
+  "expcone_maxent_5",
+  "powercone_pnorm_10",
+  "genpower_pnorm_8",
+  "sdp_maxcut_6x6",
+  "sdp_mobius_8x8",
+  "parametric_frontier_10pt",
+  "mpc_12step",
+];
+let benchTotalMs = 0;
+for (const cid of benchIds) {
+  const bRes = solver.solve({ scenario: "bench_case", case_id: cid, repeats: 2 });
+  assert(bRes.ok === true && bRes.status === "Solved", `bench ${cid} solved: ${bRes.error || bRes.status}`);
+  assert(bRes.is_certified === true, `bench ${cid} certified`);
+  assert(Math.abs(bRes.obj_val - bRes.rust_ref_obj) <= 1e-5, `bench ${cid} obj parity: ${bRes.obj_val} vs ${bRes.rust_ref_obj}`);
+  benchTotalMs += bRes.wall_ms;
+}
+
 console.log(
-  `[WASM DEMO E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
+  `[WASM DEMO v2 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
     `portfolio=${pRes.wall_ms.toFixed(2)}ms maxcut_c5=${mC5.wall_ms.toFixed(2)}ms ` +
-    `maxcut_8=${m8.wall_ms.toFixed(2)}ms maxent=${eRes.wall_ms.toFixed(2)}ms custom=${cRes.wall_ms.toFixed(2)}ms`
+    `mps=${mpsRes.wall_ms.toFixed(2)}ms sdpa=${sdpaRes.wall_ms.toFixed(2)}ms ` +
+    `bench10_2x=${benchTotalMs.toFixed(2)}ms`
 );
