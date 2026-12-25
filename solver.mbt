@@ -129,6 +129,20 @@ pub fn DefaultSolver::new(
   let info = DefaultInfo::new()
   let solution = DefaultSolution::new(a.ncols(), a.nrows())
   let data = DefaultProblemData::new(p, q, a, b, cones, settings_copy)
+  // Guard against 32-bit Int overflow in bm*bm (occurs at dim >= 305) and multi-GB
+  // dense PSD Hessian allocation for undecomposable high-treewidth PSD blocks.
+  for cone in data.cones {
+    match cone {
+      PSDTriangleConeT(dim) =>
+        if dim > 256 {
+          let svec_dim = dim.to_int64() * (dim.to_int64() + 1L) / 2L
+          raise SolverError::BadInputData(
+            "Post-chordal PSD block dimension \{dim} (svec=\{svec_dim}) exceeds dense single-block Hessian limit (dim <= 256)",
+          )
+        }
+      _ => ()
+    }
+  }
   let composite_cones = CompositeCone::new(data.cones[:])
   if composite_cones.numel != data.m {
     raise SolverError::BadInputData(
