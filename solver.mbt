@@ -137,13 +137,16 @@ pub fn DefaultSolver::new(
         if dim > 256 {
           let svec_dim = dim.to_int64() * (dim.to_int64() + 1L) / 2L
           raise SolverError::BadInputData(
-            "Post-chordal PSD block dimension \{dim} (svec=\{svec_dim}) exceeds dense single-block Hessian limit (dim <= 256)",
+            "SIZE_GUARD: Post-chordal PSD block dimension \{dim} (svec=\{svec_dim}) exceeds dense single-block capability limit (dim <= 256)",
           )
         }
       _ => ()
     }
   }
-  let composite_cones = CompositeCone::new(data.cones[:])
+  let composite_cones = CompositeCone::new_with_settings(
+    data.cones[:],
+    settings_copy,
+  )
   if composite_cones.numel != data.m {
     raise SolverError::BadInputData(
       "Internal cone dimension mismatch after presolve",

@@ -559,6 +559,9 @@ def verify_external(
         return {
             "verdict": "FAIL",
             "reason": "Non-finite iterate",
+            "kkt_pass": False,
+            "dimacs_1e6_pass": False,
+            "both_pass": False,
             "x_inf": float("inf"),
             "r_p_raw": float("inf"),
             "r_d_raw": float("inf"),
@@ -588,24 +591,85 @@ def verify_external(
     z_inf = float(np.max(np.abs(z))) if len(z) else 0.0
     x_inf = float(np.max(np.abs(x))) if len(x) else 0.0
 
-    # Farkas PrimalInfeasible
+    # Farkas PrimalInfeasible — unified scale normalization z_hat = z / (-b^T z)
+    # Prevents tiny-scale fake certificates (e.g. z = -1e-8 on a feasible LP) from passing.
     if status in ("PrimalInfeasible", "AlmostPrimalInfeasible"):
-        atz = A.T @ z
         bz = float(np.dot(b, z))
-        atz_inf = float(np.max(np.abs(atz))) if len(atz) else 0.0
-        infeas_rel = atz_inf / (-bz) if bz < 0.0 else float("inf")
-        cd_rel = cone_d_raw / max(1.0, z_inf)
-        max_rel = max(infeas_rel, cd_rel)
-        verdict = "PASS" if (bz < 0.0 and max_rel <= tol_pass) else ("REDUCED" if (bz < 0.0 and max_rel <= tol_reduced) else "FAIL")
+        delta = -bz
+        if (not math.isfinite(delta)) or delta < 1e-300:
+            return {
+                "verdict": "FAIL",
+                "reason": "farkas_invalid_denominator",
+                "kkt_pass": False,
+                "dimacs_1e6_pass": False,
+                "both_pass": False,
+                "x_inf": x_inf,
+                "r_p_raw": float("nan"),
+                "r_d_raw": float("inf"),
+                "gap_raw": float("nan"),
+                "comp_raw": 0.0,
+                "cone_p_raw": 0.0,
+                "cone_d_raw": float("inf"),
+                "r_p_rel": float("nan"),
+                "r_d_rel": float("inf"),
+                "gap_rel": float("nan"),
+                "comp_rel": 0.0,
+                "max_rel": float("inf"),
+                "dimacs_rel": float("inf"),
+            }
+        z_hat = z / delta
+        if not bool(np.all(np.isfinite(z_hat))):
+            return {
+                "verdict": "FAIL",
+                "reason": "farkas_norm_overflow",
+                "kkt_pass": False,
+                "dimacs_1e6_pass": False,
+                "both_pass": False,
+                "x_inf": x_inf,
+                "r_p_raw": float("nan"),
+                "r_d_raw": float("inf"),
+                "gap_raw": float("nan"),
+                "comp_raw": 0.0,
+                "cone_p_raw": 0.0,
+                "cone_d_raw": float("inf"),
+                "r_p_rel": float("nan"),
+                "r_d_rel": float("inf"),
+                "gap_rel": float("nan"),
+                "comp_rel": 0.0,
+                "max_rel": float("inf"),
+                "dimacs_rel": float("inf"),
+            }
+        atz_hat = A.T @ z_hat
+        infeas_rel = float(np.max(np.abs(atz_hat))) if len(atz_hat) else 0.0
+        cone_d_hat = 0.0
+        off_f = 0
+        for ctype, param in cones:
+            cdim = _cone_dim(ctype, param)
+            cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat[off_f : off_f + cdim], True))
+            off_f += cdim
+        max_rel = max(infeas_rel, cone_d_hat)
+        if not math.isfinite(max_rel):
+            verdict, reason = "FAIL", "farkas_nonfinite"
+        elif status == "PrimalInfeasible" and max_rel <= tol_pass:
+            verdict, reason = "PASS", "farkas_primal_certified"
+        elif max_rel <= tol_reduced:
+            verdict, reason = "REDUCED", "farkas_reduced"
+        else:
+            verdict, reason = "FAIL", "farkas_rejected"
+        is_p = verdict == "PASS"
         return {
             "verdict": verdict,
+            "reason": reason,
+            "kkt_pass": is_p,
+            "dimacs_1e6_pass": is_p,
+            "both_pass": is_p,
             "x_inf": x_inf,
             "r_p_raw": float("nan"),
-            "r_d_raw": atz_inf,
+            "r_d_raw": infeas_rel,
             "gap_raw": float("nan"),
             "comp_raw": 0.0,
             "cone_p_raw": 0.0,
-            "cone_d_raw": cone_d_raw,
+            "cone_d_raw": cone_d_hat,
             "r_p_rel": float("nan"),
             "r_d_rel": infeas_rel,
             "gap_rel": float("nan"),
@@ -614,25 +678,87 @@ def verify_external(
             "dimacs_rel": max_rel,
         }
 
-    # Farkas DualInfeasible
+    # Farkas DualInfeasible — unified scale normalization (x_hat, s_hat) = (x, s) / (-q^T x)
     if status in ("DualInfeasible", "AlmostDualInfeasible"):
-        px = P_sym @ x
-        ax_s = A @ x + s
         qx = float(np.dot(q, x))
-        px_inf = float(np.max(np.abs(px))) if len(px) else 0.0
-        axs_inf = float(np.max(np.abs(ax_s))) if len(ax_s) else 0.0
-        infeas_rel = max(px_inf, axs_inf) / (-qx) if qx < 0.0 else float("inf")
-        cp_rel = cone_p_raw / max(1.0, s_inf)
-        max_rel = max(infeas_rel, cp_rel)
-        verdict = "PASS" if (qx < 0.0 and max_rel <= tol_pass) else ("REDUCED" if (qx < 0.0 and max_rel <= tol_reduced) else "FAIL")
+        delta = -qx
+        if (not math.isfinite(delta)) or delta < 1e-300:
+            return {
+                "verdict": "FAIL",
+                "reason": "farkas_invalid_denominator",
+                "kkt_pass": False,
+                "dimacs_1e6_pass": False,
+                "both_pass": False,
+                "x_inf": x_inf,
+                "r_p_raw": float("inf"),
+                "r_d_raw": float("inf"),
+                "gap_raw": float("nan"),
+                "comp_raw": 0.0,
+                "cone_p_raw": float("inf"),
+                "cone_d_raw": 0.0,
+                "r_p_rel": float("inf"),
+                "r_d_rel": float("inf"),
+                "gap_rel": float("nan"),
+                "comp_rel": 0.0,
+                "max_rel": float("inf"),
+                "dimacs_rel": float("inf"),
+            }
+        x_hat = x / delta
+        s_hat = s / delta
+        if (not bool(np.all(np.isfinite(x_hat)))) or (not bool(np.all(np.isfinite(s_hat)))):
+            return {
+                "verdict": "FAIL",
+                "reason": "farkas_norm_overflow",
+                "kkt_pass": False,
+                "dimacs_1e6_pass": False,
+                "both_pass": False,
+                "x_inf": x_inf,
+                "r_p_raw": float("inf"),
+                "r_d_raw": float("inf"),
+                "gap_raw": float("nan"),
+                "comp_raw": 0.0,
+                "cone_p_raw": float("inf"),
+                "cone_d_raw": 0.0,
+                "r_p_rel": float("inf"),
+                "r_d_rel": float("inf"),
+                "gap_rel": float("nan"),
+                "comp_rel": 0.0,
+                "max_rel": float("inf"),
+                "dimacs_rel": float("inf"),
+            }
+        px_hat = P_sym @ x_hat
+        axs_hat = A @ x_hat + s_hat
+        px_inf = float(np.max(np.abs(px_hat))) if len(px_hat) else 0.0
+        axs_inf = float(np.max(np.abs(axs_hat))) if len(axs_hat) else 0.0
+        infeas_rel = max(px_inf, axs_inf)
+        cone_p_hat = 0.0
+        off_f = 0
+        for ctype, param in cones:
+            cdim = _cone_dim(ctype, param)
+            cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat[off_f : off_f + cdim], False))
+            off_f += cdim
+        max_rel = max(infeas_rel, cone_p_hat)
+        if not math.isfinite(max_rel):
+            verdict, reason = "FAIL", "farkas_nonfinite"
+        elif status == "DualInfeasible" and max_rel <= tol_pass:
+            verdict, reason = "PASS", "farkas_dual_certified"
+        elif max_rel <= tol_reduced:
+            verdict, reason = "REDUCED", "farkas_reduced"
+        else:
+            verdict, reason = "FAIL", "farkas_rejected"
+        is_p = verdict == "PASS"
         return {
             "verdict": verdict,
+            "reason": reason,
+            "kkt_pass": is_p,
+            "dimacs_1e6_pass": is_p,
+            "both_pass": is_p,
             "x_inf": x_inf,
             "r_p_raw": axs_inf,
             "r_d_raw": px_inf,
             "gap_raw": float("nan"),
             "comp_raw": 0.0,
-            "cone_p_raw": cone_p_raw,
+            "cone_p_raw": cone_p_hat,
             "cone_d_raw": 0.0,
             "r_p_rel": infeas_rel,
             "r_d_rel": infeas_rel,
@@ -687,22 +813,49 @@ def verify_external(
     dimacs_cone = max(cone_p_raw / (1.0 + b_l2), cone_d_raw / (1.0 + q_l2))
     dimacs_rel = max(dimacs_p, dimacs_d, dimacs_g, dimacs_c, dimacs_cone)
 
-    # Strict monotonic verdict (CERT_DEFINITION.md)
+    # Strict mutually exclusive priority verdict (CERT_DEFINITION.md v0.9.0):
+    # Priority 1: Non-finite already returned FAIL above.
+    # Priority 2: Variable scale exceeds audit ceiling -> LARGE_SCALE_UNVERIFIED
+    #             (audit boundary, NOT a universal claim of mathematical unattained infimum).
+    # Priority 3: Solved + max_rel <= tol_pass + raw cone viol <= tol_pass -> PASS.
+    # Priority 4: Solved/AlmostSolved + reduced residual & raw cone viol <= tol_reduced -> REDUCED.
+    # Priority 5: Everything else -> FAIL (with explicit reason).
+    cone_raw_max = max(cone_p_raw, cone_d_raw)
     if x_inf >= x_bound_limit:
-        verdict = "UNATT_INF"
-    elif status == "Solved" and max_rel <= tol_pass and max(cone_p_raw, cone_d_raw) <= tol_pass:
-        verdict = "PASS"
+        verdict, reason = "LARGE_SCALE_UNVERIFIED", "x_inf_exceeds_audit_ceiling"
+    elif status == "Solved" and max_rel <= tol_pass and cone_raw_max <= tol_pass:
+        verdict, reason = "PASS", "kkt_and_cone_certified"
     elif (
         status in ("Solved", "AlmostSolved")
-        and ((max_rel <= tol_reduced) or (status == "AlmostSolved" and max_rel <= 1e-3))
-        and max(cone_p_rel, cone_d_rel) <= tol_reduced
+        and cone_raw_max <= tol_reduced
+        and ((status == "Solved" and max_rel <= tol_reduced) or (status == "AlmostSolved" and max_rel <= 1e-3))
     ):
-        verdict = "REDUCED"
+        verdict, reason = "REDUCED", "reduced_tolerance_bounded"
     else:
+        if status not in ("Solved", "AlmostSolved"):
+            reason = f"solver_status_{status}"
+        elif cone_raw_max > tol_reduced:
+            reason = "cone_violation_exceeded"
+        else:
+            reason = "residual_exceeded"
         verdict = "FAIL"
+
+    kkt_pass = verdict == "PASS"
+    dimacs_1e6_pass = bool(
+        status == "Solved"
+        and x_inf < x_bound_limit
+        and math.isfinite(dimacs_rel)
+        and dimacs_rel <= tol_pass
+        and cone_raw_max <= tol_pass
+    )
+    both_pass = bool(kkt_pass and dimacs_1e6_pass)
 
     return {
         "verdict": verdict,
+        "reason": reason,
+        "kkt_pass": kkt_pass,
+        "dimacs_1e6_pass": dimacs_1e6_pass,
+        "both_pass": both_pass,
         "primal_obj": p_obj,
         "dual_obj": d_obj,
         "x_inf": x_inf,

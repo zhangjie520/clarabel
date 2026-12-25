@@ -245,8 +245,8 @@ fn main {{
                 out["ext"] = extv.verify_external(prob["P_sym"], prob["q"], prob["A"], prob["b"], prob["cones"], x, s, z, out["status"])
             elif ln.startswith("ERR|"):
                 msg = ln[4:]
-                if "exceeds dense single-block Hessian limit" in msg:
-                    return {"status": "MEM_LIMIT", "verdict": "MEM_LIMIT", "ms": round((time.perf_counter() - t0) * 1000.0, 2), "err": msg}
+                if "SIZE_GUARD" in msg or "exceeds dense single-block" in msg:
+                    return {"status": "SIZE_GUARD", "verdict": "SIZE_GUARD", "ms": round((time.perf_counter() - t0) * 1000.0, 2), "err": msg}
                 return {"status": "PARSE_ERR", "verdict": "PARSE_ERR", "ms": round((time.perf_counter() - t0) * 1000.0, 2), "err": msg}
         if out.get("status") == "MaxTime":
             out["verdict"] = "TIMEOUT"

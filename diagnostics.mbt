@@ -396,72 +396,176 @@ pub fn verify_solution(
     row_ptr += nv
   }
 
-  // Handle infeasibility statuses via Farkas certificate checks
+  // Handle infeasibility statuses via scale-normalized Farkas certificate checks.
+  // Normalizing by delta = -b^T z (or -q^T x) prevents tiny-scale fake certificates
+  // (e.g. z = -1e-8 on a feasible LP) from slipping under an unscaled cone tolerance.
   match sol.status {
     PrimalInfeasible | AlmostPrimalInfeasible => {
-      // Certificate: z in K*, b^T z < 0, A^T z == 0
-      let atz = Array::make(n, 0.0)
-      a.gemv_t(atz, sol.z[:], 1.0, 0.0)
+      // Certificate: z_hat = z / (-b^T z) satisfies b^T z_hat == -1, A^T z_hat == 0, z_hat in K*
       let mut bz = 0.0
       for i in 0..<m {
         if !(eliminated[i] && sol.z[i] == 0.0) {
           bz += b[i] * sol.z[i]
         }
       }
-      let atz_inf = vec_norm_inf(atz[:])
-      let infeas_res = if bz < 0.0 && bz.is_finite() {
-        atz_inf / -bz
-      } else {
-        @double.infinity
+      let delta = -bz
+      let can_norm = delta.is_finite() &&
+        delta >= 1.0e-300 &&
+        vec_all_finite(sol.z[:])
+      if !can_norm {
+        return {
+          status: sol.status,
+          primal_obj: @double.not_a_number,
+          dual_obj: @double.not_a_number,
+          primal_residual_inf: @double.not_a_number,
+          dual_residual_inf: @double.infinity,
+          primal_residual_rel: @double.not_a_number,
+          dual_residual_rel: @double.infinity,
+          complementarity_abs: 0.0,
+          duality_gap_abs: @double.not_a_number,
+          duality_gap_rel: @double.not_a_number,
+          max_primal_cone_violation: 0.0,
+          max_dual_cone_violation: @double.infinity,
+          infeasibility_residual: @double.infinity,
+          cone_reports,
+          is_certified: false,
+        }
       }
-      let certified = bz < 0.0 &&
-        bz.is_finite() &&
+      let inv_delta = 1.0 / delta
+      let z_hat = Array::makei(m, fn(i) { sol.z[i] * inv_delta })
+      if !vec_all_finite(z_hat[:]) {
+        return {
+          status: sol.status,
+          primal_obj: @double.not_a_number,
+          dual_obj: @double.not_a_number,
+          primal_residual_inf: @double.not_a_number,
+          dual_residual_inf: @double.infinity,
+          primal_residual_rel: @double.not_a_number,
+          dual_residual_rel: @double.infinity,
+          complementarity_abs: 0.0,
+          duality_gap_abs: @double.not_a_number,
+          duality_gap_rel: @double.not_a_number,
+          max_primal_cone_violation: 0.0,
+          max_dual_cone_violation: @double.infinity,
+          infeasibility_residual: @double.infinity,
+          cone_reports,
+          is_certified: false,
+        }
+      }
+      let atz_hat = Array::make(n, 0.0)
+      a.gemv_t(atz_hat, z_hat[:], 1.0, 0.0)
+      let infeas_res = vec_norm_inf(atz_hat[:])
+      let mut max_d_viol_hat = 0.0
+      let mut rptr = 0
+      for cone in cones {
+        let nv = cone.nvars()
+        let dv_hat = cone_dual_violation(cone, z_hat[rptr:rptr + nv])
+        if dv_hat > max_d_viol_hat {
+          max_d_viol_hat = dv_hat
+        }
+        rptr += nv
+      }
+      let certified = infeas_res.is_finite() &&
+        max_d_viol_hat.is_finite() &&
         infeas_res <= tol &&
-        max_d_viol <= tol
+        max_d_viol_hat <= tol
       return {
         status: sol.status,
         primal_obj: @double.not_a_number,
         dual_obj: @double.not_a_number,
         primal_residual_inf: @double.not_a_number,
-        dual_residual_inf: atz_inf,
+        dual_residual_inf: infeas_res,
         primal_residual_rel: @double.not_a_number,
         dual_residual_rel: infeas_res,
         complementarity_abs: 0.0,
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
         max_primal_cone_violation: 0.0,
-        max_dual_cone_violation: max_d_viol,
+        max_dual_cone_violation: max_d_viol_hat,
         infeasibility_residual: infeas_res,
         cone_reports,
         is_certified: certified,
       }
     }
     DualInfeasible | AlmostDualInfeasible => {
-      // Certificate: s in K, q^T x < 0, P x == 0, A x + s == 0
-      let px = Array::make(n, 0.0)
-      p_triu.symv(px, sol.x[:], 1.0, 0.0)
-      let ax = Array::make(m, 0.0)
-      a.gemv(ax, sol.x[:], 1.0, 0.0)
+      // Certificate: (x_hat, s_hat) = (x, s) / (-q^T x) satisfies
+      // q^T x_hat == -1, P x_hat == 0, A x_hat + s_hat == 0, s_hat in K
+      let qx = vec_dot(q, sol.x[:])
+      let delta = -qx
+      let can_norm = delta.is_finite() &&
+        delta >= 1.0e-300 &&
+        vec_all_finite(sol.x[:]) &&
+        vec_all_finite(sol.s[:])
+      if !can_norm {
+        return {
+          status: sol.status,
+          primal_obj: @double.not_a_number,
+          dual_obj: @double.not_a_number,
+          primal_residual_inf: @double.infinity,
+          dual_residual_inf: @double.infinity,
+          primal_residual_rel: @double.infinity,
+          dual_residual_rel: @double.infinity,
+          complementarity_abs: 0.0,
+          duality_gap_abs: @double.not_a_number,
+          duality_gap_rel: @double.not_a_number,
+          max_primal_cone_violation: @double.infinity,
+          max_dual_cone_violation: 0.0,
+          infeasibility_residual: @double.infinity,
+          cone_reports,
+          is_certified: false,
+        }
+      }
+      let inv_delta = 1.0 / delta
+      let x_hat = Array::makei(n, fn(i) { sol.x[i] * inv_delta })
+      let s_hat = Array::makei(m, fn(i) { sol.s[i] * inv_delta })
+      if !vec_all_finite(x_hat[:]) || !vec_all_finite(s_hat[:]) {
+        return {
+          status: sol.status,
+          primal_obj: @double.not_a_number,
+          dual_obj: @double.not_a_number,
+          primal_residual_inf: @double.infinity,
+          dual_residual_inf: @double.infinity,
+          primal_residual_rel: @double.infinity,
+          dual_residual_rel: @double.infinity,
+          complementarity_abs: 0.0,
+          duality_gap_abs: @double.not_a_number,
+          duality_gap_rel: @double.not_a_number,
+          max_primal_cone_violation: @double.infinity,
+          max_dual_cone_violation: 0.0,
+          infeasibility_residual: @double.infinity,
+          cone_reports,
+          is_certified: false,
+        }
+      }
+      let px_hat = Array::make(n, 0.0)
+      p_triu.symv(px_hat, x_hat[:], 1.0, 0.0)
+      let ax_hat = Array::make(m, 0.0)
+      a.gemv(ax_hat, x_hat[:], 1.0, 0.0)
       let mut ax_s_inf = 0.0
       for i in 0..<m {
         if !eliminated[i] {
-          let r = (ax[i] + sol.s[i]).abs()
+          let r = (ax_hat[i] + s_hat[i]).abs()
           if r > ax_s_inf {
             ax_s_inf = r
           }
         }
       }
-      let px_inf = vec_norm_inf(px[:])
-      let qx = vec_dot(q, sol.x[:])
-      let infeas_res = if qx < 0.0 && qx.is_finite() {
-        @cmp.maximum(px_inf, ax_s_inf) / -qx
-      } else {
-        @double.infinity
+      let px_inf = vec_norm_inf(px_hat[:])
+      let infeas_res = @cmp.maximum(px_inf, ax_s_inf)
+      let mut max_p_viol_hat = 0.0
+      let mut rptr = 0
+      for cone in cones {
+        let nv = cone.nvars()
+        let pv_hat = cone_primal_violation(cone, s_hat[rptr:rptr + nv])
+        if pv_hat > max_p_viol_hat {
+          max_p_viol_hat = pv_hat
+        }
+        rptr += nv
       }
-      let certified = qx < 0.0 &&
-        qx.is_finite() &&
+      let certified = infeas_res.is_finite() &&
+        max_p_viol_hat.is_finite() &&
         infeas_res <= tol &&
-        max_p_viol <= tol
+        max_p_viol_hat <= tol
       return {
         status: sol.status,
         primal_obj: @double.not_a_number,
@@ -473,7 +577,7 @@ pub fn verify_solution(
         complementarity_abs: 0.0,
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
-        max_primal_cone_violation: max_p_viol,
+        max_primal_cone_violation: max_p_viol_hat,
         max_dual_cone_violation: 0.0,
         infeasibility_residual: infeas_res,
         cone_reports,
