@@ -478,10 +478,10 @@ fn qdldl_solve_permuted(
       let mut q = li[t]
       let stop_4 = t + ((stop - t) & -4)
       while p < stop_4 {
-        s -= lx[p] * b[q] +
-          lx[p + 1] * b[q + 1] +
-          lx[p + 2] * b[q + 2] +
-          lx[p + 3] * b[q + 3]
+        s -= lx[p] * b[q]
+        s -= lx[p + 1] * b[q + 1]
+        s -= lx[p + 2] * b[q + 2]
+        s -= lx[p + 3] * b[q + 3]
         p += 4
         q += 4
       }
