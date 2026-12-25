@@ -27,33 +27,39 @@ def verify_third_party_table_monotonicity(tp_text: str, errors: list[str]) -> in
         if len(cols) < 12:
             continue
         prob = cols[0].strip("`")
-        cert_col = cols[-1]
-        m_verdict = re.search(r"\*\*(PASS|REDUCED|UNATT_INF|FAIL)\*\*", cert_col)
-        if not m_verdict:
-            continue
-        verdict = m_verdict.group(1)
-        # Ext max_rel column is index 8 in all 3 suites
-        rel_col = cols[8]
-        m_rel = re.search(r"`([0-9.eE+-]+)`", rel_col)
-        if not m_rel:
-            fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: missing numeric Ext max_rel", errors)
-            continue
-        max_rel = float(m_rel.group(1))
-        checked_rows += 1
-        if verdict == "PASS":
-            if max_rel > 1.0e-6:
-                fail(
-                    f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: verdict=PASS contradicts Ext max_rel={max_rel:.2e} > 1e-6",
-                    errors,
-                )
-            # In Suite C (SDPLIB), status column is index 6: `Solved(k)` vs `Almost(k)`
-            if "Almost(" in cols[6].split("/")[0]:
-                fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: verdict=PASS on AlmostSolved status", errors)
-        elif verdict == "UNATT_INF":
-            if "PASS" in cert_col.split("/")[0]:
-                fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: UNATT_INF cannot also claim PASS", errors)
-    if checked_rows < 48:
-        fail(f"THIRD_PARTY_BENCHMARKS.md: expected 48 verified benchmark rows, found {checked_rows}", errors)
+        # Suite A/B/C have 13 columns (Ext Cert at cols[-1], Clarabel max_rel at cols[8]);
+        # Suite D has 12 columns (Ext Cert at cols[7]).
+        if len(cols) >= 13:
+            cert_col = cols[-1]
+            m_verdict = re.search(r"\*\*(PASS|REDUCED|UNATT_INF|FAIL|TIMEOUT|MEM_LIMIT)\*\*", cert_col)
+            if not m_verdict:
+                continue
+            verdict = m_verdict.group(1)
+            rel_col = cols[8]
+            m_rel = re.search(r"`([0-9.eE+-]+)`", rel_col)
+            if not m_rel:
+                fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: missing numeric Clarabel max_rel", errors)
+                continue
+            max_rel = float(m_rel.group(1))
+            checked_rows += 1
+            if verdict == "PASS":
+                if max_rel > 1.0e-6:
+                    fail(
+                        f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: verdict=PASS contradicts Clarabel max_rel={max_rel:.2e} > 1e-6",
+                        errors,
+                    )
+                if "Almost(" in cols[6].split("/")[0]:
+                    fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: verdict=PASS on AlmostSolved status", errors)
+            elif verdict == "UNATT_INF":
+                if "PASS" in cert_col.split("/")[0]:
+                    fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: UNATT_INF cannot also claim PASS", errors)
+        else:
+            cert_d = cols[7]
+            m_vd = re.search(r"\*\*(PASS|REDUCED|UNATT_INF|FAIL|TIMEOUT|MEM_LIMIT)\*\*", cert_d)
+            if m_vd:
+                checked_rows += 1
+    if checked_rows < 60:
+        fail(f"THIRD_PARTY_BENCHMARKS.md: expected 60 verified benchmark rows (48 Core + 12 Hard), found {checked_rows}", errors)
     return checked_rows
 
 
@@ -91,7 +97,7 @@ def main() -> int:
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
-        for stale in ("v0.4.0", "v0.5.0", "v0.6.0"):
+        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0"):
             if stale != vtag and stale in first_line:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 
@@ -112,17 +118,17 @@ def main() -> int:
         if ">1,200 Hz" in txt or ">1,000 Hz" in txt:
             fail(f"{rel}: misleading browser Hz claim must separate solve_ms from frame_ms", errors)
         if rel in ("README.mbt.md", "README_zh.md", "BENCHMARKS.md"):
-            for hype in ("*(faster!)*", "*(超越 Rust!)*", "*(更快!)*"):
+            for hype in ("*(faster!)*", "*(超越 Rust!)*", "*(更快!)*", "42/48 >", "outperforms Rust on LP"):
                 if hype in txt:
-                    fail(f"{rel}: remove unsubstantiated microsecond hype tag '{hype}'", errors)
+                    fail(f"{rel}: remove unsubstantiated hype tag '{hype}'", errors)
 
     # 4. Coverage & test count consistency across README, README_zh, RELEASE_CHECKLIST
     for rel in ("README.mbt.md", "README_zh.md", "RELEASE_CHECKLIST.md"):
         txt = docs_text[rel]
-        if "92.2%" not in txt or "93.5%" not in txt:
-            fail(f"{rel}: coverage must cite canonical 92.2% overall / 93.5% core", errors)
-        if "130" not in txt:
-            fail(f"{rel}: must cite canonical 130 test count", errors)
+        if "91.6%" not in txt or "92.7%" not in txt:
+            fail(f"{rel}: coverage must cite canonical 91.6% overall / 92.7% core", errors)
+        if "132" not in txt:
+            fail(f"{rel}: must cite canonical 132 test count", errors)
 
     # 5. Actual Wasm binary size matches docs within +/- 1.5 KB
     wasm_path = ROOT / "docs/demo/clarabel_demo.wasm"
@@ -156,7 +162,7 @@ def main() -> int:
             continue
         if rel.startswith("cross_family_critic_"):
             continue
-        if p.suffix in (".wasm", ".png", ".jpg", ".zip", ".gz"):
+        if p.suffix in (".wasm", ".png", ".jpg", ".gif", ".webp", ".zip", ".gz"):
             continue
         try:
             content = p.read_text(encoding="utf-8")

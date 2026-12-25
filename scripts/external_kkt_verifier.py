@@ -571,6 +571,7 @@ def verify_external(
             "gap_rel": float("inf"),
             "comp_rel": float("inf"),
             "max_rel": float("inf"),
+            "dimacs_rel": float("inf"),
         }
 
     # Cone violations
@@ -610,6 +611,7 @@ def verify_external(
             "gap_rel": float("nan"),
             "comp_rel": 0.0,
             "max_rel": max_rel,
+            "dimacs_rel": max_rel,
         }
 
     # Farkas DualInfeasible
@@ -637,6 +639,7 @@ def verify_external(
             "gap_rel": float("nan"),
             "comp_rel": 0.0,
             "max_rel": max_rel,
+            "dimacs_rel": max_rel,
         }
 
     # Standard KKT optimality check
@@ -655,8 +658,8 @@ def verify_external(
     q_inf = float(np.max(np.abs(q))) if len(q) else 0.0
     px_inf = float(np.max(np.abs(px))) if len(px) else 0.0
     atz_inf = float(np.max(np.abs(atz))) if len(atz) else 0.0
-    a_max = float(np.max(np.abs(A.data))) if A.nnz > 0 else 0.0
-    d_scale = max(1.0, q_inf, px_inf, atz_inf, a_max * z_inf)
+    # Standard Clarabel / MOSEK dual residual scaling (zero custom A_max term)
+    d_scale = max(1.0, q_inf, px_inf, atz_inf)
     r_d_rel = r_d_raw / d_scale
 
     quad = 0.5 * float(np.dot(x, px))
@@ -673,6 +676,16 @@ def verify_external(
     cone_p_rel = cone_p_raw / max(1.0, s_inf)
     cone_d_rel = cone_d_raw / max(1.0, z_inf)
     max_rel = max(r_p_rel, r_d_rel, gap_rel, comp_rel, cone_p_rel, cone_d_rel)
+
+    # Standard DIMACS / Mittelmann 2-norm normalized residual (6 standard error measures)
+    b_l2 = float(np.linalg.norm(b)) if len(b) else 0.0
+    q_l2 = float(np.linalg.norm(q)) if len(q) else 0.0
+    dimacs_p = (float(np.linalg.norm(r_p_vec)) if len(r_p_vec) else 0.0) / (1.0 + b_l2)
+    dimacs_d = (float(np.linalg.norm(r_d_vec)) if len(r_d_vec) else 0.0) / (1.0 + q_l2)
+    dimacs_g = gap_raw / (1.0 + abs(p_obj) + abs(d_obj))
+    dimacs_c = comp_raw / (1.0 + abs(p_obj) + abs(d_obj))
+    dimacs_cone = max(cone_p_raw / (1.0 + b_l2), cone_d_raw / (1.0 + q_l2))
+    dimacs_rel = max(dimacs_p, dimacs_d, dimacs_g, dimacs_c, dimacs_cone)
 
     # Strict monotonic verdict (CERT_DEFINITION.md)
     if x_inf >= x_bound_limit:
@@ -707,6 +720,7 @@ def verify_external(
         "cone_p_rel": cone_p_rel,
         "cone_d_rel": cone_d_rel,
         "max_rel": max_rel,
+        "dimacs_rel": dimacs_rel,
     }
 
 

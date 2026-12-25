@@ -28,6 +28,7 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 
 echo "==> [6/7] Running coverage analysis"
+moon coverage clean
 moon test --enable-coverage >/dev/null
 moon coverage analyze -- -f summary
 
