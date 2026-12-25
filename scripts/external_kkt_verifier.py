@@ -1,0 +1,739 @@
+#!/usr/bin/env python3
+"""
+Standalone External KKT & Cone Certificate Verifier for Conic Optimization Solvers.
+
+STRICT INDEPENDENCE GUARANTEE:
+  - Imports ZERO MoonBit code and ZERO `clarabel` solver code.
+  - Uses ONLY Python standard library + NumPy + SciPy (`scipy.sparse`, `numpy.linalg.eigvalsh`).
+  - Parses raw third-party `.mps`, `.qps`/`.SIF`, and `.dat-s` files independently,
+    reads ONLY raw `(x, s, z, status)` solution vectors, and computes BOTH:
+      (1) Raw unscaled KKT & cone violations
+      (2) Unified relative KKT & cone errors (`max_rel`, see CERT_DEFINITION.md)
+      (3) Monotonic verdict: PASS | REDUCED | UNATT_INF | FAIL
+
+Can be run standalone on a solver vector JSON file:
+  python3 scripts/external_kkt_verifier.py <problem_file> <solution_json>
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import scipy.sparse as sp
+
+
+# ---------------------------------------------------------------------------
+# 1. Independent Problem Parsers (MPS/QPS & SDPA .dat-s)
+# ---------------------------------------------------------------------------
+
+def parse_mps_external(path: str) -> dict[str, Any]:
+    """Parse unmodified Netlib/Maros-Meszaros MPS/QPS file independently into CSC matrices."""
+    lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    fixed = False
+    in_rows = False
+    for raw in lines:
+        if not raw or raw[0] == "*":
+            continue
+        if raw[0] not in (" ", "\t"):
+            toks = raw.split()
+            if toks:
+                if toks[0].upper() == "ROWS":
+                    in_rows = True
+                elif in_rows:
+                    break
+            continue
+        if in_rows and len(raw) > 4 and " " in raw[4:12].strip():
+            fixed = True
+            break
+
+    sense = "MIN"
+    obj_name = None
+    sec = None
+    row_names: list[str] = []
+    row_types: list[str] = []
+    row_map: dict[str, int] = {}
+    row_terms: list[list[tuple[int, float]]] = []
+    row_rhs: list[float] = []
+    row_has_rng: list[bool] = []
+    row_rng: list[float] = []
+    var_names: list[str] = []
+    var_map: dict[str, int] = {}
+    var_bnds: list[list[Any]] = []
+    q_raw: list[float] = []
+    p_trips: list[tuple[int, int, float]] = []
+    act_rhs = act_rng = act_bnd = None
+
+    def get_var(v: str) -> int:
+        if v not in var_map:
+            var_map[v] = len(var_names)
+            var_names.append(v)
+            var_bnds.append([0.0, float("inf"), False, False])
+            q_raw.append(0.0)
+        return var_map[v]
+
+    def fnum(s: str) -> float:
+        return float(s.strip().replace("D", "e").replace("d", "e"))
+
+    def sl(raw: str, a: int, b: int) -> str:
+        return raw[a:b].strip() if len(raw) > a else ""
+
+    for raw in lines:
+        if not raw or raw[0] == "*":
+            continue
+        if raw[0] not in (" ", "\t"):
+            toks = raw.split()
+            if not toks:
+                continue
+            h = toks[0].upper()
+            if h == "NAME":
+                sec = None
+            elif h == "OBJSENSE":
+                if len(toks) >= 2:
+                    sense = "MAX" if toks[1].upper().startswith("MAX") else "MIN"
+                    sec = None
+                else:
+                    sec = "OBJSENSE"
+            elif h == "OBJNAME":
+                if len(toks) >= 2:
+                    obj_name = toks[1]
+                    sec = None
+                else:
+                    sec = "OBJNAME"
+            elif h in ("ROWS", "COLUMNS", "RHS", "RANGES", "BOUNDS", "QUADOBJ", "QSECTION", "QMATRIX"):
+                sec = "QUADOBJ" if h == "QSECTION" else h
+            elif h == "ENDATA":
+                break
+            continue
+
+        if sec == "OBJSENSE":
+            sense = "MAX" if raw.split()[0].upper().startswith("MAX") else "MIN"
+            sec = None
+        elif sec == "OBJNAME":
+            obj_name = raw.split()[0]
+            sec = None
+        elif sec == "ROWS":
+            if fixed:
+                rt = sl(raw, 1, 4).upper()
+                rn = sl(raw, 4, 12)
+            else:
+                toks = raw.split()
+                rt, rn = toks[0].upper(), toks[1]
+            if rt == "N" and obj_name is None:
+                obj_name = rn
+            row_map[rn] = len(row_names)
+            row_names.append(rn)
+            row_types.append(rt)
+            row_terms.append([])
+            row_rhs.append(0.0)
+            row_has_rng.append(False)
+            row_rng.append(0.0)
+        elif sec == "COLUMNS":
+            if "'MARKER'" in raw:
+                continue
+            if fixed:
+                vn = sl(raw, 4, 12)
+                f3, f4, f5, f6 = sl(raw, 14, 22), sl(raw, 24, 36), sl(raw, 39, 47), sl(raw, 49, 61)
+                pairs = []
+                if f3 and f4:
+                    pairs.append((f3, fnum(f4)))
+                if f5 and f6:
+                    pairs.append((f5, fnum(f6)))
+            else:
+                toks = raw.split()
+                vn = toks[0]
+                pairs = [(toks[t], fnum(toks[t + 1])) for t in range(1, len(toks) - 1, 2)]
+            c = get_var(vn)
+            for rn, v in pairs:
+                ridx = row_map[rn]
+                if row_types[ridx] == "N":
+                    if rn == obj_name:
+                        q_raw[c] += v
+                else:
+                    row_terms[ridx].append((c, v))
+        elif sec in ("RHS", "RANGES"):
+            if fixed:
+                rvec = sl(raw, 4, 12)
+                f3, f4, f5, f6 = sl(raw, 14, 22), sl(raw, 24, 36), sl(raw, 39, 47), sl(raw, 49, 61)
+                pairs = []
+                if f3 and f4:
+                    pairs.append((f3, fnum(f4)))
+                if f5 and f6:
+                    pairs.append((f5, fnum(f6)))
+            else:
+                toks = raw.split()
+                if len(toks) % 2 == 1:
+                    rvec, st = toks[0], 1
+                else:
+                    rvec, st = "", 0
+                pairs = [(toks[t], fnum(toks[t + 1])) for t in range(st, len(toks) - 1, 2)]
+            if sec == "RHS":
+                if act_rhs is None:
+                    act_rhs = rvec
+                elif act_rhs != rvec:
+                    continue
+                for rn, v in pairs:
+                    row_rhs[row_map[rn]] = v
+            else:
+                if act_rng is None:
+                    act_rng = rvec
+                elif act_rng != rvec:
+                    continue
+                for rn, v in pairs:
+                    ridx = row_map[rn]
+                    row_has_rng[ridx] = True
+                    row_rng[ridx] = v
+        elif sec == "BOUNDS":
+            if fixed:
+                bt = sl(raw, 1, 4).upper()
+                bn = sl(raw, 4, 12)
+                vn = sl(raw, 14, 22)
+                vs = sl(raw, 24, 36)
+                val = fnum(vs) if vs else None
+            else:
+                toks = raw.split()
+                bt = toks[0].upper()
+                needs = bt in ("LO", "UP", "FX", "LI", "UI")
+                if needs:
+                    if len(toks) == 3:
+                        bn, vn, val = "", toks[1], fnum(toks[2])
+                    else:
+                        bn, vn, val = toks[1], toks[2], fnum(toks[3])
+                else:
+                    if len(toks) == 2:
+                        bn, vn, val = "", toks[1], None
+                    else:
+                        bn, vn, val = toks[1], toks[2], None
+            if act_bnd is None:
+                act_bnd = bn
+            elif act_bnd != bn:
+                continue
+            vb = var_bnds[var_map[vn]]
+            if bt in ("LO", "LI"):
+                vb[0] = val
+                vb[2] = True
+            elif bt in ("UP", "UI"):
+                vb[1] = val
+                vb[3] = True
+                if not vb[2] and val < 0.0:
+                    vb[0] = float("-inf")
+            elif bt == "FX":
+                vb[0] = vb[1] = val
+                vb[2] = vb[3] = True
+            elif bt == "FR":
+                vb[0] = float("-inf")
+                vb[1] = float("inf")
+                vb[2] = vb[3] = True
+            elif bt == "MI":
+                vb[0] = float("-inf")
+                vb[2] = True
+                if not vb[3]:
+                    vb[1] = 0.0
+            elif bt == "PL":
+                vb[1] = float("inf")
+                vb[3] = True
+            elif bt == "BV":
+                vb[0] = 0.0
+                vb[1] = 1.0
+                vb[2] = vb[3] = True
+        elif sec in ("QUADOBJ", "QMATRIX"):
+            if fixed:
+                v1, v2, val = sl(raw, 4, 12), sl(raw, 14, 22), fnum(sl(raw, 24, 36))
+            else:
+                toks = raw.split()
+                v1, v2, val = toks[0], toks[1], fnum(toks[2])
+            c1, c2 = var_map[v1], var_map[v2]
+            if sec == "QUADOBJ":
+                r, c = (c1, c2) if c1 <= c2 else (c2, c1)
+                p_trips.append((r, c, val))
+            else:
+                if c1 == c2:
+                    p_trips.append((c1, c1, val))
+                else:
+                    r, c = (c1, c2) if c1 < c2 else (c2, c1)
+                    p_trips.append((r, c, 0.5 * val))
+
+    n = len(var_names)
+    obj_offset = -row_rhs[row_map[obj_name]] if obj_name else 0.0
+    sgn = -1.0 if sense == "MAX" else 1.0
+    q = np.array([sgn * x for x in q_raw], dtype=np.float64)
+
+    # Build full symmetric P for exact P @ x computation
+    if p_trips:
+        pr, pc, pv = [], [], []
+        for r, c, v in p_trips:
+            if v != 0.0:
+                sv = sgn * v
+                pr.append(r)
+                pc.append(c)
+                pv.append(sv)
+                if r != c:
+                    pr.append(c)
+                    pc.append(r)
+                    pv.append(sv)
+        P_sym = sp.csc_matrix((pv, (pr, pc)), shape=(n, n), dtype=np.float64)
+        P_sym.sum_duplicates()
+        P_sym.eliminate_zeros()
+    else:
+        P_sym = sp.csc_matrix((n, n), dtype=np.float64)
+
+    eq_rows: list[tuple[list[tuple[int, float]], float]] = []
+    ineq_rows: list[tuple[list[tuple[int, float]], float]] = []
+    for i, rt in enumerate(row_types):
+        if rt == "N":
+            continue
+        terms, rhs, hr, rng = row_terms[i], row_rhs[i], row_has_rng[i], row_rng[i]
+        if rt == "E":
+            if not hr or rng == 0.0:
+                eq_rows.append((terms, rhs))
+            elif rng > 0.0:
+                ineq_rows.append((terms, rhs + rng))
+                ineq_rows.append(([(c, -v) for c, v in terms], -rhs))
+            else:
+                ineq_rows.append((terms, rhs))
+                ineq_rows.append(([(c, -v) for c, v in terms], -(rhs + rng)))
+        elif rt == "L":
+            ineq_rows.append((terms, rhs))
+            if hr:
+                ineq_rows.append(([(c, -v) for c, v in terms], -(rhs - abs(rng))))
+        elif rt == "G":
+            ineq_rows.append(([(c, -v) for c, v in terms], -rhs))
+            if hr:
+                ineq_rows.append((terms, rhs + abs(rng)))
+
+    for j, (lb, ub, _, _) in enumerate(var_bnds):
+        if math.isfinite(lb) and math.isfinite(ub) and lb == ub:
+            eq_rows.append(([(j, 1.0)], lb))
+        else:
+            if math.isfinite(lb):
+                ineq_rows.append(([(j, -1.0)], -lb))
+            if math.isfinite(ub):
+                ineq_rows.append(([(j, 1.0)], ub))
+
+    all_rows = eq_rows + ineq_rows
+    m = len(all_rows)
+    ar, ac, av = [], [], []
+    b = np.zeros(m, dtype=np.float64)
+    for r, (terms, rhs) in enumerate(all_rows):
+        b[r] = rhs
+        for c, v in terms:
+            ar.append(r)
+            ac.append(c)
+            av.append(v)
+    A = sp.csc_matrix((av, (ar, ac)), shape=(m, n), dtype=np.float64)
+    A.sum_duplicates()
+    A.eliminate_zeros()
+
+    cones = []
+    if len(eq_rows) > 0:
+        cones.append(("zero", len(eq_rows)))
+    if len(ineq_rows) > 0:
+        cones.append(("nonneg", len(ineq_rows)))
+    return {
+        "P_sym": P_sym,
+        "q": q,
+        "A": A,
+        "b": b,
+        "cones": cones,
+        "sense": sense,
+        "obj_offset": obj_offset,
+    }
+
+
+def parse_sdpa_external(path: str) -> dict[str, Any]:
+    """Parse unmodified SDPLIB `.dat-s` file independently into CSC matrices & cone specs."""
+    lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    data_lines = []
+    for raw in lines:
+        s = raw.strip()
+        if not s or s[0] in ('"', "*"):
+            continue
+        data_lines.append(s)
+
+    def clean_toks(s: str) -> list[str]:
+        for ch in ("{", "}", "(", ")", ",", ";"):
+            s = s.replace(ch, " ")
+        return s.split()
+
+    m_dim = int(clean_toks(data_lines[0])[0])
+    n_blocks = int(clean_toks(data_lines[1])[0])
+    bstruct = [int(t) for t in clean_toks(data_lines[2])[:n_blocks]]
+
+    c_vals: list[float] = []
+    li = 3
+    while len(c_vals) < m_dim and li < len(data_lines):
+        for t in clean_toks(data_lines[li]):
+            if len(c_vals) < m_dim:
+                c_vals.append(float(t.replace("D", "e").replace("d", "e")))
+        li += 1
+    q = np.array(c_vals, dtype=np.float64)
+
+    offsets = []
+    cones = []
+    cur = 0
+    for bs in bstruct:
+        offsets.append(cur)
+        if bs > 0:
+            cones.append(("psd", bs))
+            cur += bs * (bs + 1) // 2
+        else:
+            cones.append(("nonneg", -bs))
+            cur += -bs
+    total_m = cur
+    b = np.zeros(total_m, dtype=np.float64)
+    ar, ac, av = [], [], []
+    sqrt2 = math.sqrt(2.0)
+
+    for line in data_lines[li:]:
+        toks = clean_toks(line)
+        if len(toks) < 5:
+            continue
+        k = int(toks[0])
+        blk = int(toks[1]) - 1
+        i = int(toks[2]) - 1
+        j = int(toks[3]) - 1
+        val = float(toks[4].replace("D", "e").replace("d", "e"))
+        if val == 0.0:
+            continue
+        bs = bstruct[blk]
+        if bs > 0:
+            r, c = (i, j) if i <= j else (j, i)
+            idx = offsets[blk] + c * (c + 1) // 2 + r
+            sval = val if r == c else val * sqrt2
+        else:
+            idx = offsets[blk] + i
+            sval = val
+        if k == 0:
+            b[idx] -= sval
+        else:
+            ar.append(idx)
+            ac.append(k - 1)
+            av.append(-sval)
+
+    A = sp.csc_matrix((av, (ar, ac)), shape=(total_m, m_dim), dtype=np.float64)
+    A.sum_duplicates()
+    A.eliminate_zeros()
+    P_sym = sp.csc_matrix((m_dim, m_dim), dtype=np.float64)
+    return {
+        "P_sym": P_sym,
+        "q": q,
+        "A": A,
+        "b": b,
+        "cones": cones,
+        "sense": "MIN",
+        "obj_offset": 0.0,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. Independent Cone Violation Evaluators (All 7 Cones via NumPy / eigvalsh)
+# ---------------------------------------------------------------------------
+
+def _svec_to_sym_mat(v: np.ndarray, d: int) -> np.ndarray:
+    mat = np.zeros((d, d), dtype=np.float64)
+    inv_sqrt2 = 1.0 / math.sqrt(2.0)
+    idx = 0
+    for c in range(d):
+        for r in range(c):
+            val = v[idx] * inv_sqrt2
+            mat[r, c] = val
+            mat[c, r] = val
+            idx += 1
+        mat[c, c] = v[idx]
+        idx += 1
+    return mat
+
+
+def cone_violation_external(ctype: str, param: Any, vec: np.ndarray, is_dual: bool) -> float:
+    if not np.all(np.isfinite(vec)):
+        return float("inf")
+    if ctype == "zero":
+        return 0.0 if is_dual else float(np.max(np.abs(vec))) if len(vec) else 0.0
+    if ctype == "nonneg":
+        return float(max(0.0, -float(np.min(vec)))) if len(vec) else 0.0
+    if ctype == "soc":
+        t = float(vec[0])
+        rn = float(np.linalg.norm(vec[1:]))
+        return max(0.0, rn - t)
+    if ctype == "psd":
+        d = int(param)
+        if d == 0:
+            return 0.0
+        mat = _svec_to_sym_mat(vec, d)
+        min_eig = float(np.linalg.eigvalsh(mat)[0])
+        return max(0.0, -min_eig)
+    if ctype == "exp":
+        x, y, z = float(vec[0]), float(vec[1]), float(vec[2])
+        if not is_dual:
+            v_bnd = max(abs(y), max(0.0, x), max(0.0, -z))
+            if y > 0.0:
+                ratio = x / y
+                v_z = max(0.0, y * math.exp(ratio) - z) if ratio <= 700.0 else float("inf")
+                if z > 0.0:
+                    v_x = max(0.0, x - y * math.log(z / y))
+                    return min(v_bnd, min(v_x, v_z))
+                return min(v_bnd, v_z)
+            return v_bnd
+        else:
+            u, v, w = x, y, z
+            v_bnd = max(abs(u), max(0.0, -v), max(0.0, -w))
+            if u < 0.0:
+                ratio = v / u - 1.0
+                v_w = max(0.0, -u * math.exp(ratio) - w) if ratio <= 700.0 else float("inf")
+                if w > 0.0:
+                    v_v = max(0.0, u + u * math.log(-w / u) - v)
+                    return min(v_bnd, min(v_v, v_w))
+                return min(v_bnd, v_w)
+            return v_bnd
+    if ctype == "pow":
+        alpha = float(param)
+        x, y, z = float(vec[0]), float(vec[1]), float(vec[2])
+        v_pos = max(0.0, -x, -y)
+        xp, yp = max(0.0, x), max(0.0, y)
+        if xp == 0.0 or yp == 0.0:
+            lhs = 0.0
+        elif is_dual:
+            lhs = ((xp / alpha) ** alpha) * ((yp / (1.0 - alpha)) ** (1.0 - alpha))
+        else:
+            lhs = (xp ** alpha) * (yp ** (1.0 - alpha))
+        return max(v_pos, max(0.0, abs(z) - lhs))
+    if ctype == "genpow":
+        alpha_list, dim2 = param
+        dim1 = len(alpha_list)
+        v_pos = max(0.0, *(float(-vec[i]) for i in range(dim1)))
+        if any(vec[i] <= 0.0 for i in range(dim1)):
+            lhs = 0.0
+        else:
+            logp = 0.0
+            for i, a in enumerate(alpha_list):
+                base = float(vec[i]) / a if is_dual else float(vec[i])
+                logp += a * math.log(base)
+            lhs = math.exp(logp)
+        rn = float(np.linalg.norm(vec[dim1 : dim1 + dim2]))
+        return max(v_pos, max(0.0, rn - lhs))
+    raise ValueError(f"Unsupported cone type: {ctype}")
+
+
+def _cone_dim(ctype: str, param: Any) -> int:
+    if ctype in ("zero", "nonneg", "soc"):
+        return int(param)
+    if ctype == "psd":
+        d = int(param)
+        return d * (d + 1) // 2
+    if ctype in ("exp", "pow"):
+        return 3
+    if ctype == "genpow":
+        alpha_list, dim2 = param
+        return len(alpha_list) + int(dim2)
+    raise ValueError(ctype)
+
+
+# ---------------------------------------------------------------------------
+# 3. Core External Certificate Evaluator (See CERT_DEFINITION.md)
+# ---------------------------------------------------------------------------
+
+def verify_external(
+    P_sym: sp.csc_matrix,
+    q: np.ndarray,
+    A: sp.csc_matrix,
+    b: np.ndarray,
+    cones: list[tuple[str, Any]],
+    x: np.ndarray,
+    s: np.ndarray,
+    z: np.ndarray,
+    status: str,
+    tol_pass: float = 1e-6,
+    tol_reduced: float = 1e-4,
+    x_bound_limit: float = 1e9,
+) -> dict[str, Any]:
+    """Compute exact raw & relative KKT / Farkas residuals and monotonic verdict."""
+    x = np.asarray(x, dtype=np.float64)
+    s = np.asarray(s, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+
+    all_fin = bool(np.all(np.isfinite(x)) and np.all(np.isfinite(s)) and np.all(np.isfinite(z)))
+    if not all_fin:
+        return {
+            "verdict": "FAIL",
+            "reason": "Non-finite iterate",
+            "x_inf": float("inf"),
+            "r_p_raw": float("inf"),
+            "r_d_raw": float("inf"),
+            "gap_raw": float("inf"),
+            "comp_raw": float("inf"),
+            "cone_p_raw": float("inf"),
+            "cone_d_raw": float("inf"),
+            "r_p_rel": float("inf"),
+            "r_d_rel": float("inf"),
+            "gap_rel": float("inf"),
+            "comp_rel": float("inf"),
+            "max_rel": float("inf"),
+        }
+
+    # Cone violations
+    cone_p_raw = 0.0
+    cone_d_raw = 0.0
+    off = 0
+    for ctype, param in cones:
+        cdim = _cone_dim(ctype, param)
+        cone_p_raw = max(cone_p_raw, cone_violation_external(ctype, param, s[off : off + cdim], False))
+        cone_d_raw = max(cone_d_raw, cone_violation_external(ctype, param, z[off : off + cdim], True))
+        off += cdim
+
+    s_inf = float(np.max(np.abs(s))) if len(s) else 0.0
+    z_inf = float(np.max(np.abs(z))) if len(z) else 0.0
+    x_inf = float(np.max(np.abs(x))) if len(x) else 0.0
+
+    # Farkas PrimalInfeasible
+    if status in ("PrimalInfeasible", "AlmostPrimalInfeasible"):
+        atz = A.T @ z
+        bz = float(np.dot(b, z))
+        atz_inf = float(np.max(np.abs(atz))) if len(atz) else 0.0
+        infeas_rel = atz_inf / (-bz) if bz < 0.0 else float("inf")
+        cd_rel = cone_d_raw / max(1.0, z_inf)
+        max_rel = max(infeas_rel, cd_rel)
+        verdict = "PASS" if (bz < 0.0 and max_rel <= tol_pass) else ("REDUCED" if (bz < 0.0 and max_rel <= tol_reduced) else "FAIL")
+        return {
+            "verdict": verdict,
+            "x_inf": x_inf,
+            "r_p_raw": float("nan"),
+            "r_d_raw": atz_inf,
+            "gap_raw": float("nan"),
+            "comp_raw": 0.0,
+            "cone_p_raw": 0.0,
+            "cone_d_raw": cone_d_raw,
+            "r_p_rel": float("nan"),
+            "r_d_rel": infeas_rel,
+            "gap_rel": float("nan"),
+            "comp_rel": 0.0,
+            "max_rel": max_rel,
+        }
+
+    # Farkas DualInfeasible
+    if status in ("DualInfeasible", "AlmostDualInfeasible"):
+        px = P_sym @ x
+        ax_s = A @ x + s
+        qx = float(np.dot(q, x))
+        px_inf = float(np.max(np.abs(px))) if len(px) else 0.0
+        axs_inf = float(np.max(np.abs(ax_s))) if len(ax_s) else 0.0
+        infeas_rel = max(px_inf, axs_inf) / (-qx) if qx < 0.0 else float("inf")
+        cp_rel = cone_p_raw / max(1.0, s_inf)
+        max_rel = max(infeas_rel, cp_rel)
+        verdict = "PASS" if (qx < 0.0 and max_rel <= tol_pass) else ("REDUCED" if (qx < 0.0 and max_rel <= tol_reduced) else "FAIL")
+        return {
+            "verdict": verdict,
+            "x_inf": x_inf,
+            "r_p_raw": axs_inf,
+            "r_d_raw": px_inf,
+            "gap_raw": float("nan"),
+            "comp_raw": 0.0,
+            "cone_p_raw": cone_p_raw,
+            "cone_d_raw": 0.0,
+            "r_p_rel": infeas_rel,
+            "r_d_rel": infeas_rel,
+            "gap_rel": float("nan"),
+            "comp_rel": 0.0,
+            "max_rel": max_rel,
+        }
+
+    # Standard KKT optimality check
+    ax = A @ x
+    r_p_vec = ax + s - b
+    r_p_raw = float(np.max(np.abs(r_p_vec))) if len(r_p_vec) else 0.0
+    b_inf = float(np.max(np.abs(b))) if len(b) else 0.0
+    ax_inf = float(np.max(np.abs(ax))) if len(ax) else 0.0
+    p_scale = max(1.0, b_inf, ax_inf, s_inf)
+    r_p_rel = r_p_raw / p_scale
+
+    px = P_sym @ x
+    atz = A.T @ z
+    r_d_vec = px + q + atz
+    r_d_raw = float(np.max(np.abs(r_d_vec))) if len(r_d_vec) else 0.0
+    q_inf = float(np.max(np.abs(q))) if len(q) else 0.0
+    px_inf = float(np.max(np.abs(px))) if len(px) else 0.0
+    atz_inf = float(np.max(np.abs(atz))) if len(atz) else 0.0
+    a_max = float(np.max(np.abs(A.data))) if A.nnz > 0 else 0.0
+    d_scale = max(1.0, q_inf, px_inf, atz_inf, a_max * z_inf)
+    r_d_rel = r_d_raw / d_scale
+
+    quad = 0.5 * float(np.dot(x, px))
+    p_obj = quad + float(np.dot(q, x))
+    d_obj = -quad - float(np.dot(b, z))
+    gap_raw = abs(p_obj - d_obj)
+    gap_scale = max(1.0, abs(p_obj), abs(d_obj))
+    gap_rel = gap_raw / gap_scale
+
+    comp_raw = abs(float(np.dot(s, z)))
+    comp_scale = max(gap_scale, s_inf, z_inf)
+    comp_rel = comp_raw / comp_scale
+
+    cone_p_rel = cone_p_raw / max(1.0, s_inf)
+    cone_d_rel = cone_d_raw / max(1.0, z_inf)
+    max_rel = max(r_p_rel, r_d_rel, gap_rel, comp_rel, cone_p_rel, cone_d_rel)
+
+    # Strict monotonic verdict (CERT_DEFINITION.md)
+    if x_inf >= x_bound_limit:
+        verdict = "UNATT_INF"
+    elif status == "Solved" and max_rel <= tol_pass and max(cone_p_raw, cone_d_raw) <= tol_pass:
+        verdict = "PASS"
+    elif (
+        status in ("Solved", "AlmostSolved")
+        and ((max_rel <= tol_reduced) or (status == "AlmostSolved" and max_rel <= 1e-3))
+        and max(cone_p_rel, cone_d_rel) <= tol_reduced
+    ):
+        verdict = "REDUCED"
+    else:
+        verdict = "FAIL"
+
+    return {
+        "verdict": verdict,
+        "primal_obj": p_obj,
+        "dual_obj": d_obj,
+        "x_inf": x_inf,
+        "z_inf": z_inf,
+        "r_p_raw": r_p_raw,
+        "r_d_raw": r_d_raw,
+        "gap_raw": gap_raw,
+        "comp_raw": comp_raw,
+        "cone_p_raw": cone_p_raw,
+        "cone_d_raw": cone_d_raw,
+        "r_p_rel": r_p_rel,
+        "r_d_rel": r_d_rel,
+        "gap_rel": gap_rel,
+        "comp_rel": comp_rel,
+        "cone_p_rel": cone_p_rel,
+        "cone_d_rel": cone_d_rel,
+        "max_rel": max_rel,
+    }
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print("Usage: external_kkt_verifier.py <problem.mps|.qps|.dat-s> <solution.json>", file=sys.stderr)
+        return 2
+    prob_path, sol_path = sys.argv[1], sys.argv[2]
+    if prob_path.endswith(".dat-s"):
+        prob = parse_sdpa_external(prob_path)
+    else:
+        prob = parse_mps_external(prob_path)
+    sol = json.loads(Path(sol_path).read_text(encoding="utf-8"))
+    rep = verify_external(
+        prob["P_sym"],
+        prob["q"],
+        prob["A"],
+        prob["b"],
+        prob["cones"],
+        sol["x"],
+        sol["s"],
+        sol["z"],
+        sol["status"],
+    )
+    print(json.dumps(rep, indent=2))
+    return 0 if rep["verdict"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
