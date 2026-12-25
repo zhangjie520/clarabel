@@ -22,9 +22,12 @@ if command -v node >/dev/null 2>&1; then
   node examples/js-esm/solve_qp_and_sdp.mjs
 fi
 
-echo "==> [5/7] Checking cross-document version, metric, and path-leak consistency"
+echo "==> [5/7] Checking cross-document consistency, path leaks, and adversarial verifier attacks"
 if command -v python3 >/dev/null 2>&1; then
   python3 scripts/check_docs_consistency.py
+  if python3 -c "import numpy, scipy" 2>/dev/null; then
+    python3 scripts/test_verifier_adversarial.py
+  fi
 fi
 
 echo "==> [6/7] Running coverage analysis"

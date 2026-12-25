@@ -28,6 +28,8 @@ pub fn get_infinity() -> Double
 
 pub fn logsafe(Double) -> Double
 
+pub fn parse_json_problem(String) -> (CscMatrix, Array[Double], CscMatrix, Array[Double], Array[SupportedConeT], DefaultSettings) raise SolverError
+
 pub fn parse_mps(String) -> MpsProblem raise SolverError
 
 pub fn parse_sdpa(String) -> SdpaProblem raise SolverError
@@ -345,6 +347,9 @@ pub(all) struct DefaultSettings {
   mut chordal_decomposition_merge_method : String
   mut chordal_decomposition_compact : Bool
   mut chordal_decomposition_complete_dual : Bool
+  mut genpow_normalized_barrier : Bool
+  mut genpow_primal_dual_scaling : Bool
+  mut genpow_third_order_correction : Bool
 }
 pub fn DefaultSettings::copy(Self) -> Self
 pub fn DefaultSettings::default() -> Self

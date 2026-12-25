@@ -53,5 +53,11 @@ jobs:
       - name: Verify cross-document consistency and zero private path leaks
         run: python3 scripts/check_docs_consistency.py
 
+      - name: Run 122-case adversarial external verifier attack suite (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 -m pip install --quiet numpy scipy
+          python3 scripts/test_verifier_adversarial.py
+
       - name: Verify Mooncakes package manifest
         run: moon package --list

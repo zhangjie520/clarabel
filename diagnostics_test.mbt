@@ -392,3 +392,58 @@ test "diagnostics_verify_farkas_infeasibility_and_presolved_bounds" {
   )
   assert_true(cert_pre.is_certified)
 }
+
+///|
+test "diagnostics_adversarial_farkas_scale_attack_rejected" {
+  // Exact 1D feasible LP counterexample: A = [0], b = [1], K = R+, P = 0, q = 0.
+  // Feasible with s = 1, yet a tiny wrong-sign candidate z = -1e-8 satisfies
+  // b^T z = -1e-8 < 0 and A^T z = 0; without unified normalization z_hat = z / (-b^T z),
+  // an unscaled cone check d_inf(z, R+) = 1e-8 <= 1e-6 would falsely certify PrimalInfeasible!
+  let p = @clarabel.CscMatrix::zeros(1, 1)
+  let q = [0.0]
+  let a = @clarabel.CscMatrix::zeros(1, 1)
+  let b = [1.0]
+  let cones = [@clarabel.NonnegativeConeT(1)]
+  let fake_scales = [-1.0e-8, -1.0e-12, -1.0e-6, -1.0e-3, -1.0]
+  for zv in fake_scales {
+    let fake_sol = @clarabel.DefaultSolution::new(1, 1)
+    fake_sol.status = @clarabel.SolverStatus::PrimalInfeasible
+    fake_sol.z[0] = zv
+    let cert = @clarabel.verify_solution(p, q[:], a, b[:], cones[:], fake_sol)
+    assert_false(cert.is_certified)
+  }
+
+  // Mirror DualInfeasible attack on bounded LP: min x s.t. x >= 0 (A = [-1], b = [0])
+  let a_ge = @clarabel.CscMatrix::new(1, 1, [0, 1], [0], [-1.0])
+  let fake_di = @clarabel.DefaultSolution::new(1, 1)
+  fake_di.status = @clarabel.SolverStatus::DualInfeasible
+  fake_di.x[0] = -1.0e-8
+  fake_di.s[0] = -1.0e-8
+  let cert_di = @clarabel.verify_solution(
+    p,
+    [1.0][:],
+    a_ge,
+    [0.0][:],
+    cones[:],
+    fake_di,
+  )
+  assert_false(cert_di.is_certified)
+
+  // Valid Farkas certificate on truly infeasible 0*x + s = -1, s >= 0 must remain
+  // scale-invariant across 1e-40 .. 1e+40
+  let valid_scales = [1.0e-40, 1.0e-12, 1.0, 1.0e12, 1.0e40]
+  for zv in valid_scales {
+    let ok_sol = @clarabel.DefaultSolution::new(1, 1)
+    ok_sol.status = @clarabel.SolverStatus::PrimalInfeasible
+    ok_sol.z[0] = zv
+    let cert_ok = @clarabel.verify_solution(
+      p,
+      q[:],
+      a,
+      [-1.0][:],
+      cones[:],
+      ok_sol,
+    )
+    assert_true(cert_ok.is_certified)
+  }
+}

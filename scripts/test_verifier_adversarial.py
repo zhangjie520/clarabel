@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""
+Adversarial & Scale-Invariance Test Suite for `scripts/external_kkt_verifier.py` (`v0.9.0`).
+
+Explicitly attacks the verifier with >= 115 labeled adversarial / edge-case inputs to
+guarantee ZERO false PASS verdicts (`0 / 100+` fake certificates accepted), including:
+  1. The exact 1D feasible LP counterexample (`A=[0], b=[1], K=R+, z=-1e-8`)
+     and 20 rescaled copies `z = -10^(-k)` (`k = 1..20`).
+  2. Multi-cone fake Farkas PrimalInfeasible & DualInfeasible rays across all 7 cones
+     (Zero, Nonneg, SOC, Exp, Power, GenPower, PSD) scaled down to 1e-12..1e-7.
+  3. Valid Farkas certificate scale invariance across alpha in [1e-80, 1e+80].
+  4. Extreme tiny denominator (`delta = 1e-315`) & overflow / NaN / Inf rejection.
+  5. Large-scale valid optimum `min (x - 1e10)^2` -> `LARGE_SCALE_UNVERIFIED` (NOT `UNATT_INF`).
+  6. Mutually exclusive priority boundaries between `PASS`, `REDUCED`, and `FAIL`
+     (including `max_rel = 2e-6` with `cone_p_raw = 2e-6` -> `REDUCED`, vs `cone_p_raw = 2e-4` -> `FAIL`).
+  7. Tiny negative PSD eigenvalues (`-5e-6`, `-2e-4`) and perturbed GenPowerCone dual vectors.
+  8. Exact `kkt_pass`, `dimacs_1e6_pass`, and `both_pass` separation.
+
+Wired into `scripts/verify.sh` and GitHub Actions CI.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+import numpy as np
+import scipy.sparse as sp
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import external_kkt_verifier as extv  # noqa: E402
+
+
+def main() -> int:
+    total_adversarial_bad = 0
+    false_pass_count = 0
+    total_valid_checks = 0
+    failures: list[str] = []
+
+    def assert_reject(name: str, rep: dict, forbidden: tuple[str, ...] = ("PASS",)) -> None:
+        nonlocal total_adversarial_bad, false_pass_count
+        total_adversarial_bad += 1
+        if rep["verdict"] in forbidden or rep.get("kkt_pass", False):
+            false_pass_count += 1
+            failures.append(f"[FALSE PASS] {name}: got verdict={rep['verdict']} reason={rep.get('reason')} max_rel={rep.get('max_rel')}")
+
+    def assert_verdict(name: str, rep: dict, expected: str, is_adversarial: bool = False) -> None:
+        nonlocal total_adversarial_bad, false_pass_count, total_valid_checks
+        if is_adversarial:
+            total_adversarial_bad += 1
+            if rep["verdict"] == "PASS" and expected != "PASS":
+                false_pass_count += 1
+        else:
+            total_valid_checks += 1
+        if rep["verdict"] != expected:
+            failures.append(f"[VERDICT MISMATCH] {name}: expected {expected}, got {rep['verdict']} (reason={rep.get('reason')}, max_rel={rep.get('max_rel')})")
+
+    # ------------------------------------------------------------------
+    # 1. Exact 1D Feasible LP Counterexample + 20 Scaled Copies
+    #    A = [0], b = [1], K = R+, P = 0, q = 0 (strictly feasible with s = 1!)
+    # ------------------------------------------------------------------
+    P1 = sp.csc_matrix((1, 1))
+    q1 = np.array([0.0])
+    A1 = sp.csc_matrix((1, 1))
+    b1 = np.array([1.0])
+    cones1 = [("nonneg", 1)]
+
+    # Exact counterexample z = -1e-8
+    rep_ce = extv.verify_external(P1, q1, A1, b1, cones1, [0.0], [0.0], [-1e-8], "PrimalInfeasible")
+    assert_verdict("1d_counterexample_z=-1e-8", rep_ce, "FAIL", is_adversarial=True)
+
+    # 20 rescaled copies z = -10^(-k), k = 1..20 + positive scales 10^(1..5)
+    for exp in list(range(1, 21)) + [-1, -2, -3, -4, -5]:
+        z_val = -(10.0 ** (-exp))
+        rep = extv.verify_external(P1, q1, A1, b1, cones1, [0.0], [0.0], [z_val], "PrimalInfeasible")
+        assert_verdict(f"1d_fake_primal_infeas_scale_1e{-exp}", rep, "FAIL", is_adversarial=True)
+
+    # Mirror 1D DualInfeasible fake certificate: min x s.t. x = 0 (bounded!), fake ray x = -1e-8, s = 1e-8 in ZeroCone
+    A_eq = sp.csc_matrix(np.array([[-1.0]]))
+    rep_df = extv.verify_external(P1, np.array([1.0]), A_eq, np.array([0.0]), [("zero", 1)], [-1e-8], [-1e-8], [0.0], "DualInfeasible")
+    assert_verdict("1d_fake_dual_infeas_zero_cone", rep_df, "FAIL", is_adversarial=True)
+    for k in range(1, 11):
+        sc = 10.0 ** (-k)
+        # Feasible LP min x s.t. x >= 0 (A = [-1], b = [0], s = x >= 0); fake dual ray x = -sc, s = -sc (not in R+!)
+        rep = extv.verify_external(P1, np.array([1.0]), A_eq, np.array([0.0]), [("nonneg", 1)], [-sc], [-sc], [0.0], "DualInfeasible")
+        assert_verdict(f"1d_fake_dual_infeas_nonneg_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # ------------------------------------------------------------------
+    # 2. Fake Farkas Certificates Across ALL 7 Cones (SOC, Exp, Pow, GenPow, PSD)
+    # ------------------------------------------------------------------
+    # 2a. Fake PrimalInfeasible on SOC(3): A = 0, b = [1, 0, 0] (feasible s=[1,0,0] in SOC), fake z = [-sc, 0, 0]
+    A3 = sp.csc_matrix((3, 1))
+    b3 = np.array([1.0, 0.0, 0.0])
+    for k in range(4, 14):
+        sc = 10.0 ** (-k)
+        rep = extv.verify_external(P1, q1, A3, b3, [("soc", 3)], [0.0], [0, 0, 0], [-sc, 0.0, 0.0], "PrimalInfeasible")
+        assert_verdict(f"soc_fake_primal_infeas_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # 2b. Fake PrimalInfeasible on ExpCone: feasible b=[0,1,2], fake z = [0, 0, -sc] (z2 < 0 violates K_exp*)
+    for k in range(4, 12):
+        sc = 10.0 ** (-k)
+        rep = extv.verify_external(P1, q1, A3, np.array([0.0, 1.0, 2.0]), [("exp", None)], [0.0], [0, 0, 0], [0.0, 0.0, -sc], "PrimalInfeasible")
+        assert_verdict(f"exp_fake_primal_infeas_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # 2c. Fake PrimalInfeasible on PowerCone(0.5): feasible b=[1,1,0], fake z = [-sc, 0, 0]
+    for k in range(4, 12):
+        sc = 10.0 ** (-k)
+        rep = extv.verify_external(P1, q1, A3, np.array([1.0, 1.0, 0.0]), [("pow", 0.5)], [0.0], [0, 0, 0], [-sc, 0.0, 0.0], "PrimalInfeasible")
+        assert_verdict(f"pow_fake_primal_infeas_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # 2d. Fake PrimalInfeasible on GenPowerCone([0.4, 0.6], 2): feasible b=[1,1,0,0], fake z = [-sc, 0, 0, 0]
+    A4 = sp.csc_matrix((4, 1))
+    b4 = np.array([1.0, 1.0, 0.0, 0.0])
+    for k in range(4, 12):
+        sc = 10.0 ** (-k)
+        rep = extv.verify_external(P1, q1, A4, b4, [("genpow", ([0.4, 0.6], 2))], [0.0], [0, 0, 0, 0], [-sc, 0.0, 0.0, 0.0], "PrimalInfeasible")
+        assert_verdict(f"genpow_fake_primal_infeas_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # 2e. Fake PrimalInfeasible on PSD(2): feasible b=[1, 0, 1] (I_2), fake z = [-sc, 0, 0] (not PSD!)
+    for k in range(4, 12):
+        sc = 10.0 ** (-k)
+        rep = extv.verify_external(P1, q1, A3, np.array([1.0, 0.0, 1.0]), [("psd", 2)], [0.0], [0, 0, 0], [-sc, 0.0, 0.0], "PrimalInfeasible")
+        assert_verdict(f"psd_fake_primal_infeas_1e-{k}", rep, "FAIL", is_adversarial=True)
+
+    # ------------------------------------------------------------------
+    # 3. Valid Farkas Certificates — Scale Invariance over [1e-80, 1e+80]
+    # ------------------------------------------------------------------
+    # Truly primal-infeasible LP: 0*x + s = -1, s >= 0 -> valid Farkas ray z = +alpha (b^T z = -alpha < 0, A^T z = 0, z >= 0)
+    b_infeas = np.array([-1.0])
+    for exp in (-80, -40, -12, -6, 0, 6, 12, 40, 80):
+        alpha = 10.0 ** exp
+        rep = extv.verify_external(P1, q1, A1, b_infeas, cones1, [0.0], [0.0], [alpha], "PrimalInfeasible")
+        assert_verdict(f"valid_primal_farkas_scale_1e{exp}", rep, "PASS", is_adversarial=False)
+
+    # Truly dual-infeasible LP: min -x s.t. x >= 0 (A=[-1], b=[0], q=[-1]) -> ray x = +alpha, s = +alpha
+    for exp in (-80, -20, -6, 0, 6, 20, 80):
+        alpha = 10.0 ** exp
+        rep = extv.verify_external(P1, np.array([-1.0]), A_eq, np.array([0.0]), cones1, [alpha], [alpha], [0.0], "DualInfeasible")
+        assert_verdict(f"valid_dual_farkas_scale_1e{exp}", rep, "PASS", is_adversarial=False)
+
+    # ------------------------------------------------------------------
+    # 4. Tiny Denominator Overflow, Wrong-Sign Denominator, NaN/Inf Rejection
+    # ------------------------------------------------------------------
+    # delta = 1e-315 < 1e-300 -> must FAIL (no Inf/NaN pass)
+    rep_under = extv.verify_external(P1, q1, A1, b_infeas, cones1, [0.0], [0.0], [1e-315], "PrimalInfeasible")
+    assert_verdict("farkas_tiny_delta_underflow", rep_under, "FAIL", is_adversarial=True)
+    # Wrong sign b^T z > 0
+    rep_pos = extv.verify_external(P1, q1, A1, b_infeas, cones1, [0.0], [0.0], [-1.0], "PrimalInfeasible")
+    assert_verdict("farkas_wrong_sign_bz", rep_pos, "FAIL", is_adversarial=True)
+    # Non-zero A^T z_hat on infeasible ray
+    A_nz = sp.csc_matrix(np.array([[1.0]]))
+    for eps in (1e-3, 1e-2, 1.0):
+        rep_nz = extv.verify_external(P1, q1, A_nz, b_infeas, cones1, [0.0], [0.0], [eps], "PrimalInfeasible")
+        assert_verdict(f"farkas_nonzero_ATz_{eps}", rep_nz, "FAIL", is_adversarial=True)
+    # NaN / Inf in x, s, z
+    for bad_val in (float("nan"), float("inf"), float("-inf")):
+        assert_verdict(f"nan_inf_x_{bad_val}", extv.verify_external(P1, q1, A1, b1, cones1, [bad_val], [1.0], [0.0], "Solved"), "FAIL", is_adversarial=True)
+        assert_verdict(f"nan_inf_s_{bad_val}", extv.verify_external(P1, q1, A1, b1, cones1, [0.0], [bad_val], [0.0], "Solved"), "FAIL", is_adversarial=True)
+        assert_verdict(f"nan_inf_z_{bad_val}", extv.verify_external(P1, q1, A1, b1, cones1, [0.0], [1.0], [bad_val], "Solved"), "FAIL", is_adversarial=True)
+
+    # ------------------------------------------------------------------
+    # 5. Large-Scale Valid Optimum `min (x - 1e10)^2` -> LARGE_SCALE_UNVERIFIED
+    #    (Unique finite attained optimum x* = 1e10; MUST NOT be labeled UNATT_INF!)
+    # ------------------------------------------------------------------
+    P_big = sp.csc_matrix(np.array([[2.0]]))
+    q_big = np.array([-2e10])
+    A_big = sp.csc_matrix((0, 1))
+    b_big = np.array([], dtype=np.float64)
+    rep_big = extv.verify_external(P_big, q_big, A_big, b_big, [], [1e10], [], [], "Solved")
+    assert_verdict("large_scale_valid_opt_1e10", rep_big, "LARGE_SCALE_UNVERIFIED", is_adversarial=True)
+    if rep_big["verdict"] == "UNATT_INF":
+        failures.append("large_scale_valid_opt_1e10 was wrongly labeled UNATT_INF!")
+
+    # ------------------------------------------------------------------
+    # 6. Mutually Exclusive Priority Between PASS / REDUCED / FAIL
+    #    min 0.5 x^2 s.t. x >= 0 (A=[-1], b=[0], P=[1], q=[0], exact x*=0, s*=0, z*=0)
+    # ------------------------------------------------------------------
+    P_q = sp.csc_matrix(np.array([[1.0]]))
+    q_q = np.array([0.0])
+    # 6a. Exact optimum -> PASS (both kkt_pass and dimacs_1e6_pass)
+    rep_ok = extv.verify_external(P_q, q_q, A_eq, np.array([0.0]), cones1, [0.0], [0.0], [0.0], "Solved")
+    assert_verdict("qp_exact_pass", rep_ok, "PASS", is_adversarial=False)
+    assert rep_ok["kkt_pass"] and rep_ok["dimacs_1e6_pass"] and rep_ok["both_pass"]
+
+    # 6b. Solved with max_rel = 2e-6 AND cone_p_raw = 2e-6 -> deterministic REDUCED (<= 1e-4)
+    rep_red = extv.verify_external(P_q, q_q, A_eq, np.array([0.0]), cones1, [-2e-6], [-2e-6], [0.0], "Solved")
+    assert_verdict("solved_cone_viol_2e-6_is_reduced", rep_red, "REDUCED", is_adversarial=True)
+
+    # 6c. Solved with cone_p_raw = 2e-4 (> 1e-4) -> deterministic FAIL!
+    rep_fail_c = extv.verify_external(P_q, q_q, A_eq, np.array([0.0]), cones1, [-2e-4], [-2e-4], [0.0], "Solved")
+    assert_verdict("solved_cone_viol_2e-4_is_fail", rep_fail_c, "FAIL", is_adversarial=True)
+
+    # 6d. InsufficientProgress even with tiny residuals -> FAIL!
+    rep_ip = extv.verify_external(P_q, q_q, A_eq, np.array([0.0]), cones1, [0.0], [0.0], [0.0], "InsufficientProgress")
+    assert_verdict("insufficient_progress_is_fail", rep_ip, "FAIL", is_adversarial=True)
+
+    # ------------------------------------------------------------------
+    # 7. Tiny Negative PSD Eigenvalues & Perturbed GenPowerCone Dual Candidates
+    # ------------------------------------------------------------------
+    # 7a. PSD(2) with min eigenvalue = -5e-6 (> tol_pass=1e-6) -> NOT PASS (REDUCED)
+    rep_psd1 = extv.verify_external(P1, q1, A3, np.array([1.0, 0.0, -5e-6]), [("psd", 2)], [0.0], [1.0, 0.0, -5e-6], [0.0, 0.0, 0.0], "Solved")
+    assert_reject("psd_neg_eig_-5e-6", rep_psd1, forbidden=("PASS",))
+    # 7b. PSD(2) with min eigenvalue = -5e-4 (> tol_reduced=1e-4) -> FAIL!
+    for eig_v in (-5e-4, -1e-3, -1e-2, -1e-1):
+        rep_psd2 = extv.verify_external(P1, q1, A3, np.array([1.0, 0.0, eig_v]), [("psd", 2)], [0.0], [1.0, 0.0, eig_v], [0.0, 0.0, 0.0], "Solved")
+        assert_verdict(f"psd_neg_eig_{eig_v}", rep_psd2, "FAIL", is_adversarial=True)
+
+    # 7c. Perturbed GenPowerCone dual candidates violating prod(z_i/alpha_i)^alpha_i >= ||w||_2
+    # alpha = [0.5, 0.5], u = [0.5, 0.5] -> prod(u_i/alpha_i)^alpha_i = 1.0; ||w||_2 = 1.0 + eps!
+    for eps in (5e-6, 5e-5, 5e-4, 5e-3, 5e-2):
+        z_bad = np.array([0.5, 0.5, 1.0 + eps, 0.0])
+        rep_gp = extv.verify_external(P1, q1, A4, np.array([0.0, 0.0, 0.0, 0.0]), [("genpow", ([0.5, 0.5], 2))], [0.0], [0, 0, 0, 0], z_bad, "Solved")
+        assert_reject(f"genpow_dual_viol_{eps}", rep_gp, forbidden=("PASS",))
+
+    # 7d. 15 random perturbed primal/dual infeasible candidates on mixed cones
+    rng = np.random.default_rng(20261226)
+    for idx in range(15):
+        v_bad = -10.0 ** rng.uniform(-12, -3)
+        rep = extv.verify_external(P1, q1, A1, b1, cones1, [0.0], [0.0], [v_bad], "PrimalInfeasible")
+        assert_verdict(f"rand_fake_farkas_{idx}", rep, "FAIL", is_adversarial=True)
+
+    # ------------------------------------------------------------------
+    # 8. KKT_PASS vs DIMACS_1E6_PASS Separation Check
+    #    High-norm b (||b||_inf = 1e6) with r_p_raw = 0.5 -> r_p_rel = 5e-7 <= 1e-6 (kkt_pass=True)
+    #    Wait: dimacs_p = 0.5 / (1 + 1e6) = 5e-7 too in 1D; use large ||x|| with small ||b|| = 1:
+    #    A = [[1]], b = [1], x = 1e4, s = 1 - 1e4 + 5e-3 -> r_p_raw = 5e-3, ||Ax||=1e4 -> r_p_rel=5e-7 <= 1e-6
+    #    while dimacs_p = 5e-3 / (1 + 1) = 2.5e-3 >> 1e-6 -> kkt_pass=True, dimacs_1e6_pass=False!
+    # ------------------------------------------------------------------
+    A_sep = sp.csc_matrix(np.array([[-1.0]]))
+    b_sep = np.array([1.0])
+    # -x + s = 1 with x = 1e4, s = 1 + 1e4 + 5e-3 -> r_p_raw = 5e-3, p_scale = 1e4+1 -> r_p_rel = 5e-7
+    rep_sep = extv.verify_external(P1, q1, A_sep, b_sep, cones1, [1e4], [1e4 + 1.0 + 5e-3], [0.0], "Solved")
+    total_valid_checks += 1
+    if not (rep_sep["kkt_pass"] and (not rep_sep["dimacs_1e6_pass"]) and (not rep_sep["both_pass"])):
+        failures.append(f"kkt_vs_dimacs_separation failed: {rep_sep}")
+
+    print(
+        f"[ADVERSARIAL VERIFIER SUITE] adversarial_cases={total_adversarial_bad}, "
+        f"false_PASS={false_pass_count}/{total_adversarial_bad}, "
+        f"valid_invariance_checks={total_valid_checks}, failures={len(failures)}"
+    )
+    if failures:
+        for f in failures[:20]:
+            print("  " + f, file=sys.stderr)
+        return 1
+    assert total_adversarial_bad >= 100, f"Expected >= 100 adversarial cases, got {total_adversarial_bad}"
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

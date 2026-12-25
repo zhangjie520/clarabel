@@ -116,6 +116,9 @@ priv struct GenPowerCone {
   grad : Array[Double]
   z : Array[Double]
   mut mu : Double
+  use_normalized_barrier : Bool
+  use_primal_dual_scaling : Bool
+  use_third_order_correction : Bool
   mut apply_3rd_order : Bool
   mut scale_m : Double
   mut zeta_hat : Double
@@ -152,7 +155,13 @@ priv struct GenPowerCone {
 }
 
 ///|
-fn GenPowerCone::new(alpha : Array[Double], dim2 : Int32) -> GenPowerCone {
+fn GenPowerCone::new(
+  alpha : Array[Double],
+  dim2 : Int32,
+  use_normalized_barrier~ : Bool = true,
+  use_primal_dual_scaling~ : Bool = true,
+  use_third_order_correction~ : Bool = true,
+) -> GenPowerCone {
   let dim1 = alpha.length()
   let dim = dim1 + dim2
   let two_alpha = Array::make(dim1, 0.0)
@@ -176,7 +185,10 @@ fn GenPowerCone::new(alpha : Array[Double], dim2 : Int32) -> GenPowerCone {
     grad: Array::make(dim, 0.0),
     z: Array::make(dim, 0.0),
     mu: 1.0,
-    apply_3rd_order: true,
+    use_normalized_barrier,
+    use_primal_dual_scaling,
+    use_third_order_correction,
+    apply_3rd_order: use_third_order_correction,
     scale_m: 1.0,
     zeta_hat: 1.0,
     z_hat: Array::make(dim, 0.0),
@@ -262,14 +274,26 @@ priv enum ConeImpl {
 }
 
 ///|
-fn make_cone_impl(t : SupportedConeT) -> ConeImpl {
+fn make_cone_impl_with_settings(
+  t : SupportedConeT,
+  settings : DefaultSettings,
+) -> ConeImpl {
   match t {
     ZeroConeT(dim) => Zero(ZeroCone::new(dim))
     NonnegativeConeT(dim) => Nonneg(NonnegativeCone::new(dim))
     SecondOrderConeT(dim) => SOC(SecondOrderCone::new(dim))
     ExponentialConeT => Exp(ExponentialCone::new())
     PowerConeT(a) => Pow(PowerCone::new(a))
-    GenPowerConeT(a, d2) => GenPow(GenPowerCone::new(a, d2))
+    GenPowerConeT(a, d2) =>
+      GenPow(
+        GenPowerCone::new(
+          a,
+          d2,
+          use_normalized_barrier=settings.genpow_normalized_barrier,
+          use_primal_dual_scaling=settings.genpow_primal_dual_scaling,
+          use_third_order_correction=settings.genpow_third_order_correction,
+        ),
+      )
     PSDTriangleConeT(dim) => PSD(PSDTriangleCone::new(dim))
   }
 }
@@ -388,7 +412,7 @@ fn ConeImpl::is_sparse_expandable(self : ConeImpl) -> Bool {
 ///|
 fn ConeImpl::allows_primal_dual_scaling(self : ConeImpl) -> Bool {
   match self {
-    GenPow(_) => true
+    GenPow(c) => c.use_primal_dual_scaling
     _ => true
   }
 }
@@ -403,7 +427,10 @@ fn ConeImpl::hs_is_diagonal(self : ConeImpl) -> Bool {
 }
 
 ///|
-fn CompositeCone::new(types : ArrayView[SupportedConeT]) -> CompositeCone {
+fn CompositeCone::new_with_settings(
+  types : ArrayView[SupportedConeT],
+  settings : DefaultSettings,
+) -> CompositeCone {
   let cones : Array[ConeImpl] = []
   let mut numel = 0
   let mut degree = 0
@@ -416,7 +443,7 @@ fn CompositeCone::new(types : ArrayView[SupportedConeT]) -> CompositeCone {
   let mut r_pos = 0
   let mut b_pos = 0
   for i in 0..<types.length() {
-    let c = make_cone_impl(types[i])
+    let c = make_cone_impl_with_settings(types[i], settings)
     symmetric = symmetric && c.is_symmetric()
     allows_pd = allows_pd && c.allows_primal_dual_scaling()
     let nv = c.numel()
@@ -1034,6 +1061,26 @@ fn GenPowerCone::is_primal_feasible_shifted(
   let dsd = ds.data
   let dso = ds.off
   let alpha = self.alpha
+  if !self.use_normalized_barrier {
+    // Unnormalized upstream-style path: phi = prod(s_i^(2*alpha_i)), zeta = phi - ||w||^2
+    let mut phi = 1.0
+    for i in 0..<dim1 {
+      let si = sd[so + i] + step * dsd[dso + i]
+      if si <= 0.0 || si.is_nan() || si.is_inf() {
+        return false
+      }
+      phi *= @math.pow(si, self.two_alpha[i])
+    }
+    if phi <= 0.0 || phi.is_nan() || phi.is_inf() {
+      return false
+    }
+    let mut norm2w = 0.0
+    for i in 0..<dim2 {
+      let wi = sd[so + dim1 + i] + step * dsd[dso + dim1 + i]
+      norm2w += wi * wi
+    }
+    return phi - norm2w > 0.0
+  }
   let mut half_log_phi = 0.0
   for i in 0..<dim1 {
     let si = sd[so + i] + step * dsd[dso + i]
@@ -1069,6 +1116,26 @@ fn GenPowerCone::is_dual_feasible_shifted(
   let dzd = dz.data
   let dzo = dz.off
   let alpha = self.alpha
+  if !self.use_normalized_barrier {
+    // Unnormalized upstream-style path: phi = prod((z_i / alpha_i)^(2*alpha_i)), zeta = phi - ||w||^2
+    let mut phi = 1.0
+    for i in 0..<dim1 {
+      let zi = zd[zo + i] + step * dzd[dzo + i]
+      if zi <= 0.0 || zi.is_nan() || zi.is_inf() {
+        return false
+      }
+      phi *= @math.pow(zi / alpha[i], self.two_alpha[i])
+    }
+    if phi <= 0.0 || phi.is_nan() || phi.is_inf() {
+      return false
+    }
+    let mut norm2w = 0.0
+    for i in 0..<dim2 {
+      let wi = zd[zo + dim1 + i] + step * dzd[dzo + dim1 + i]
+      norm2w += wi * wi
+    }
+    return phi - norm2w > 0.0
+  }
   let mut half_log_phi = 0.5 * self.log_alpha_term
   for i in 0..<dim1 {
     let zi = zd[zo + i] + step * dzd[dzo + i]
@@ -1098,6 +1165,28 @@ fn GenPowerCone::barrier_dual_arr(
   let dim1 = self.alpha.length()
   let dim2 = self.dim2
   let alpha = self.alpha
+  if !self.use_normalized_barrier {
+    let mut phi = 1.0
+    let mut log_z_sum = 0.0
+    for i in 0..<dim1 {
+      let zi = z[i]
+      if zi <= 0.0 || zi.is_nan() || zi.is_inf() {
+        return @double.infinity
+      }
+      phi *= @math.pow(zi / alpha[i], self.two_alpha[i])
+      log_z_sum += (1.0 - alpha[i]) * logsafe(zi)
+    }
+    let mut norm2w = 0.0
+    for i in 0..<dim2 {
+      let wi = z[dim1 + i]
+      norm2w += wi * wi
+    }
+    let zeta = phi - norm2w
+    if !(phi > 0.0 && phi.is_finite() && zeta > 0.0 && zeta.is_finite()) {
+      return @double.infinity
+    }
+    return -logsafe(zeta) - log_z_sum
+  }
   let mut half_log_phi = 0.5 * self.log_alpha_term
   let mut log_z_sum = 0.0
   for i in 0..<dim1 {
@@ -1253,6 +1342,72 @@ fn GenPowerCone::update_dual_grad_h(
   let zo = z.off
   let alpha = self.alpha
   let two_a = self.two_alpha
+  if !self.use_normalized_barrier {
+    // Unnormalized upstream-style evaluation (replicates Clarabel.rs v0.11.1 phi = prod((z_i/a_i)^(2*a_i))):
+    // Fails cleanly when phi overflows/underflows or phi - ||w||^2 <= 0 (where Rust panics at genpowcone.rs:370).
+    let mut phi = 1.0
+    for i in 0..<dim1 {
+      let zi = zd[zo + i]
+      if zi <= 0.0 || zi.is_nan() || zi.is_inf() {
+        return false
+      }
+      phi *= @math.pow(zi / alpha[i], two_a[i])
+    }
+    let mut norm2w = 0.0
+    for i in 0..<dim2 {
+      let wi = zd[zo + dim1 + i]
+      norm2w += wi * wi
+    }
+    let zeta = phi - norm2w
+    if !(phi > 0.0 && phi.is_finite() && zeta > 0.0 && zeta.is_finite()) {
+      return false
+    }
+    let m = phi.sqrt()
+    let inv_m = 1.0 / m
+    self.scale_m = m
+    self.zeta_hat = zeta / phi
+    for i in 0..<dim1 {
+      self.z_hat[i] = zd[zo + i] * inv_m
+    }
+    for i in 0..<dim2 {
+      self.z_hat[dim1 + i] = zd[zo + dim1 + i] * inv_m
+    }
+    let inv_zeta = 1.0 / zeta
+    let phi_plus_w = phi + norm2w
+    let p0 = (phi_plus_w * 0.5).sqrt()
+    let p1 = -2.0 * phi / p0
+    let q0 = (zeta * phi * 0.5).sqrt()
+    let r1 = 2.0 * (zeta * phi / phi_plus_w).sqrt()
+    let grad = self.grad
+    let tau_hat = self.tau_hat
+    let d1_hat = self.d1_hat
+    let p = self.p
+    let q = self.q
+    let r = self.r
+    let d1 = self.d1
+    for i in 0..<dim1 {
+      let ai = alpha[i]
+      let zi = zd[zo + i]
+      let inv_zi = 1.0 / zi
+      let tau_i = two_a[i] * inv_zi
+      tau_hat[i] = tau_i * m
+      grad[i] = -phi * tau_i * inv_zeta - (1.0 - ai) * inv_zi
+      let d1_i = (phi * tau_i * inv_zeta + (1.0 - ai) * inv_zi) * inv_zi
+      d1[i] = d1_i
+      d1_hat[i] = d1_i * phi
+      p[i] = p0 * inv_zeta * tau_i * phi.sqrt()
+      q[i] = q0 * inv_zeta * tau_i
+    }
+    self.d2 = 2.0 * inv_zeta
+    self.d2_hat = 2.0 * phi * inv_zeta
+    for i in 0..<dim2 {
+      let wi = zd[zo + dim1 + i]
+      grad[dim1 + i] = 2.0 * inv_zeta * wi
+      p[dim1 + i] = p1 * inv_zeta * wi / phi.sqrt()
+      r[i] = r1 * inv_zeta * wi / phi.sqrt()
+    }
+    return true
+  }
   let mut half_log_phi = 0.5 * self.log_alpha_term
   for i in 0..<dim1 {
     let zi = zd[zo + i]
@@ -1460,12 +1615,16 @@ fn GenPowerCone::update_scaling_pd(
   for i in 0..<dim {
     self.z[i] = zd[zo + i]
   }
-  self.apply_3rd_order = scaling_strategy == PrimalDual
-  if scaling_strategy == Dual {
+  if !self.use_primal_dual_scaling || scaling_strategy == Dual {
     self.mu = mu_in
     self.fill_dual_scaling_vecs()
+    // When PD scaling is explicitly disabled (ablation Variant D), honor the caller's
+    // 3rd-order toggle; when PD was enabled and fell back to Dual strategy, disable 3rd-order.
+    self.apply_3rd_order = self.use_third_order_correction &&
+      !self.use_primal_dual_scaling
     return true
   }
+  self.apply_3rd_order = self.use_third_order_correction
 
   // Copy s into work_s and compute primal gradient zt = g(s)
   let sd = s.data

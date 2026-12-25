@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>clarabel.mbt v0.8.0 — Pure-MoonBit WebAssembly Conic Solver &amp; Real Standard File Studio</title>
+  <title>clarabel.mbt v0.9.0 — Pure-MoonBit WebAssembly Conic Solver &amp; GenPowerCone Reversal Lab</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -152,6 +152,9 @@
       gap: 16px;
       align-items: start;
     }
+    .grid > div, .grid-mpc > div {
+      min-width: 0;
+    }
     @media (max-width: 1000px) {
       .grid, .grid-mpc { grid-template-columns: 1fr; }
     }
@@ -160,6 +163,11 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px 18px;
+      min-width: 0;
+    }
+    code {
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .card + .card { margin-top: 16px; }
     .card h2 {
@@ -316,6 +324,14 @@
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
+    }
+    .kpi-grid.kpi-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 720px) {
+      .kpi-grid.kpi-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     .kpi {
       background: var(--panel-2);
@@ -474,6 +490,7 @@
     .table-scroll {
       max-height: 225px;
       overflow-y: auto;
+      overflow-x: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
       margin-top: 10px;
@@ -481,6 +498,7 @@
     .bench-table-scroll {
       max-height: 460px;
       overflow-y: auto;
+      overflow-x: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
       margin-top: 12px;
@@ -541,33 +559,108 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.8.0 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.9.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
-        <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) + client-side <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> solver running 100% locally in WebAssembly (zero BLAS/LAPACK, zero server).</p>
+        <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) with interactive <strong>GenPowerCone Reversal Lab</strong> &amp; client-side <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> solver running 100% locally in WebAssembly.</p>
       </div>
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
         <a class="btn-link" href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io Docs</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real-World Benchmarks</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">GenPow 500 + Fuzz Audit</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">GenPow Ablation &amp; Held-Out</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a>
       </div>
     </header>
 
     <div id="errorBanner" class="banner-err hidden"></div>
 
     <div class="tabs" role="tablist">
-      <button class="tab hero-tab active" data-tab="mpc">1. Live Drone MPC (QP)</button>
+      <button class="tab hero-tab active" data-tab="genpow">1. GenPowerCone Reversal Lab</button>
       <button class="tab hero-tab" data-tab="custom">2. Real Files &amp; Dropzone (.mps/.qps/.dat-s)</button>
-      <button class="tab" data-tab="chordal">3. Chordal SDP Lab (100×100)</button>
-      <button class="tab" data-tab="portfolio">4. Markowitz Frontier (SOCP)</button>
-      <button class="tab" data-tab="maxcut">5. Max-Cut (SDP)</button>
-      <button class="tab" data-tab="maxent">6. Max-Entropy (ExpCone)</button>
-      <button class="tab" data-tab="benchmarks">7. Live 12-Case Wasm Benchmarks</button>
+      <button class="tab hero-tab" data-tab="mpc">3. Live Drone MPC (QP)</button>
+      <button class="tab" data-tab="chordal">4. Chordal SDP Lab (100×100)</button>
+      <button class="tab" data-tab="portfolio">5. Markowitz Frontier (SOCP)</button>
+      <button class="tab" data-tab="maxcut">6. Max-Cut (SDP)</button>
+      <button class="tab" data-tab="maxent">7. Max-Entropy (ExpCone)</button>
+      <button class="tab" data-tab="benchmarks">8. Live 12-Case Wasm Benchmarks</button>
     </div>
 
-    <!-- TAB 1: FLAGSHIP 2D DRONE MPC REAL-TIME CONTROL + FAULT INJECTION -->
-    <div id="mpcView" class="grid-mpc">
+    <!-- TAB 1 (DEFAULT): GENPOWERCONE REVERSAL & CAUSAL ABLATION LAB -->
+    <div id="genpowView" class="grid">
+      <div>
+        <div class="card">
+          <h2>
+            <span>Replay a Hard GenPowerCone Case Locally</span>
+            <span id="gpTagPill" class="pill ok">Live Wasm</span>
+          </h2>
+          <p class="subtext">Solve cases where upstream Rust <code>Clarabel.rs v0.11.1</code> stalls or panics — right inside your browser in pure MoonBit WebAssembly. Toggle each algorithm component live to inspect the causal effect.</p>
+          <div id="gpCaseBtns" class="btn-row" style="margin-bottom:12px;"></div>
+          <div id="gpDescBox" class="ref-banner">—</div>
+
+          <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:10px;">
+            <div style="font-size:0.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">Live Algorithm Ablation Toggles (Re-solves in Browser Wasm)</div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <label class="chk-label"><input id="gp-chk-norm" type="checkbox" checked /> <strong>M_z Scale-Normalized Barrier</strong> <span style="color:var(--muted);font-size:0.76rem">(eliminates φ overflow &amp; ζ&le;0 panic)</span></label>
+              <label class="chk-label"><input id="gp-chk-pd" type="checkbox" checked /> <strong>Dahl-Andersen Rank-(3,3) Primal-Dual Scaling</strong> <span style="color:var(--muted);font-size:0.76rem">(H_PD z = s, H_PD g(s) = g*(z))</span></label>
+              <label class="chk-label"><input id="gp-chk-3rd" type="checkbox" checked /> <strong>Exact O(d) 3rd-Order Mehrotra Correction</strong> <span style="color:var(--muted);font-size:0.76rem">(requires Primal-Dual scaling)</span></label>
+            </div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button id="btn-gp-full" class="btn active-toggle">Full v0.9.0 (All ON)</button>
+              <button id="btn-gp-normonly" class="btn secondary">Norm-Only (PD=OFF, 3rd=OFF)</button>
+              <button id="btn-gp-orig" class="btn secondary">Original Dual-Only (All OFF)</button>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-gp-solve" class="btn">Re-Solve Locally ▶</button>
+            <button id="btn-gp-dl-prob" class="btn secondary">Download Problem JSON</button>
+            <button id="btn-gp-dl-sol" class="btn secondary">Export Solution (x,s,z)</button>
+          </div>
+          <p class="subtext" style="margin-top:10px;margin-bottom:0;">External verification command: <code>python3 scripts/external_kkt_verifier.py problem.json solution.json</code></p>
+        </div>
+      </div>
+
+      <div>
+        <div id="gpKpiGrid" class="kpi-grid kpi-grid-3"></div>
+
+        <div class="card">
+          <h2>
+            <span>Side-by-Side Comparison: Recorded Rust vs Live MoonBit Wasm</span>
+            <span id="gpCmpBadge" class="pill ok">—</span>
+          </h2>
+          <p class="subtext" style="margin-bottom:8px;">Rust column shows <strong>recorded native single-threaded</strong> <code>Clarabel.rs v0.11.1</code> output (explicitly labeled); MoonBit column is <strong>computed live right now</strong> in your browser's WebAssembly engine.</p>
+          <div class="table-scroll" style="max-height:280px;margin-top:4px;">
+            <table class="telemetry">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Recorded Rust <code>v0.11.1</code> (Best-of-4)</th>
+                  <th>Live MoonBit Wasm (Current Toggles)</th>
+                </tr>
+              </thead>
+              <tbody id="gpCmpBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Live Browser Wasm Convergence Curve (log₁₀)</span>
+            <span id="gpConvBadge" class="pill ok">—</span>
+          </h2>
+          <div id="gpConvChartWrap" class="chart-wrap"></div>
+          <div class="legend">
+            <span><i class="dot" style="background: var(--cyan)"></i>Barrier &mu;</span>
+            <span><i class="dot" style="background: var(--amber)"></i>r_prim</span>
+            <span><i class="dot" style="background: var(--violet)"></i>r_dual</span>
+            <span><i class="dot" style="background: var(--emerald)"></i>gap_rel</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: 2D DRONE MPC REAL-TIME CONTROL + FAULT INJECTION -->
+    <div id="mpcView" class="grid-mpc hidden">
       <div>
         <div class="card">
           <h2>
@@ -876,7 +969,7 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.8.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.9.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
       <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">GenPow + Fuzz Audit</a></span>
     </footer>
   </div>
@@ -884,6 +977,7 @@
   <script type="module">
     import { loadClarabelWasm } from "./wasm_bridge.js";
     import { REAL_STANDARD_FILES } from "./real_standard_files.js";
+    import { GENPOW_CHALLENGE_CASES } from "./genpow_reversals.js";
 
     const ASSET_NAMES = ["US Equity", "Intl Equity", "Corp Bond", "Treasury", "Gold"];
 
@@ -1128,7 +1222,9 @@
     ];
 
     let wasmSolver = null;
-    let activeTab = "mpc";
+    let activeTab = "genpow";
+    let activeGenpowIdx = 0;
+    let lastGenpowRes = null;
     let customFmt = "mps";
     let activeRealFile = null;
     let chordalSize = 30;
@@ -1661,7 +1757,8 @@
           ratePill.textContent = `FAULT: ${res.status} · Motion Halted`;
           ratePill.className = "pill err";
         } else {
-          ratePill.textContent = `${dispFps} fps · solve p50=${solveP50.toFixed(2)}ms · frame p95=${frameP95.toFixed(2)}ms`;
+          const solvesPerSec = Math.round(1000 / Math.max(0.1, solveP50));
+          ratePill.textContent = `solve p50=${solveP50.toFixed(2)}ms (p95=${solveP95.toFixed(2)}ms) · ~${solvesPerSec} solves/s`;
           ratePill.className = "pill ok";
         }
         $("mpcCoordReadout").textContent = `drone=(${mpcState.px.toFixed(2)}, ${mpcState.py.toFixed(2)})  target=(${mpcState.tx.toFixed(2)}, ${mpcState.ty.toFixed(2)})`;
@@ -2372,21 +2469,168 @@
       renderAudit(res.certificate || null);
     }
 
+    // =========================================================================
+    // TAB 1: GENPOWERCONE REVERSAL & CAUSAL ABLATION LAB
+    // =========================================================================
+    function downloadTextFile(filename, text) {
+      const blob = new Blob([text], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    function runGenpowLab() {
+      if (!wasmSolver) return;
+      showError("");
+      const item = GENPOW_CHALLENGE_CASES[activeGenpowIdx];
+      const useNorm = $("gp-chk-norm").checked;
+      const usePd = $("gp-chk-pd").checked;
+      const use3rd = $("gp-chk-3rd").checked;
+      $("btn-gp-full").classList.toggle("active-toggle", useNorm && usePd && use3rd);
+      $("btn-gp-normonly").classList.toggle("active-toggle", useNorm && !usePd && !use3rd);
+      $("btn-gp-orig").classList.toggle("active-toggle", !useNorm && !usePd && !use3rd);
+
+      $("gpTagPill").textContent = item.tag;
+      $("gpTagPill").className = "pill " + (item.tag_class || "ok");
+      $("gpDescBox").innerHTML = `<strong>${item.title}</strong><br/>${item.desc}`;
+
+      const t0 = performance.now();
+      const res = wasmSolver.solve({
+        scenario: "custom_json",
+        problem_json: item.json,
+        genpow_normalized_barrier: useNorm,
+        genpow_primal_dual_scaling: usePd,
+        genpow_third_order_correction: use3rd,
+      });
+      const e2eMs = performance.now() - t0;
+      if (!res.ok) {
+        showError(`GenPowerCone Wasm solve error: ${res.error}`);
+        return;
+      }
+      lastGenpowRes = { item, res, flags: { useNorm, usePd, use3rd } };
+
+      const cert = res.certificate || {};
+      const okSolved = res.status === "Solved" && cert.is_certified;
+      const rr = item.recorded_rust;
+      const toggleLabel = (useNorm ? "Norm+" : "Raw+") + (usePd ? "PD+" : "Dual+") + (use3rd ? "3rd" : "1st");
+
+      renderKpis([
+        { label: "Live Wasm Status", value: res.status, sub: `(${res.iterations} it)`, cls: okSolved ? "accent" : "amber", compact: res.status.length > 10 },
+        { label: "Unified KKT Cert", value: cert.is_certified ? "CERTIFIED" : "NOT CERT", cls: cert.is_certified ? "accent" : "amber" },
+        { label: "Browser E2E Time", value: e2eMs.toFixed(2) + " ms", cls: "cyan" },
+        { label: "Raw ‖Ax+s−b‖∞", value: fmtSci(cert.primal_residual_inf) },
+        { label: "Raw ‖Px+q+Aᵀz‖∞", value: fmtSci(cert.dual_residual_inf) },
+        { label: "Active Mode", value: toggleLabel, cls: useNorm && usePd && use3rd ? "accent" : "amber" },
+      ], "gpKpiGrid");
+
+      $("gpCmpBadge").textContent = okSolved ? `Live Wasm: CERTIFIED (${res.iterations} it)` : `Live Wasm: ${res.status} (${res.iterations} it)`;
+      $("gpCmpBadge").className = "pill " + (okSolved ? "ok" : "warn");
+
+      const rustColor = rr.best4_verdict === "PASS" ? "var(--emerald)" : "var(--rose)";
+      const mbtColor = okSolved ? "var(--emerald)" : "var(--amber)";
+      const rowsHtml = [
+        ["Execution Source", "Recorded native (1-thread)", "Live browser WebAssembly"],
+        ["Solver Status", `<span style="color:${rustColor};font-weight:700">${rr.best4_status}</span> <span style="color:var(--muted)">(Default: ${rr.default_status})</span>`, `<span style="color:${mbtColor};font-weight:700">${res.status}</span> (${toggleLabel})`],
+        ["Iterations", String(rr.best4_iters), String(res.iterations)],
+        ["KKT Verification", `<span style="color:${rustColor};font-weight:700">${rr.best4_verdict}</span>`, `<span style="color:${mbtColor};font-weight:700">${cert.is_certified ? "CERTIFIED (PASS)" : "NOT CERTIFIED"}</span>`],
+        ["Clarabel max_rel", rr.best4_cl_rel, fmtSci(Math.max(cert.primal_residual_rel || 0, cert.dual_residual_rel || 0, cert.duality_gap_rel || 0))],
+        ["Raw Primal Residual", "— (see manifest_500.json)", fmtSci(cert.primal_residual_inf)],
+        ["Raw Dual Residual", "— (see manifest_500.json)", fmtSci(cert.dual_residual_inf)],
+        ["Primal Objective", "—", fmtNum(res.obj_val, 6)],
+        ["Max Cone Violation", "—", fmtSci(Math.max(cert.max_primal_cone_violation || 0, cert.max_dual_cone_violation || 0))],
+        ["Browser Parse+Solve+Verify", "N/A (recorded native)", `${e2eMs.toFixed(2)} ms (Wasm ${res.wall_ms.toFixed(2)} ms)`],
+      ].map(([k, rv, mv]) => `<tr><td>${k}</td><td>${rv}</td><td>${mv}</td></tr>`).join("");
+      $("gpCmpBody").innerHTML = rowsHtml;
+
+      $("gpConvBadge").textContent = `${res.status} · ${res.iterations} iters · ${e2eMs.toFixed(2)} ms E2E`;
+      $("gpConvBadge").className = "pill " + (okSolved ? "ok" : "warn");
+      $("gpConvChartWrap").innerHTML = buildConvergenceSvg(res.telemetry || []);
+    }
+
+    function initGenpowLab() {
+      const wrap = $("gpCaseBtns");
+      wrap.innerHTML = "";
+      GENPOW_CHALLENGE_CASES.forEach((c, idx) => {
+        const b = document.createElement("button");
+        b.className = "btn " + (idx === 0 ? "active-toggle" : "secondary");
+        b.textContent = c.id === "gp500_112" ? "gp500_112 (Rust Stall)" :
+                        c.id === "gp500_122" ? "gp500_122 (Rust Panic)" :
+                        c.id === "app_cd50_bea_sectors" ? "50-Sector Cobb-Douglas" :
+                        "gp500_172 (Honest Limit)";
+        b.dataset.gpidx = String(idx);
+        b.addEventListener("click", () => {
+          activeGenpowIdx = idx;
+          for (const el of wrap.querySelectorAll("button")) {
+            const on = el === b;
+            el.classList.toggle("active-toggle", on);
+            el.classList.toggle("secondary", !on);
+          }
+          runGenpowLab();
+        });
+        wrap.appendChild(b);
+      });
+      for (const cid of ["gp-chk-norm", "gp-chk-pd", "gp-chk-3rd"]) {
+        $(cid).addEventListener("change", () => runGenpowLab());
+      }
+      $("btn-gp-full").addEventListener("click", () => {
+        $("gp-chk-norm").checked = true; $("gp-chk-pd").checked = true; $("gp-chk-3rd").checked = true;
+        runGenpowLab();
+      });
+      $("btn-gp-normonly").addEventListener("click", () => {
+        $("gp-chk-norm").checked = true; $("gp-chk-pd").checked = false; $("gp-chk-3rd").checked = false;
+        runGenpowLab();
+      });
+      $("btn-gp-orig").addEventListener("click", () => {
+        $("gp-chk-norm").checked = false; $("gp-chk-pd").checked = false; $("gp-chk-3rd").checked = false;
+        runGenpowLab();
+      });
+      $("btn-gp-solve").addEventListener("click", () => runGenpowLab());
+      $("btn-gp-dl-prob").addEventListener("click", () => {
+        const item = GENPOW_CHALLENGE_CASES[activeGenpowIdx];
+        downloadTextFile(`${item.id}.json`, item.json);
+      });
+      $("btn-gp-dl-sol").addEventListener("click", () => {
+        if (!lastGenpowRes) return;
+        const { item, res, flags } = lastGenpowRes;
+        downloadTextFile(`${item.id}_solution.json`, JSON.stringify({
+          problem_id: item.id,
+          solver: "clarabel.mbt v0.9.0 (browser Wasm)",
+          flags,
+          status: res.status,
+          iterations: res.iterations,
+          obj_val: res.obj_val,
+          x: res.x,
+          s: res.s,
+          z: res.z,
+          certificate: res.certificate,
+        }, null, 2));
+      });
+    }
+
     // Wire top-level tabs
     for (const btn of document.querySelectorAll(".tab")) {
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;
         for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b === btn);
+        const isGp = activeTab === "genpow";
         const isMpc = activeTab === "mpc";
         const isBench = activeTab === "benchmarks";
+        $("genpowView").classList.toggle("hidden", !isGp);
         $("mpcView").classList.toggle("hidden", !isMpc);
-        $("workbenchView").classList.toggle("hidden", isMpc || isBench);
+        $("workbenchView").classList.toggle("hidden", isGp || isMpc || isBench);
         $("benchView").classList.toggle("hidden", !isBench);
         if (isMpc) {
           startMpcLoop();
         } else {
           stopMpcLoop();
-          if (isBench) {
+          if (isGp) {
+            runGenpowLab();
+          } else if (isBench) {
             if (benchResults.length === 0) runBenchmarkSuite();
           } else {
             for (const id of ["chordal", "portfolio", "maxcut", "maxent", "custom"]) {
@@ -2495,18 +2739,19 @@
     $("btn-solve-custom").addEventListener("click", () => runActiveScenario());
     $("btn-run-bench").addEventListener("click", runBenchmarkSuite);
     initRealStandardButtonsAndDropzone();
+    initGenpowLab();
     // Default Custom Studio to unmodified Netlib AFIRO so Tab 2 opens on a real third-party file!
     renderCustomSubtab("mps", false);
     activeRealFile = REAL_STANDARD_FILES[0];
     $("ctrl-custom").value = REAL_STANDARD_FILES[0].content;
 
-    // Boot WebAssembly engine
+    // Boot WebAssembly engine -> immediately solve Tab 1 (GenPowerCone Reversal Lab) live!
     try {
       wasmSolver = await loadClarabelWasm("./clarabel_demo.wasm");
       const kb = (wasmSolver.binaryBytes / 1024).toFixed(1);
       $("wasmStatusPill").textContent = `Wasm v${wasmSolver.wasmVersion} Ready · ${kb} KB (${wasmSolver.loadMs.toFixed(1)} ms)`;
       $("wasmStatusPill").className = "pill ok";
-      startMpcLoop();
+      runGenpowLab();
     } catch (err) {
       $("wasmStatusPill").textContent = "Wasm Load Failed";
       $("wasmStatusPill").className = "pill err";

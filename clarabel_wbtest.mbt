@@ -361,4 +361,96 @@ test "wb_genpow_primal_dual_rank33_and_3rd_order_exact" {
   for i in 0..<dim {
     assert_true(gc.grad[i].is_finite())
   }
+
+  // 4. Independent 4th-order central finite-difference proof of the O(d) 3rd-order
+  //    directional derivative eta = 0.5 * D^3 f*(z)[u, v] on high-dim (d1=6, d2=9):
+  //    By symmetry of D^3 f*(z), D^3 f*(z)[u, v] = d/dt|_{t=0} (H*(z + t*v) * u)
+  //    and with sigma_mu = 0, higher_correction_into_shift computes
+  //      shift = -eta = -0.5 * D^3 f*(z)[H*(z)^{-1} ds, dz]  (with delta_s = ds, delta_z = dz).
+  let a6 = [0.02, 0.08, 0.15, 0.20, 0.25, 0.30]
+  let d1_fd = 6
+  let d2_fd = 9
+  let dim_fd = d1_fd + d2_fd
+  let gfd = GenPowerCone::new(a6, d2_fd)
+  let s_fd = [
+    1.3, 0.9, 1.7, 1.1, 1.5, 0.8, 0.08, -0.05, 0.06, -0.04, 0.07, -0.03, 0.05, -0.06,
+    0.04,
+  ]
+  let z_fd = [
+    1.1, 1.4, 0.95, 1.6, 1.2, 1.8, -0.11, 0.09, -0.08, 0.07, -0.05, 0.06, -0.09,
+    0.04, -0.07,
+  ]
+  let ds_fd = [
+    0.09, -0.07, 0.05, -0.08, 0.06, -0.04, 0.03, -0.02, 0.04, -0.05, 0.02, -0.03,
+    0.05, -0.01, 0.03,
+  ]
+  let dz_fd = [
+    -0.06, 0.08, -0.05, 0.04, -0.07, 0.09, -0.04, 0.05, -0.02, 0.03, -0.06, 0.02,
+    -0.03, 0.05, -0.04,
+  ]
+  assert_true(
+    ConeImpl::GenPow(gfd).update_scaling(
+      MutSlice::from_array(s_fd),
+      MutSlice::from_array(z_fd),
+      1.0,
+      PrimalDual,
+    ),
+  )
+  // Compute analytical eta = -shift (with sigma_mu = 0)
+  let sh_fd = Array::make(dim_fd, 0.0)
+  gfd.higher_correction_into_shift(
+    MutSlice::from_array(sh_fd),
+    MutSlice::from_array(ds_fd),
+    MutSlice::from_array(dz_fd),
+    0.0,
+  )
+  // Note: higher_correction_into_shift sets shift = -eta_bar where eta_bar = 0.5*D^3 f*(z)[u, dz]
+  // with u = H*(z)^{-1} ds (stored in gfd.work_u)!
+  // Verify directly against 4th-order central FD of H*(z + t*u) * dz:
+  //   D^3 f*(z)[u, dz] = (-g(z+2h u) + 8 g(z+h u) - 8 g(z-h u) + g(z-2h u))?
+  //   Actually H*(z + t*dz)*u has derivative D^3 f*(z)[u, dz] = d/dt|_{0} (d/dr|_{0} grad(z + t*dz + r*u))!
+  //   Even cleaner: d^2/dt^2|_{0} grad(z + t*w) = D^3 f*(z)[w, w], so by polarization:
+  //   D^3 f*(z)[u, v] = 0.25 * (D^3[u+v, u+v] - D^3[u-v, u-v]) using 4th-order FD of grad(z)!
+  // Verify directly via 4th-order central FD of t -> H*(z + t*dz) * u_true:
+  //   d/dt|_{t=0} (H*(z + t*dz) * u_true) == D^3 f*(z)[u_true, dz] == 2 * eta!
+  // Using 1st-derivative FD of H* avoids h^2 cancellation and hits ~1e-11 accuracy.
+  let m2 = gfd.scale_m * gfd.scale_m
+  let u_vec = Array::makei(dim_fd, fn(i) { m2 * gfd.work_u[i] })
+  let eval_hu = fn(zp : Array[Double]) -> Array[Double] raise {
+    let tmp_c = GenPowerCone::new(a6, d2_fd)
+    let ok = tmp_c.update_dual_grad_h(MutSlice::from_array(zp))
+    assert_true(ok)
+    tmp_c.mu = 1.0
+    tmp_c.fill_dual_scaling_vecs()
+    let out = Array::make(dim_fd, 0.0)
+    let work_tmp = Array::make(dim_fd, 0.0)
+    ConeImpl::GenPow(tmp_c).mul_hs(
+      MutSlice::from_array(out),
+      MutSlice::from_array(u_vec),
+      MutSlice::from_array(work_tmp),
+    )
+    out
+  }
+  let h = 1.0e-4
+  let zp1 = Array::makei(dim_fd, fn(i) { z_fd[i] + h * dz_fd[i] })
+  let zm1 = Array::makei(dim_fd, fn(i) { z_fd[i] - h * dz_fd[i] })
+  let zp2 = Array::makei(dim_fd, fn(i) { z_fd[i] + 2.0 * h * dz_fd[i] })
+  let zm2 = Array::makei(dim_fd, fn(i) { z_fd[i] - 2.0 * h * dz_fd[i] })
+  let hp1 = eval_hu(zp1)
+  let hm1 = eval_hu(zm1)
+  let hp2 = eval_hu(zp2)
+  let hm2 = eval_hu(zm2)
+  let inv_12h = 1.0 / (12.0 * h)
+  let mut max_fd_err = 0.0
+  let mut max_eta_mag = 0.0
+  for i in 0..<dim_fd {
+    let eta_fd = 0.5 *
+      (-hp2[i] + 8.0 * hp1[i] - 8.0 * hm1[i] + hm2[i]) *
+      inv_12h
+    let eta_analytic = -sh_fd[i]
+    max_eta_mag = @cmp.maximum(max_eta_mag, eta_fd.abs())
+    max_fd_err = @cmp.maximum(max_fd_err, (eta_analytic - eta_fd).abs())
+  }
+  assert_true(max_eta_mag > 1.0e-3)
+  assert_true(max_fd_err / max_eta_mag < 1.0e-10)
 }
