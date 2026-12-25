@@ -1,9 +1,9 @@
-# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.7.0`)
+# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.8.0`)
 
 > **Important Scope Distinction**: This report evaluates **66 deterministic synthetic problems** generated inside [`cmd/industrial_bench/main.mbt`](./cmd/industrial_bench/main.mbt) to stress-test scaling (up to `n = 2,000, m = 6,048`), all 7 cones, ill-conditioning, rank deficiency, and both `PrimalInfeasible` and `DualInfeasible` Farkas certificates.
-> **For unmodified third-party real-world standard files (48 Netlib LP / Maros-Mészáros QP / SDPLIB 1.2 files audited by our standalone external NumPy/SciPy verifier), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md). For 3,000-case random differential fuzzing + 10,002 malformed parser mutations, see [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md).**
+> **For 60 unmodified third-party real-world standard files (48 Core + 12 Hard / Large Stress files verified with Raw + Clarabel + DIMACS 2-norm), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md). For our `GenPowerCone` algorithmic breakthrough (500 hard cases vs tuned Rust) + 3,000 differential & 10,002 malformed fuzz cases, see [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md).**
 
-This suite compares **`clarabel.mbt` `v0.7.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
+This suite compares **`clarabel.mbt` `v0.8.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
 
 For transparent numerical & scaling limits, see [`LIMITATIONS.md`](./LIMITATIONS.md); for multi-backend (`native`, `wasm`, `js`) timing breakdowns and Chordal SDP benchmarks, see [`BENCHMARKS.md`](./BENCHMARKS.md).
 
@@ -28,8 +28,8 @@ For transparent numerical & scaling limits, see [`LIMITATIONS.md`](./LIMITATIONS
 # Run the full 66-problem synthetic stress & scale suite
 moon run --target native --release cmd/industrial_bench
 
-# Run the 36-file unmodified third-party real-world suite (Netlib / Maros-Meszaros / SDPLIB)
-python3 scripts/run_third_party_suite.py
+# Run the 60-file unmodified third-party real-world suite (48 Core + 12 Hard Stress)
+python3 scripts/run_hard_suite_12.py && python3 scripts/run_third_party_suite.py
 ```
 
 > **Timing Protocol (Warm Re-Solve)**: Both solvers run single-threaded with identical default tolerances (`tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`) on Apple Silicon macOS. For every case, both solvers warm up once (and `clarabel.mbt` independently audits the unscaled KKT / Farkas certificate via `verify_solution`), then measure **median warm re-solve time** (excluding one-time symbolic AMD/QDLDL setup) over 15 runs (`< 2 ms`), 5 runs (`< 20 ms`), or 3 runs (`≥ 20 ms`). Cold setup vs warm solve timings are reported separately in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) and [`BENCHMARKS.md`](./BENCHMARKS.md).
