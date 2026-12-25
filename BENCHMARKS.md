@@ -1,6 +1,8 @@
 # clarabel.mbt — Accuracy & Performance Benchmarks vs Upstream Clarabel.rs v0.11.1
 
-This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt`** `v0.2.0` (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs`** `v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
+This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt`** `v0.3.0` (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs`** `v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
+
+> **Looking for large-scale industrial problems (up to `n = 2,000 / m = 6,048`)?** See the full **64-problem head-to-head report** in [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) (`64/64` exact status parity, `64/64` strict KKT/Farkas certification, **`1.44×` overall Native/Rust geomean**) and our transparent engineering boundaries in [**`LIMITATIONS.md`**](./LIMITATIONS.md).
 
 ---
 
@@ -56,7 +58,7 @@ Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) �
 
 ---
 
-## 3. Performance Comparison (`clarabel.mbt v0.2.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
+## 3. Performance Comparison (`clarabel.mbt v0.3.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
 
 All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup). `bench_qp_3x3_full_solve` measures **full solver setup + AMD + QDLDL + solve**; all other single-problem benchmarks measure **warm re-solve**; `bench_parametric_frontier_10pt` and `bench_mpc_parametric_12step` measure **10 consecutive in-place hot updates + solves**.
 
@@ -77,18 +79,18 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 | `bench_lasso_qp_n150` | `297.13 µs ± 6.86 µs` | **`453.72 µs ± 9.45 µs`** | **1.53×** | `1.01 ms ± 9.11 µs` | `1.36 ms ± 48.2 µs` |
 | `bench_huber_qp_n106` | `342.00 µs ± 13.7 µs` | **`463.35 µs ± 27.1 µs`** | **1.35×** | `1.20 ms ± 55.0 µs` | `1.33 ms ± 7.25 µs` |
 | `bench_logreg_expcone_25` *(50 ExpCones)* | `303.15 µs ± 8.17 µs` | **`649.32 µs ± 15.9 µs`** | **2.14×** | `1.40 ms ± 1.97 µs` | `1.09 ms ± 7.59 µs` |
-| `bench_genpowercone_pnorm_8` *(8×4D)* | `138.61 µs ± 6.50 µs` | **`311.06 µs ± 2.63 µs`** | **2.24×** | `812.29 µs ± 11.2 µs` | `445.81 µs ± 3.18 µs` |
+| `bench_genpowercone_pnorm_8` *(8×4D)* | `138.61 µs ± 6.50 µs` | **`266.92 µs ± 2.86 µs`** | **1.93×** | `681.77 µs ± 13.7 µs` | `412.42 µs ± 4.02 µs` |
 | `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs ± 9.63 µs` | **`325.96 µs ± 3.38 µs`** | **1.21×** | `799.88 µs ± 2.50 µs` | `913.78 µs ± 56.7 µs` |
 | `bench_mpc_parametric_12step` *(10 solves)* | `837.77 µs ± 21.6 µs` | **`1.11 ms ± 42.2 µs`** | **1.32×** | `2.78 ms ± 154 µs` | `2.80 ms ± 22.9 µs` |
 
 ### Highlights
 
 - **Beats or Matches Rust `Clarabel.rs v0.11.1` on Pure-MoonBit Native**: On `bench_sdp_maxcut_4x4` (**0.90×**) and `bench_qp_3x3_full_solve` (**0.94×**), zero-FFI pure MoonBit runs **faster than Rust**, while `bench_sdp_maxcut_6x6` (**1.06×**), `bench_sparse_lp_n200` (**1.14×**), `bench_sparse_socp_portfolio_10d` (**1.16×**), `bench_sdp_mobius_8x8` (**1.21×**), `bench_sparse_lp_n600` (**1.22×**), `bench_tridiag_qp_n300` (**1.23×**), and `bench_mpc_parametric_12step` (**1.32×**) all sit within **`1.06× – 1.32×`** of Rust release binaries — with **zero LAPACK/BLAS/C FFI**.
-- **Real-Time Browser WebAssembly**: Every single small-to-medium conic problem (including **8×8 Möbius Max-Cut SDP at 799.9 µs**, **10×3D PowerCone at 601.9 µs**, and **8×4D GenPowerCone at 812.3 µs**) solves in **under 1 millisecond** inside pure WebAssembly. A 12-step receding-horizon LQR-MPC QP runs at **`278 µs` per control step (>3,500 Hz)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.53 ms`**.
+- **Real-Time Browser WebAssembly**: Every single small-to-medium conic problem (including **8×8 Möbius Max-Cut SDP at 799.9 µs**, **10×3D PowerCone at 601.9 µs**, and **8×4D GenPowerCone at 681.8 µs**) solves in **under 1 millisecond** inside pure WebAssembly. A 12-step receding-horizon LQR-MPC QP runs at **`278 µs` per control step (>3,500 Hz)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.53 ms`**.
 
 ---
 
-## 4. Two-Pass Hot-Kernel Optimization Impact (`v0.1.0` Baseline → `v0.2.0`)
+## 4. Three-Pass Hot-Kernel Optimization Impact (`v0.1.0` Baseline → `v0.3.0`)
 
 ### Pass 1 (Commit `0b668be` — QDLDL, CSC, KKT Regularization, Dense Mul)
 - Split symbolic vs numeric QDLDL refactorization (`qdldl_factor_numeric`), split packed `iwork`, and inlined permutation/zero-skipping solves.
@@ -103,7 +105,11 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
    - Fused `NonnegativeCone::combined_ds_shift` from 6 passes down to 1 single stride-1 pass and hoisted raw array refs across `Nonneg` hot loops.
    - Added `QDLDLFactorisation::solve_into` / `solve_add_into` to eliminate full `(n+m+p)` copies during KKT solves & iterative refinement, and skipped 3 `pmat.quad_form` scans per step whenever `P.nnz() == 0`.
 
-| Benchmark Problem | Native (`v0.1.0` pre-Pass 1) | Native (`v0.1.0` post-Pass 1) | Native (`v0.2.0` post-Pass 2) | Total Native Speedup | Wasm (`v0.1.0` pre-Pass 1) | Wasm (`v0.2.0` post-Pass 2) | Total Wasm Speedup |
+### Pass 3 (`v0.3.0` — Zero-Allocation `GenPowerCone` & High-Dimensional `dim2 > 1` Parity)
+- Precomputed `two_alpha`, `one_plus_a_over_a`, and `log_alpha_term` inside `GenPowerCone::new`, inlined `newton_raphson_genpowcone` (eliminating closures and `dim1` redundant `logsafe` calls per Newton iteration), made shifted feasibility checks zero-allocation, collapsed `update_dual_grad_h` to a single `exp`, and hoisted `mul_hs` / `compute_barrier`.
+- Impact on `bench_genpowercone_pnorm_8`: Native `311.06 µs → 266.92 µs` (**+16.5%**), Wasm `812.29 µs → 681.77 µs` (**+19.1%**), JS `445.81 µs → 412.42 µs` (**+8.1%**).
+
+| Benchmark Problem | Native (`v0.1.0` pre-Pass 1) | Native (`v0.1.0` post-Pass 1) | Native (`v0.3.0` post-Pass 3) | Total Native Speedup | Wasm (`v0.1.0` pre-Pass 1) | Wasm (`v0.3.0` post-Pass 3) | Total Wasm Speedup |
 | :--- | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
 | `bench_sparse_lp_n200` | `1.50 ms` | `1.34 ms` | **`1.20 ms`** | **1.25× (+25.0%)** | `4.16 ms` | **`2.69 ms`** | **1.55× (+54.6%)** |
 | `bench_qp_3x3_full_solve` | `29.32 µs` | `26.92 µs` | **`24.09 µs`** | **1.22× (+21.7%)** | `97.91 µs` | **`71.05 µs`** | **1.38× (+37.8%)** |

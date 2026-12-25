@@ -3,9 +3,9 @@
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#多后端验证与实测基准)
-[![Coverage: 93.2%](https://img.shields.io/badge/Coverage-93.2%25-brightgreen.svg)](#多后端验证与实测基准)
+[![Coverage: 92.3% (Core 94.3%)](https://img.shields.io/badge/Coverage-92.3%25%20(Core%2094.3%25)-brightgreen.svg)](#多后端验证与实测基准)
 
-[English README](./README.mbt.md) · [**纯 Wasm 浏览器在线交互演示**](https://zhangjie520.github.io/clarabel/demo/) · [**完整性能与精度对比报告**](./BENCHMARKS.md) · [**Mooncakes 发包清单**](./RELEASE_CHECKLIST.md)
+[English README](./README.mbt.md) · [**纯 Wasm 浏览器在线交互演示**](https://zhangjie520.github.io/clarabel/demo/) · [**64 题工业级稀疏对拍报告 (最高 n=2,000)**](./INDUSTRIAL_BENCHMARKS.md) · [**微基准与三轮优化报告**](./BENCHMARKS.md) · [**已知数值边界与工程局限**](./LIMITATIONS.md) · [**Mooncakes 发包清单**](./RELEASE_CHECKLIST.md)
 
 **`clarabel.mbt`**（`zhangjie520/clarabel`）是牛津大学 Oxford Control Group 知名凸优化求解器 [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs)（`v0.11.1`，`Apache-2.0`）的 **100% 纯 MoonBit 零 FFI 原生移植版**，求解标准形式凸锥规划问题：
 
@@ -138,10 +138,11 @@ let cert = @clarabel.verify_solution(p, q[:], a, b[:], cones[:], solver.solution
 ## 快速体验命令
 
 ```bash
-# 全量四后端零警告检查 + 113 组测试（--release）+ 真实场景 CLI + 18 组基准测试
+# 全量四后端零警告检查 + 120 组测试（--release）+ 真实场景 CLI + 64 题工业稀疏基准套件
 moon check --deny-warn --target all
 moon test --target all --release
 moon run cmd/main
+moon run --target native --release cmd/industrial_bench
 moon bench --target native --release
 ```
 
@@ -149,28 +150,31 @@ moon bench --target native --release
 
 ## 多后端验证与实测基准
 
-在 Linux / macOS / Windows 三大操作系统 × `wasm` / `wasm-gc` / `js` / `native` 四大后端（**12 / 12 全绿**）验证，详见完整 20 题报告 [**`BENCHMARKS.md`**](./BENCHMARKS.md)：
+在 Linux / macOS / Windows 三大操作系统 × `wasm` / `wasm-gc` / `js` / `native` 四大后端（**12 / 12 全绿**）验证：
+- [**64 题工业级稀疏大题对拍报告 (`INDUSTRIAL_BENCHMARKS.md`)**](./INDUSTRIAL_BENCHMARKS.md)：覆盖 Netlib 风格稀疏 LP（最高 `n=2,000, m=6,048`）、Maros-Mészáros 风格 QP（最高 `40×40` 2D PDE 拉普拉斯障碍 `n=1,600`）、大规模 SOCP / LQR-MPC、高维 `GenPowerCone (dim2=1..3)`、SDPLIB 风格 SDP（最高 `20×20` PSD）以及 $\kappa=10^{10}$ 病态 / 秩亏全 7 锥 / Farkas 压力题，与上游 Rust `Clarabel.rs v0.11.1` 达成 **64 / 64 状态 100% 一致**、**64 / 64 独立 KKT/Farkas 严格认证 (`tol=1e-6`)**、**`max |Δobj| = 3.87e-09`**，**全套 64 题几何平均仅 `1.44×` 于 Rust**！
+- [**已知数值边界与工程局限 (`LIMITATIONS.md`)**](./LIMITATIONS.md)：坦诚量化汇报当前 `v0.3.0` 的性能与数值天花板（如稠密 SDP $O(n^4)$ 随阶数上升至 `20×20` 时的 `3.35×` 墙——直接驱动 `v0.4.0` 稀疏弦图分解 **Issue #3**、单线程纯 MoonBit QDLDL 适用边界、IEEE-754 $\kappa > 10^{12}$ 精度极限与跨平台超越函数 1-ULP 漂移）。
 
-1. **全后端通过率与覆盖率**：四大后端下 **`113 / 113` 测试全绿**（0 警告 0 错误），整体行覆盖率达 **`93.2%`**（核心求解库 **`94.3%`**），覆盖上游 `Clarabel.rs` 官方全量套件、**20 / 20 工业基准与 `Clarabel.rs v0.11.1` 精度对齐与 KKT 独立认证**（含全 7 类锥、n=600 稀疏 LP、LASSO、Huber、50 指数锥逻辑回归、8×8 SDP、12 步 LQR-MPC 与 QPS/SDPA 解析）、构造器/诊断审计/三大真实场景与高强度数值压力测试。
-2. **零依赖纯 Wasm 浏览器交互工作台 v2（[`docs/demo/`](./docs/demo/)）**：`389.7 KB` 零外部依赖纯 MoonBit WebAssembly 产物，内置 Markowitz 组合优化（含 12 点有效前沿）、Max-Cut SDP 割图可视化、Max-Entropy 指数锥、**自定义工作台（Clarabel JSON · MPS/QPS · SDPA `.dat-s`）** 及 **一键浏览器实测 10 题多锥 Wasm 基准面板**，全程渲染 $\log_{10}$ 收敛曲线与独立 KKT 证书审计。
-3. **两轮热点内核优化后 Release 性能对比（`clarabel.mbt v0.2.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
+1. **全后端通过率与覆盖率**：四大后端下 **`120 / 120` 测试全绿**（0 警告 0 错误），整体行覆盖率达 **`92.3%`**（核心求解库 **`94.3%`**），涵盖上游 `Clarabel.rs` 官方全量套件、`GenPowerCone (dim2=1..4)` 专项 Rust Oracle 对拍、64 题工业稀疏回归套件、构造器/诊断审计/真实场景与高强度数值压力测试。
+2. **零依赖纯 Wasm 浏览器交互工作台 v2（[`docs/demo/`](./docs/demo/)）**：`391.1 KB` 零外部依赖纯 MoonBit WebAssembly 产物，内置 Markowitz 组合优化（含 12 点有效前沿）、Max-Cut SDP 割图可视化、Max-Entropy 指数锥、**自定义工作台（Clarabel JSON · MPS/QPS · SDPA `.dat-s`）** 及 **一键浏览器实测 10 题多锥 Wasm 基准面板**，全程渲染 $\log_{10}$ 收敛曲线与独立 KKT 证书审计。
+3. **三轮热点内核优化后 Release 性能对比（`clarabel.mbt v0.3.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
 
-| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.2.0` Native | Native / Rust | `clarabel.mbt v0.2.0` Wasm |
+| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.3.0` Native | Native / Rust | `clarabel.mbt v0.3.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve`（建图+求解） | `25.68 µs` | **`24.09 µs`** | **0.94×** *(超越 Rust!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4`（SDP 4×4） | `74.25 µs` | **`66.78 µs`** | **0.90×** *(超越 Rust!)* | `142.18 µs` |
 | `bench_sdp_maxcut_6x6`（SDP 6×6） | `142.00 µs` | **`150.00 µs`** | **1.06×** | `337.32 µs` |
+| `lp_chain_n2000`（2,000 变量 / 6,048 约束 LP） | `11.62 ms` | **`13.62 ms`** | **1.17×** | — |
+| `qp_tridiag_n1500`（1,500 变量 / 3,015 约束 QP） | `4.67 ms` | **`5.64 ms`** | **1.21×** | — |
+| `qp_laplacian2d_40x40`（2D PDE, 1,600 变量） | `7.08 ms` | **`9.99 ms`** | **1.41×** | — |
 | `bench_sparse_lp_n200`（LP, 603 约束） | `1.05 ms` | **`1.20 ms`** | **1.14×** | `2.69 ms` |
 | `bench_sparse_socp_portfolio_10d`（SOCP） | `39.47 µs` | **`45.74 µs`** | **1.16×** | `129.65 µs` |
 | `bench_sdp_mobius_8x8`（SDP 8×8） | `268.91 µs` | **`325.96 µs`** | **1.21×** | `799.88 µs` |
-| `bench_sparse_lp_n600`（LP, 1,813 约束） | `3.11 ms` | **`3.78 ms`** | **1.22×** | `8.72 ms` |
-| `bench_tridiag_qp_n300`（QP, 605 约束） | `927.73 µs` | **`1.14 ms`** | **1.23×** | `2.56 ms` |
 | `bench_mpc_parametric_12step`（10 步 LQR-MPC） | `837.77 µs` | **`1.11 ms`** | **1.32×** | `2.78 ms` |
 | `bench_expcone_max_entropy_5`（ExpCone） | `46.39 µs` | **`71.61 µs`** | **1.54×** | `160.53 µs` |
 | `bench_powercone_pnorm_10`（10× PowerCone） | `144.00 µs` | **`248.15 µs`** | **1.72×** | `601.89 µs` |
-| `bench_genpowercone_pnorm_8`（8×4D GenPow） | `138.61 µs` | **`311.06 µs`** | **2.24×** | `812.29 µs` |
+| `bench_genpowercone_pnorm_8`（8×4D GenPow） | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
 
-> 完整 18 题实测（含 LASSO、Huber、50 指数锥逻辑回归、JS 后端实测）、20 题精度对齐表与两轮热点优化对比（相对初版 **Wasm 最高提速 1.63×、Native 最高提速 1.36×**）详见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
+> 完整 64 题工业稀疏大题对拍详见 [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md)，18 题多后端微基准与三轮优化对比（相对初版 **Wasm 最高提速 1.63×、Native 最高提速 1.36×**）详见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
 
 ---
 
