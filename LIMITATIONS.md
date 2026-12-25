@@ -1,11 +1,11 @@
-# Known Numerical Boundaries, Scaling Limits & Engineering Trade-offs (`v0.9.0`)
+# Known Numerical Boundaries, Scaling Limits & Engineering Trade-offs (`v0.9.1`)
 
-`clarabel.mbt` is engineered for **zero-FFI portability** (`wasm`, `wasm-gc`, `js`, `native`) — compiling all 7 cones, sparse SDP chordal decomposition, and MPS/QPS/SDPA parsers with zero external C/Fortran toolchain into a single **`511.5 KB` raw (`226.9 KB` gzip / `176.5 KB` Brotli)** WebAssembly binary (whereas upstream `Clarabel.rs`'s `sdp` feature depends on external `blas` and `lapack` crates in `Cargo.toml`, requiring an external C/Fortran cross-compilation toolchain for WebAssembly SDP).
+`clarabel.mbt` is engineered for **zero-FFI portability** (`wasm`, `wasm-gc`, `js`, `native`) — compiling all 7 cones, sparse SDP chordal decomposition, and MPS/QPS/SDPA parsers with zero external C/Fortran toolchain into a single **`513.4 KB` raw (`227.8 KB` gzip / `177.2 KB` Brotli)** WebAssembly binary (whereas upstream `Clarabel.rs`'s `sdp` feature depends on external `blas` and `lapack` crates in `Cargo.toml`, failing `wasm32-unknown-unknown` in `lapack-sys v0.14.0` without an external C/Fortran cross-compilation toolchain).
 
-**We choose to compete on (1) `GenPowerCone` algorithmic robustness, (2) zero-FFI portability, and (3) client-side WebAssembly — NOT on native BLAS/LAPACK speed for dense SDPs.** Every number below traces directly to our `v0.9.0` single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`) reports:
-- [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md): **5-way same-solver causal ablation (500 hard cases)** + **frozen 300-case out-of-distribution Held-Out (`seed=20270101`)** + **4 real-data apps** + **3,000 differential** + **10,002 malformed mutations** + **122 adversarial verifier attacks (`0/122` false `PASS`)**
+**We choose to compete on (1) `GenPowerCone` algorithmic robustness, (2) zero-FFI portability, and (3) client-side WebAssembly — NOT on native BLAS/LAPACK speed for dense SDPs.** Every number below traces directly to our `v0.9.1` single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`) reports (solver core frozen at `6b54c32`):
+- [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md): **Timestamped pre-registered 100-case blind test (`seed=20270601`)** with strictly disjoint `d2` (`d2 ∩ [8, 20] = ∅`), exact McNemar $p$-values, and automated Linux CI Rust artifact
+- [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md): **5-way same-solver causal ablation (500 hard cases)** + **expanded 300-case holdout (`seed=20270101`)** + **4 real-data apps** + **3,000 differential** + **10,002 malformed mutations (`8,909 + 899 + 194 = 10,002`)** + **158 adversarial verifier attacks (`0/158` false `PASS`)**
 - [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md): **60 unmodified third-party standard files** (**48 Core** `n=5` Cold / `n=20` Warm + **12 Hard / Large Stress** under 30 s cap), verified with Raw KKT + Clarabel-style normalized + Standard **DIMACS 2-norm** ([`CERT_DEFINITION.md`](./CERT_DEFINITION.md))
-- [**`BENCHMARKS.md`**](./BENCHMARKS.md) & [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **4-column Wasm portability / real Chromium E2E table** + **66 synthetic stress/scale problems**
 
 ---
 
@@ -39,31 +39,31 @@
 
 - `clarabel.mbt` uses a single-threaded, scalar pure-MoonBit **AMD + CSR-precomputed QDLDL** simplicial $LDL^T$ solver (`amd.mbt`, `qdldl.mbt`).
 - **Measured real-world performance (48 Core files, strictly single-threaded BLAS/Rayon)**: **`1.36×` Cold End-to-End (`n = 5`)** (`1.52×` Netlib LP, `1.14×` Maros-Mészáros QP, `1.45×` SDPLIB 1.2) and **`1.30×` Warm Re-Solve (`n = 20`)** vs Rust `Clarabel.rs v0.11.1`.
-- **Large sparse LP/QP performance (Suite D)**: Solves real Netlib `ship08l` (`n = 4,283`) in `37.9 ms` (`1.05×` of Rust), Maros-Mészáros `AUG2D` (`n = 20,200, m = 10,000`) in `64.7 ms` (`PASS`, `DIMACS = 3.3e-14`), and classic hard Netlib `pilot87` (`n = 4,883, m = 8,491, nnz = 79,613`) in `18.85 s` (`5.33×` slower than Rust's `3.54 s` due to simplicial fill-in vs supernodal BLAS-3).
+- **Large sparse LP/QP performance (Suite D)**: Solves real Netlib `ship08l` (`n = 4,283`) in `37.9 ms` (`1.05×` of Rust), Maros-Mészáros `AUG2D` (`n = 20,200, m = 10,000`) in `64.7 ms` (`PASS`, `DIMACS = 3.3e-14`), and classic hard Netlib `pilot87` (`n = 4,883, m = 8,491, nnz = 79,613`) in `18.85 s` (`5.33×` slower than Rust's `3.54 s`).
 - `direct_solve_method` implements `"qdldl"` only (no FFI to external MKL/Pardiso/Panua).
 
 ---
 
 ## 3. Observed Numerical & Conditioning Boundaries on Real-World & Fuzz Suites
 
-- **Real SDPLIB `truss2`, `truss6`, `truss7`**: Clarabel-style normalized dual scaling gives `max_rel = 1.1e-6..2.8e-6` (`REDUCED`, matching Rust default; Rust `chordal=false` pulls `truss2` to `6.7e-7` `PASS`). DIMACS 2-norm is `5.6e-7..1.5e-6` with zero cone violations.
+- **Real SDPLIB `truss2`, `truss6`, `truss7`**: Clarabel-style normalized dual scaling gives `max_rel = 1.1e-6..2.8e-6` (`REDUCED`, matching Rust default; Rust `chordal=false` pulls `truss2` to `6.7e-7` `PASS`). Only `5/16` Core SDPLIB files simultaneously satisfy both `KKT_PASS` and `DIMACS≤1e-6` (`BOTH_PASS`), reflecting raw $\ell_2$ vs scaled $\ell_\infty$ residuals on ill-conditioned `control`/`hinf` problems.
 - **Real SDPLIB `hinf3` / `hinf10`**: Ill-conditioned $H_\infty$ synthesis SDPs — `hinf3` stops at `AlmostSolved(18)` (`REDUCED`, `max_rel = 7.9e-7`) vs Rust `chordal=false` `PASS`; `hinf10` stops at `AlmostSolved` (`REDUCED`) in both solvers.
-- **Real SDPLIB `hinf12` (`Ext Cert = LARGE_SCALE_UNVERIFIED` in both MoonBit & Rust)**: Iterates reach `‖x‖∞ ~ 7.2e+11` (MoonBit) / `1.1e+12` (Rust), exceeding finite-precision raw-residual verification scale (known in the SDPLIB literature as an unattained infimum). Explicitly classified as `LARGE_SCALE_UNVERIFIED` rather than `PASS` ([`CERT_DEFINITION.md`](./CERT_DEFINITION.md)).
-- **3,000-Case Random All-7-Cone Differential Fuzz (`FUZZ_VERIFICATION.md`)**: **`2,996/3,000` (`99.87%`) exact status parity**, **`3,000/3,000` (`100.0%`) equivalent parity** (`|Δobj|` p50 = `5.08e-15`, p99 = `6.59e-09`, max = `5.25e-05`).
+- **Real SDPLIB `hinf12` (`Ext Cert = LARGE_SCALE_UNVERIFIED` in both MoonBit & Rust)**: Iterates reach `‖x‖∞ ~ 7.2e+11` (MoonBit) / `1.1e+12` (Rust), exceeding finite-precision raw-residual verification scale (known in the SDPLIB literature as an unattained infimum). Explicitly classified as `LARGE_SCALE_UNVERIFIED` ([`CERT_DEFINITION.md`](./CERT_DEFINITION.md)).
+- **3,000-Case Differential Fuzz (`FUZZ_VERIFICATION.md`)**: `2,996/3,000` (`99.87%`) exact status parity, `3,000/3,000` (`100.0%`) equivalent parity, `2,998/3,000` certified (the 2 uncertified cases are `lp_scaled_rankdef_425` and `pow_cone_extreme_324`, where both MoonBit and Rust identically hit `InsufficientProgress` on iter 10).
 
 ---
 
-## 4. `GenPowerCone` Primal-Dual + 3rd-Order Scaling Boundaries (`v0.9.0`)
+## 4. `GenPowerCone` Primal-Dual + 3rd-Order Scaling Boundaries (`v0.9.1`)
 
-- **Frozen 300-Case Out-of-Distribution Held-Out (`seed = 20270101`, run once, zero tuning)**: **`286/300` (`95.3%`) `BOTH_PASS`** (`0` panics) vs `B_norm_only` `231/300`, Rust Default `241/300` (`3` panics), Rust Best Fixed `259/300` (`3` panics), and Rust Oracle Best-of-4 `268/300`.
-  - **Remaining honest Held-Out boundaries (`14 / 300` non-`PASS`, full residual magnitudes in `FUZZ_VERIFICATION.md §3.3`)**: `9` `REDUCED` (`AlmostSolved`, `max_rel = 2.07e-7..8.14e-5`) and `5` `FAIL` (`4` `InsufficientProgress`, `1` `NumericalError`, `max_rel = 4.63e-4..1.12e-1`). Tuned Rust edges ahead by 2 cases in `ho_extreme_scale_alpha` (`45/50` vs `47/50`) and `ho_mixed_genpow_soc_eq` (`48/50` vs `50/50`), while `clarabel.mbt` dominates `ho_very_high_dim2` (`d2 ∈ {32, 64, 128}`: **`46/50`** vs `19/50` Rust Best Fixed).
-- **500-Case Hard Suite (`seed = 20261226`)**: **`491/500` (`98.2%`) `BOTH_PASS`** (`0` panics) vs `B_norm_only` `393/500` and Rust Best Fixed `447/500` (`15` panics). All `9/500` non-`PASS` cases (`3` `REDUCED`, `4` `InsufficientProgress`, `2` `NumericalError`, including reverse-failure fixture `gp500_172` where Rust passes) are disclosed with full raw residuals and `|Δobj|` in [`FUZZ_VERIFICATION.md §2.1`](./FUZZ_VERIFICATION.md).
+- **Timestamped Pre-Registered Blind 100 (`seed = 20270601`, `PREREGISTRATION_BLIND_100.md`)**: **`88/90 (97.8%)` bounded `BOTH_PASS`** (`0` panics, `124.3 ms`) vs `B_norm_only 51/90` ($p = 1.46\times 10^{-11}$) and `Rust_BestFixed 59/90` ($0$ panics, $p = 2.98\times 10^{-8}$); remaining bounded non-`PASS`: `b2_skew_d2_22_01` (`InsufficientProgress`, Rust also fails) and `b3_multi_4c_05` (`AlmostSolved` `REDUCED`, Rust passes). On the 10 analytical infeasible tasks, `8/10` return `PRIMAL_RAY_PASS` and `2/10` (`b5_analyt_infeas_01/02`, simultaneously primal-and-dual infeasible) return verified `DUAL_RAY_PASS` in both MoonBit and Rust BestFixed.
+- **Expanded 300-Case Holdout (`seed = 20270101`)**: `286/300` (`95.3%`) `TASK_PASS` (`14` non-`PASS`: `9` `REDUCED`, `5` `FAIL`, all magnitudes in `FUZZ_VERIFICATION.md §3.3`).
+- **500-Case Hard Suite (`seed = 20261226`)**: `491/500` (`98.2%`) `BOTH_PASS` (`9` non-`PASS`: `3` `REDUCED`, `6` `FAIL`, incl. reverse-failure fixture `gp500_172`).
 
 ---
 
-## 5. Cross-Platform Floating-Point & Parser Scope
+## 5. Cross-Platform Floating-Point, Verifier & Parser Scope
 
-- Elementary transcendentals (`exp`, `ln`, `pow`) differ by up to 1 ULP across Linux/macOS/Windows `libm` and V8 JS engines, causing occasional ±1 iteration shifts on nonsymmetric cones while converging to identical optima (`|Δobj|` p99 ≤ `9.85e-09`).
-- **Continuous convex only** (no MILP/MIQP branch-and-bound); MPS integer markers (`INTORG`/`LI`/`UI`/`BV`) relax to continuous bounds; unsupported sections (`SOS`, `INDICATORS`, `QSECTION`, dense SDPA `.dat`) raise explicit `SolverError::BadInputData`.
-- **10,002 malformed input mutations** (`.mps`/`.qps`/`.dat-s`/JSON): **`0` panics/aborts, `0` silent false `Solved`**.
-- **122 adversarial certificate attacks**: **`0 / 122` false `PASS`** in [`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py).
+- Elementary transcendentals (`exp`, `ln`, `pow`) differ by up to 1 ULP across Linux/macOS/Windows `libm` and V8 JS engines, causing occasional ±1 iteration shifts on nonsymmetric cones while converging to identical optima.
+- **Continuous convex only** (no MILP/MIQP branch-and-bound); unsupported sections (`SOS`, `INDICATORS`, `QSECTION`, dense SDPA `.dat`) raise explicit `SolverError::BadInputData`.
+- **10,002 malformed input mutations**: `8,909` rejected + `899` solved & certified + `194` valid non-optimal terminations + `0` silent false `Solved` = `10,002` (`0` panics).
+- **158 adversarial certificate attacks**: **`0 / 158` false `PASS`** in [`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py) (finite-precision `NUMERICALLY_VERIFIED` predicate, not an exact-arithmetic theorem prover).
