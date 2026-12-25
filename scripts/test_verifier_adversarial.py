@@ -219,19 +219,94 @@ def main() -> int:
         assert_verdict(f"rand_fake_farkas_{idx}", rep, "FAIL", is_adversarial=True)
 
     # ------------------------------------------------------------------
-    # 8. KKT_PASS vs DIMACS_1E6_PASS Separation Check
-    #    High-norm b (||b||_inf = 1e6) with r_p_raw = 0.5 -> r_p_rel = 5e-7 <= 1e-6 (kkt_pass=True)
-    #    Wait: dimacs_p = 0.5 / (1 + 1e6) = 5e-7 too in 1D; use large ||x|| with small ||b|| = 1:
-    #    A = [[1]], b = [1], x = 1e4, s = 1 - 1e4 + 5e-3 -> r_p_raw = 5e-3, ||Ax||=1e4 -> r_p_rel=5e-7 <= 1e-6
-    #    while dimacs_p = 5e-3 / (1 + 1) = 2.5e-3 >> 1e-6 -> kkt_pass=True, dimacs_1e6_pass=False!
-    # ------------------------------------------------------------------
+    # 8. KKT_PASS vs DIMACS_1E6_PASS Independent Boolean Separation Check
+    #    8a. KKT_PASS=True, DIMACS_1E6_PASS=False -> BOTH_PASS=False
     A_sep = sp.csc_matrix(np.array([[-1.0]]))
     b_sep = np.array([1.0])
-    # -x + s = 1 with x = 1e4, s = 1 + 1e4 + 5e-3 -> r_p_raw = 5e-3, p_scale = 1e4+1 -> r_p_rel = 5e-7
     rep_sep = extv.verify_external(P1, q1, A_sep, b_sep, cones1, [1e4], [1e4 + 1.0 + 5e-3], [0.0], "Solved")
     total_valid_checks += 1
     if not (rep_sep["kkt_pass"] and (not rep_sep["dimacs_1e6_pass"]) and (not rep_sep["both_pass"])):
-        failures.append(f"kkt_vs_dimacs_separation failed: {rep_sep}")
+        failures.append(f"kkt_vs_dimacs_separation_1 failed: {rep_sep}")
+
+    #    8b. KKT_PASS=False, DIMACS_1E6_PASS=True -> BOTH_PASS=False (explains SDPLIB 10 KKT / 7 DIMACS / 5 BOTH!)
+    #    Take 1D LP with ||q||_2 = 10, r_d_raw = 2e-6: d_scale = max(1, 10) = 10 -> r_d_rel = 2e-7,
+    #    or ||b||_inf = 10 with r_p_raw = 2e-6 and gap_raw = 1.5e-6 while |p*|=|d*|=0.8:
+    #    gap_rel = 1.5e-6 / 1.0 = 1.5e-6 > 1e-6 (KKT_PASS=False!),
+    #    dimacs_g = 1.5e-6 / (1 + 0.8 + 0.8) = 5.77e-7 <= 1e-6 (DIMACS_1E6_PASS=True!)
+    #    Construct exact 1D LP: min 0.8 x s.t. x >= 1 (A=[-1], b=[-1], q=[0.8])
+    #    x = 1.0, s = 0.0, z = 0.8 - 1.5e-6 -> r_d_raw = 1.5e-6, d_scale = 1.0 -> r_d_rel = 1.5e-6 > 1e-6 (KKT=False!)
+    #    Wait: dimacs_d = 1.5e-6 / (1 + 0.8) = 8.33e-7 <= 1e-6, dimacs_g = 1.5e-6 / (1 + 0.8 + 0.8) = 5.77e-7 <= 1e-6!
+    rep_sep2 = extv.verify_external(
+        P1, np.array([0.8]), sp.csc_matrix(np.array([[-1.0]])), np.array([-1.0]),
+        cones1, [1.0], [0.0], [0.8 - 1.5e-6], "Solved"
+    )
+    total_valid_checks += 1
+    if not ((not rep_sep2["kkt_pass"]) and rep_sep2["dimacs_1e6_pass"] and (not rep_sep2["both_pass"])):
+        failures.append(f"kkt_vs_dimacs_separation_2 failed: {rep_sep2}")
+
+    # ------------------------------------------------------------------
+    # 9. Data-Scale Farkas Attacks (v0.9.1 hardening — defeats b=1e8, z=-1e-8 & A=[1], b=[1e8])
+    # ------------------------------------------------------------------
+    # 9a. Feasible LP: 0*x + s = b_big, s >= 0; fake ray z = -1 / b_big gives delta = 1.0 identically!
+    for b_exp in (4, 6, 7, 8, 9, 10, 12, 16):
+        b_big = 10.0 ** b_exp
+        z_fake = -(1.0 / b_big)
+        rep = extv.verify_external(P1, q1, A1, np.array([b_big]), cones1, [0.0], [0.0], [z_fake], "PrimalInfeasible")
+        assert_verdict(f"data_scale_primal_nonneg_b=1e{b_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 9b. Feasible equality LP: 1*x + s = b_big, s in {0}; fake ray z = -1 / b_big gives delta = 1.0,
+    #     dual cone R has 0 violation, ||A^T z_hat|| = 1/b_big <= 1e-6, MUST be rejected by ray-relative ||A^T z||/(||A||_max ||z||) = 1.0!
+    A_one = sp.csc_matrix(np.array([[1.0]]))
+    for b_exp in (4, 6, 7, 8, 9, 10, 12, 16):
+        b_big = 10.0 ** b_exp
+        z_fake = -(1.0 / b_big)
+        rep = extv.verify_external(P1, q1, A_one, np.array([b_big]), [("zero", 1)], [0.0], [0.0], [z_fake], "PrimalInfeasible")
+        assert_verdict(f"data_scale_primal_zero_eq_b=1e{b_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 9c. Scaled A = [1e-4], b = [1e8] (still feasible with x = 1e12!), fake z = -1e-8 -> ||A^T z||/(||A||_max ||z||) = 1.0!
+    A_small = sp.csc_matrix(np.array([[1e-4]]))
+    for b_exp in (6, 8, 12):
+        b_big = 10.0 ** b_exp
+        rep = extv.verify_external(P1, q1, A_small, np.array([b_big]), [("zero", 1)], [0.0], [0.0], [-1.0 / b_big], "PrimalInfeasible")
+        assert_verdict(f"data_scale_small_A_big_b=1e{b_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 9d. Data-scale PrimalInfeasible attacks across SOC, Exp, Pow, GenPow, PSD with b = 1e8, z = -1e-8
+    for cname, cparam, b_vec, z_vec in [
+        ("soc", 3, [1e8, 0.0, 0.0], [-1e-8, 0.0, 0.0]),
+        ("exp", None, [0.0, 1e8, 2e8], [0.0, 0.0, -5e-9]),
+        ("pow", 0.5, [1e8, 1e8, 0.0], [-1e-8, 0.0, 0.0]),
+        ("genpow", ([0.4, 0.6], 2), [1e8, 1e8, 0.0, 0.0], [-1e-8, 0.0, 0.0, 0.0]),
+        ("psd", 2, [1e8, 0.0, 1e8], [-1e-8, 0.0, 0.0]),
+    ]:
+        A_z = sp.csc_matrix((len(b_vec), 1))
+        rep = extv.verify_external(P1, q1, A_z, np.array(b_vec), [(cname, cparam)], [0.0], [0.0] * len(b_vec), z_vec, "PrimalInfeasible")
+        assert_verdict(f"data_scale_primal_{cname}_b=1e8", rep, "FAIL", is_adversarial=True)
+
+    # 9e. Data-scale DualInfeasible attacks:
+    #     - Bounded LP: min q_big*x s.t. x >= 0; fake ray x=-1/q_big, s=-1/q_big (delta=1)
+    #     - Bounded equality LP: min q_big*x s.t. x == 0; fake ray x=-1/q_big, s=0 (delta=1)
+    #     - Strongly convex QP: min 0.5 x^2 + q_big*x; fake ray x=-1/q_big (delta=1)
+    A_empty = sp.csc_matrix((0, 1))
+    b_empty = np.array([], dtype=np.float64)
+    for q_exp in (6, 8, 10, 14):
+        q_big = 10.0 ** q_exp
+        x_fake = -(1.0 / q_big)
+        rep1 = extv.verify_external(P1, np.array([q_big]), A_eq, np.array([0.0]), cones1, [x_fake], [x_fake], [0.0], "DualInfeasible")
+        assert_verdict(f"data_scale_dual_nonneg_q=1e{q_exp}", rep1, "FAIL", is_adversarial=True)
+        rep2 = extv.verify_external(P1, np.array([q_big]), A_eq, np.array([0.0]), [("zero", 1)], [x_fake], [0.0], [0.0], "DualInfeasible")
+        assert_verdict(f"data_scale_dual_zero_eq_q=1e{q_exp}", rep2, "FAIL", is_adversarial=True)
+        rep3 = extv.verify_external(P_q, np.array([q_big]), A_empty, b_empty, [], [x_fake], [], [], "DualInfeasible")
+        assert_verdict(f"data_scale_dual_qp_Px_q=1e{q_exp}", rep3, "FAIL", is_adversarial=True)
+
+    # 9f. Genuine large-data infeasible LPs MUST still PASS under both unit-margin & ray-relative checks!
+    for scale_exp in (-8, 0, 8, 16):
+        sc = 10.0 ** scale_exp
+        # Truly primal-infeasible: 0*x + s = -sc, s >= 0 with ray z = 1/sc
+        rep_vp = extv.verify_external(P1, q1, A1, np.array([-sc]), cones1, [0.0], [0.0], [1.0 / sc], "PrimalInfeasible")
+        assert_verdict(f"valid_data_scale_primal_1e{scale_exp}", rep_vp, "PASS", is_adversarial=False)
+        # Truly dual-infeasible: min -sc*x s.t. x >= 0 with ray x = 1/sc, s = 1/sc
+        rep_vd = extv.verify_external(P1, np.array([-sc]), A_eq, np.array([0.0]), cones1, [1.0 / sc], [1.0 / sc], [0.0], "DualInfeasible")
+        assert_verdict(f"valid_data_scale_dual_1e{scale_exp}", rep_vd, "PASS", is_adversarial=False)
 
     print(
         f"[ADVERSARIAL VERIFIER SUITE] adversarial_cases={total_adversarial_bad}, "

@@ -591,18 +591,25 @@ def verify_external(
     z_inf = float(np.max(np.abs(z))) if len(z) else 0.0
     x_inf = float(np.max(np.abs(x))) if len(x) else 0.0
 
-    # Farkas PrimalInfeasible — unified scale normalization z_hat = z / (-b^T z)
-    # Prevents tiny-scale fake certificates (e.g. z = -1e-8 on a feasible LP) from passing.
+    # Farkas PrimalInfeasible — dual-check finite-precision numerical verification (v0.9.1):
+    # (1) Unit-negative-margin normalization z_hat = z / (-b^T z)
+    # (2) Ray-relative checks: d(z, K*) / ||z||_inf <= tol and
+    #     ||A^T z||_inf / (||A||_max * ||z||_inf) <= tol (defeats data-scale attacks b=1e8, z=-1e-8).
+    a_max_abs = float(np.max(np.abs(A.data))) if A.nnz > 0 else 0.0
+    p_max_abs = float(np.max(np.abs(P_sym.data))) if P_sym.nnz > 0 else 0.0
+
     if status in ("PrimalInfeasible", "AlmostPrimalInfeasible"):
         bz = float(np.dot(b, z))
         delta = -bz
-        if (not math.isfinite(delta)) or delta < 1e-300:
+        if (not math.isfinite(delta)) or delta < 1e-300 or (not math.isfinite(z_inf)) or z_inf < 1e-300:
             return {
                 "verdict": "FAIL",
                 "reason": "farkas_invalid_denominator",
                 "kkt_pass": False,
                 "dimacs_1e6_pass": False,
                 "both_pass": False,
+                "ray_pass": False,
+                "task_pass": False,
                 "x_inf": x_inf,
                 "r_p_raw": float("nan"),
                 "r_d_raw": float("inf"),
@@ -625,6 +632,8 @@ def verify_external(
                 "kkt_pass": False,
                 "dimacs_1e6_pass": False,
                 "both_pass": False,
+                "ray_pass": False,
+                "task_pass": False,
                 "x_inf": x_inf,
                 "r_p_raw": float("nan"),
                 "r_d_raw": float("inf"),
@@ -640,18 +649,24 @@ def verify_external(
                 "dimacs_rel": float("inf"),
             }
         atz_hat = A.T @ z_hat
-        infeas_rel = float(np.max(np.abs(atz_hat))) if len(atz_hat) else 0.0
+        infeas_hat = float(np.max(np.abs(atz_hat))) if len(atz_hat) else 0.0
+        atz_raw = A.T @ z
+        atz_raw_inf = float(np.max(np.abs(atz_raw))) if len(atz_raw) else 0.0
+        atz_ray_rel = (atz_raw_inf / max(1e-300, a_max_abs * z_inf)) if a_max_abs > 0.0 else 0.0
         cone_d_hat = 0.0
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
             cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat[off_f : off_f + cdim], True))
             off_f += cdim
-        max_rel = max(infeas_rel, cone_d_hat)
+        cone_d_ray_rel = cone_d_raw / max(1e-300, z_inf)
+        infeas_rel = max(infeas_hat, atz_ray_rel)
+        worst_cone_d = max(cone_d_hat, cone_d_ray_rel)
+        max_rel = max(infeas_rel, worst_cone_d)
         if not math.isfinite(max_rel):
             verdict, reason = "FAIL", "farkas_nonfinite"
         elif status == "PrimalInfeasible" and max_rel <= tol_pass:
-            verdict, reason = "PASS", "farkas_primal_certified"
+            verdict, reason = "PASS", "farkas_primal_numerically_verified"
         elif max_rel <= tol_reduced:
             verdict, reason = "REDUCED", "farkas_reduced"
         else:
@@ -663,13 +678,15 @@ def verify_external(
             "kkt_pass": is_p,
             "dimacs_1e6_pass": is_p,
             "both_pass": is_p,
+            "ray_pass": is_p,
+            "task_pass": is_p,
             "x_inf": x_inf,
             "r_p_raw": float("nan"),
             "r_d_raw": infeas_rel,
             "gap_raw": float("nan"),
             "comp_raw": 0.0,
             "cone_p_raw": 0.0,
-            "cone_d_raw": cone_d_hat,
+            "cone_d_raw": worst_cone_d,
             "r_p_rel": float("nan"),
             "r_d_rel": infeas_rel,
             "gap_rel": float("nan"),
@@ -678,17 +695,19 @@ def verify_external(
             "dimacs_rel": max_rel,
         }
 
-    # Farkas DualInfeasible — unified scale normalization (x_hat, s_hat) = (x, s) / (-q^T x)
+    # Farkas DualInfeasible — dual-check unit-margin + ray-relative verification (v0.9.1)
     if status in ("DualInfeasible", "AlmostDualInfeasible"):
         qx = float(np.dot(q, x))
         delta = -qx
-        if (not math.isfinite(delta)) or delta < 1e-300:
+        if (not math.isfinite(delta)) or delta < 1e-300 or (not math.isfinite(x_inf)) or x_inf < 1e-300:
             return {
                 "verdict": "FAIL",
                 "reason": "farkas_invalid_denominator",
                 "kkt_pass": False,
                 "dimacs_1e6_pass": False,
                 "both_pass": False,
+                "ray_pass": False,
+                "task_pass": False,
                 "x_inf": x_inf,
                 "r_p_raw": float("inf"),
                 "r_d_raw": float("inf"),
@@ -712,6 +731,8 @@ def verify_external(
                 "kkt_pass": False,
                 "dimacs_1e6_pass": False,
                 "both_pass": False,
+                "ray_pass": False,
+                "task_pass": False,
                 "x_inf": x_inf,
                 "r_p_raw": float("inf"),
                 "r_d_raw": float("inf"),
@@ -730,18 +751,25 @@ def verify_external(
         axs_hat = A @ x_hat + s_hat
         px_inf = float(np.max(np.abs(px_hat))) if len(px_hat) else 0.0
         axs_inf = float(np.max(np.abs(axs_hat))) if len(axs_hat) else 0.0
-        infeas_rel = max(px_inf, axs_inf)
+        px_raw = P_sym @ x
+        px_ray_rel = (float(np.max(np.abs(px_raw))) / max(1e-300, p_max_abs * x_inf)) if (len(px_raw) and p_max_abs > 0.0) else 0.0
+        axs_raw = A @ x + s
+        ax_scale = max(a_max_abs * x_inf, s_inf)
+        axs_ray_rel = (float(np.max(np.abs(axs_raw))) / max(1e-300, ax_scale)) if (len(axs_raw) and ax_scale > 0.0) else 0.0
+        cone_p_ray_rel = (cone_p_raw / max(1e-300, s_inf)) if s_inf > 0.0 else cone_p_raw
+        infeas_rel = max(px_inf, axs_inf, px_ray_rel, axs_ray_rel)
         cone_p_hat = 0.0
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
             cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat[off_f : off_f + cdim], False))
             off_f += cdim
-        max_rel = max(infeas_rel, cone_p_hat)
+        worst_cone_p = max(cone_p_hat, cone_p_ray_rel)
+        max_rel = max(infeas_rel, worst_cone_p)
         if not math.isfinite(max_rel):
             verdict, reason = "FAIL", "farkas_nonfinite"
         elif status == "DualInfeasible" and max_rel <= tol_pass:
-            verdict, reason = "PASS", "farkas_dual_certified"
+            verdict, reason = "PASS", "farkas_dual_numerically_verified"
         elif max_rel <= tol_reduced:
             verdict, reason = "REDUCED", "farkas_reduced"
         else:
@@ -753,12 +781,14 @@ def verify_external(
             "kkt_pass": is_p,
             "dimacs_1e6_pass": is_p,
             "both_pass": is_p,
+            "ray_pass": is_p,
+            "task_pass": is_p,
             "x_inf": x_inf,
-            "r_p_raw": axs_inf,
-            "r_d_raw": px_inf,
+            "r_p_raw": max(axs_inf, axs_ray_rel),
+            "r_d_raw": max(px_inf, px_ray_rel),
             "gap_raw": float("nan"),
             "comp_raw": 0.0,
-            "cone_p_raw": cone_p_hat,
+            "cone_p_raw": worst_cone_p,
             "cone_d_raw": 0.0,
             "r_p_rel": infeas_rel,
             "r_d_rel": infeas_rel,
