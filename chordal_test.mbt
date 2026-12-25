@@ -477,3 +477,53 @@ test "chordal_settings_validation_immutability_json_and_data_update_guard" {
   assert_eq(s_j2.settings().chordal_decomposition_compact, false)
   assert_eq(s_j2.settings().chordal_decomposition_complete_dual, false)
 }
+
+///|
+test "chordal_non_expansive_hub_star_guard" {
+  // Regression test matching SDPLIB `control1` hub-star near-dense sparsity (10x10 PSD, 82% dense):
+  // A dense 8x8 core (0..7) plus two leaf nodes (8, 9) each coupled to 0..7 has 45/55 triu entries.
+  // Naive clique decomposition expands svec 55 -> 72 (two 9x9 cliques -> 90, or three cliques >= 55).
+  // Under default `clique_graph`, the non-expansive guard must skip counter-productive expansion
+  // while `"none"` still decomposes explicitly, and both must converge to the exact same certified optimum.
+  let edges : Array[(Int32, Int32, Double)] = []
+  for i in 0..<8 {
+    for j in (i + 1)..<8 {
+      edges.push((i, j, 0.5 + 0.1 * ((i + j) % 3).to_double()))
+    }
+  }
+  for j in 0..<8 {
+    edges.push((j, 8, 0.6))
+    edges.push((j, 9, 0.7))
+  }
+  let (p, q, a, b, cones) = make_sparse_maxcut_dual_sdp(10, edges)
+
+  // Default `clique_graph` skips counter-productive expansion
+  let s_default = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    b[:],
+    cones[:],
+    @clarabel.DefaultSettings::default(),
+  )
+  assert_false(s_default.chordal_summary().is_decomposed)
+  s_default.solve()
+  assert_eq(s_default.solution.status, @clarabel.SolverStatus::Solved)
+  assert_true(
+    @clarabel.verify_solution(p, q[:], a, b[:], cones[:], s_default.solution).is_certified,
+  )
+
+  // Explicit `merge_method = "none"` still runs unmerged clique decomposition
+  let st_none = @clarabel.DefaultSettings::default()
+  st_none.chordal_decomposition_merge_method = "none"
+  let s_none = @clarabel.DefaultSolver::new(p, q[:], a, b[:], cones[:], st_none)
+  assert_true(s_none.chordal_summary().is_decomposed)
+  s_none.solve()
+  assert_eq(s_none.solution.status, @clarabel.SolverStatus::Solved)
+  assert_true(
+    (s_default.solution.obj_val - s_none.solution.obj_val).abs() < 1.0e-5,
+  )
+  assert_true(
+    @clarabel.verify_solution(p, q[:], a, b[:], cones[:], s_none.solution).is_certified,
+  )
+}

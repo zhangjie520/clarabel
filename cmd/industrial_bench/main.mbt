@@ -1,6 +1,8 @@
 ///|
-/// 64-Problem Industrial Sparse Conic Optimization Benchmark & KKT Certificate Suite
+/// 66-Problem Synthetic Stress & Scale Conic Optimization Benchmark Suite
 /// (`clarabel.mbt` vs upstream Rust `Clarabel.rs v0.11.1`, up to n=2,000 / m=6,048).
+/// For unmodified third-party Netlib / Maros-Meszaros / SDPLIB benchmarks, see
+/// `THIRD_PARTY_BENCHMARKS.md` (`python3 scripts/run_third_party_suite.py`).
 ///
 /// Run with:
 ///   `moon run --target native --release cmd/industrial_bench`
@@ -1560,6 +1562,34 @@ fn make_stress_infeas_genpow() -> BenchProblem {
   }
 }
 
+///|
+fn make_stress_dual_infeas_lp() -> BenchProblem {
+  // Unbounded LP: min -x1 - x2 s.t. x1 - x2 <= 1, x1 >= 0, x2 >= 0 -> DualInfeasible
+  let a = build_csc(3, 2, [0, 0, 1, 2], [0, 1, 0, 1], [1.0, -1.0, -1.0, -1.0])
+  {
+    p: zero_p(2),
+    q: [-1.0, -1.0],
+    a,
+    b: [1.0, 0.0, 0.0],
+    cones: [@clarabel.NonnegativeConeT(3)],
+  }
+}
+
+///|
+fn make_stress_dual_infeas_qp() -> BenchProblem {
+  // Unbounded convex QP along nullspace of P:
+  // min 0.5 * x1^2 - x2 s.t. x1 + x2 >= 0, x2 >= 0 -> DualInfeasible
+  let p = diag_p(2, [1.0, 0.0])
+  let a = build_csc(2, 2, [0, 0, 1], [0, 1, 1], [-1.0, -1.0, -1.0])
+  {
+    p,
+    q: [0.0, -1.0],
+    a,
+    b: [0.0, 0.0],
+    cones: [@clarabel.NonnegativeConeT(2)],
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Runner & Output Formatting
 // ---------------------------------------------------------------------------
@@ -1854,7 +1884,7 @@ fn main {
       fn() { make_sdp_maxcut(16, ladder16_edges) },
     ),
     ("sdp_maxcut_ring20", "E:SDP", fn() { make_sdp_maxcut(20, ring20_edges) }),
-    // Family F (6)
+    // Family F (8: ill-conditioned, rank-deficient, PrimalInfeasible, and DualInfeasible)
     ("stress_illcond_qp_1e6", "F:Stress", fn() { make_illcond_qp(30, 6.0) }),
     ("stress_illcond_qp_1e8", "F:Stress", fn() { make_illcond_qp(20, 8.0) }),
     ("stress_illcond_qp_1e10", "F:Stress", fn() { make_illcond_qp(20, 10.0) }),
@@ -1865,13 +1895,15 @@ fn main {
     ),
     ("stress_near_infeas_1e5", "F:Stress", fn() { make_stress_near_infeas() }),
     ("stress_infeas_genpow", "F:Stress", fn() { make_stress_infeas_genpow() }),
+    ("stress_dual_infeas_lp", "F:Stress", fn() { make_stress_dual_infeas_lp() }),
+    ("stress_dual_infeas_qp", "F:Stress", fn() { make_stress_dual_infeas_qp() }),
   ]
 
   println(
     "====================================================================================================",
   )
   println(
-    "  clarabel.mbt — 64-Problem Industrial Sparse Conic Suite (n up to 2,000, m up to 6,048)",
+    "  clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (n up to 2,000, m up to 6,048)",
   )
   println(
     "====================================================================================================",

@@ -4,11 +4,11 @@
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-zhangjie520%2Fclarabel-38bdf8.svg)](https://mooncakes.io/docs/zhangjie520/clarabel)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#verification--benchmarks)
-[![Coverage: 92.0% (Core 93.7%)](https://img.shields.io/badge/Coverage-92.0%25%20(Core%2093.7%25)-brightgreen.svg)](#verification--benchmarks)
+[![Coverage: 92.2% (Core 93.5%)](https://img.shields.io/badge/Coverage-92.2%25%20(Core%2093.5%25)-brightgreen.svg)](#verification--benchmarks)
 
-[中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Demo**](https://zhangjie520.github.io/clarabel/demo/) · [**64-Problem Industrial Suite (up to n=2,000)**](./INDUSTRIAL_BENCHMARKS.md) · [**Benchmarks vs Clarabel.rs 0.11.1**](./BENCHMARKS.md) · [**Known Limitations**](./LIMITATIONS.md) · [**Mooncakes Release Checklist**](./RELEASE_CHECKLIST.md)
+[中文文档 (Chinese README)](./README_zh.md) · [**Live Pure-Wasm Browser Workbench**](https://zhangjie520.github.io/clarabel/demo/) · [**36 Real-World Standard Files (Netlib · MM · SDPLIB)**](./THIRD_PARTY_BENCHMARKS.md) · [**66-Problem Synthetic Scale Suite**](./INDUSTRIAL_BENCHMARKS.md) · [**Multi-Backend Benchmarks**](./BENCHMARKS.md) · [**Known Limitations**](./LIMITATIONS.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
 
-**`clarabel.mbt`** (`zhangjie520/clarabel`) is a **100% pure-MoonBit, zero-FFI** port of [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs) (`v0.11.1`, Oxford Control Group, Apache-2.0) — a fast interior-point solver for convex conic optimization problems in standard form:
+**`clarabel.mbt`** (`zhangjie520/clarabel` **`v0.6.0`**) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver ported from [**Clarabel.rs**](https://github.com/oxfordcontrol/Clarabel.rs) (`v0.11.1`, Oxford Control Group, Apache-2.0), solving problems in standard form:
 
 $$
 \begin{aligned}
@@ -19,7 +19,11 @@ $$
 
 where $P \in \mathbb{S}_+^n$ (stored upper-triangular CSC), $A \in \mathbb{R}^{m \times n}$, and $\mathcal{K} = \mathcal{K}_1 \times \cdots \times \mathcal{K}_k$ is a Cartesian product of convex cones.
 
-It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`** — without any C, BLAS, LAPACK, or external FFI dependencies.
+### Why Pure MoonBit (`clarabel.mbt`)? Three Verifiable Capabilities
+
+1. **Zero-FFI Pure-Wasm 7-Cone + Chordal SDP Engine (`478.9 KB`)**: Upstream `oxfordcontrol/Clarabel.rs/Cargo.toml` defines `sdp = ["blas", "lapack", "indexmap"]`, preventing zero-FFI `wasm32-unknown-unknown` SDP compilation. `clarabel.mbt` compiles all 7 cones, Jacobi eigensolvers/SVD, sparse SDP chordal decomposition, and `.mps`/`.qps`/`.dat-s` parsers into a single `478.9 KB` WebAssembly binary (plus zero-warning `wasm-gc`, `js`, and `native` builds) with zero C/Fortran dependencies.
+2. **Pre-Registered Real-World Third-Party Verification (`36` Unmodified Files)**: Evaluated on 12 Netlib LP + 12 Maros-Mészáros QP + 12 SDPLIB 1.2 unmodified files ([`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), pinned SHA256, independent SciPy HiGHS 1.13.1 checks, raw unscaled KKT residuals, `0` false `Solved` statuses, `1.46×` Native/Rust warm geomean) — plus our **`v0.6.0` Non-Expansive Chordal Gate** (`chordal.mbt`), which fixes near-dense hub-star over-expansion and **outperforms upstream Rust `Clarabel.rs v0.11.1` default on SDPLIB `control1`** (`17.7846270` CERTIFIED, `r_d_inf = 1.79e-8` vs Rust default `18.0658882`, `r_d_inf = 4.24e-2`).
+3. **Interactive Client-Side `.mps`/`.qps`/`.dat-s` Browser Solver & Live Fault-Injection MPC**: Drag-and-drop real standard optimization files directly into the [live browser workbench](https://zhangjie520.github.io/clarabel/demo/) (100% offline in Wasm), inspect raw residuals & published optima, or test live 2D drone MPC with honest separated `solve_ms` vs `frame_ms` (p50/p95) telemetry and real `PrimalInfeasible` Farkas fault injection.
 
 ---
 
@@ -44,7 +48,7 @@ It compiles cleanly with **zero warnings** to **`wasm`**, **`wasm-gc`**, **`js`*
    - Pure-MoonBit **AMD** (Approximate Minimum Degree) fill-reducing ordering
    - Pure-MoonBit **Zero-Traversal CSR QDLDL** symbolic elimination tree & numeric $LDL^T$ factorization with cached identity-factor fast path, static/dynamic regularization, and fused iterative refinement
 2. **Sparse SDP Chordal Decomposition & Dense Cone Kernels (`chordal.mbt`, `dense.mbt`, `cones.mbt`, `kkt.mbt`)**:
-   - Pure-MoonBit **Sparse SDP Chordal Decomposition** (`chordal.mbt`): aggregate sparsity detection, AMD/QDLDL chordal completion, Pothen-Sun supernode trees, all 3 clique merge strategies (`"clique_graph"`, `"parent_child"`, `"none"`), compact & standard reformulations, and Vandenberghe-Andersen positive semidefinite dual completion (**`176.7×` speedup** on `30×30` sparse SDP, solving **`100×100` SDPs in `4.14 ms` Native = `1.005×` of Rust & `8.67 ms` Wasm!**)
+   - Pure-MoonBit **Sparse SDP Chordal Decomposition** (`chordal.mbt`): aggregate sparsity detection, AMD/QDLDL chordal completion, Pothen-Sun supernode trees, all 3 clique merge strategies (`"clique_graph"`, `"parent_child"`, `"none"`), compact & standard reformulations, Vandenberghe-Andersen positive semidefinite dual completion, and our **`v0.6.0` non-expansive chordal gate** (**`176.7×` speedup vs own dense path** on `30×30` sparse chain SDP, `1.20 ms` vs Rust `1.17 ms`; `100×100` sparse chain SDP in **`4.14 ms` Native = `1.005×` of Rust** and **`8.67 ms` Wasm**; certified `17.7846270` on real SDPLIB `control1`)
    - Pure-MoonBit $n \times n$ **Cholesky**, **Cyclic Jacobi Symmetric Eigensolver**, and **One-Sided Jacobi SVD** (enabling Nesterov-Todd SDP scaling without external LAPACK)
    - Sparse arrow-head KKT expansion maps (`SOC` for dim $> 5$ and `GenPow`)
    - Nonsymmetric cone scaling with Wright-$\omega$, Newton-Raphson centrality search, third-order Mehrotra corrections, and automatic dual-strategy fallback
@@ -88,25 +92,31 @@ import {
 
 ## Quick Start & Builder API
 
-### 1. Run Verification, Real-World Showcase, JS/Wasm Example & 64-Problem Industrial Suite
+### 1. Run Verification, Real-World Third-Party Suite, Standalone Consumer & Synthetic Benchmarks
 
 ```bash
-# Strict 0-warning check and all 125 tests across wasm, wasm-gc, js, native (--release)
+# Strict 0-warning check and all 129 tests across wasm, wasm-gc, js, native (--release)
 moon check --deny-warn --target all
 moon test --target all --release
 
 # Run the real-world conic optimization scenarios with live certificate auditing
 moon run cmd/main
 
-# Run the zero-dependency Node.js / ESM WebAssembly example (QP, QPS, >1,200 Hz Drone MPC, 100x100 Chordal SDP)
+# Run the zero-dependency Node.js / ESM WebAssembly example (QP, QPS, Drone MPC, 100x100 Chordal SDP)
 node examples/js-esm/solve_qp_and_sdp.mjs
 
-# Run the 64-problem industrial sparse benchmark & KKT audit suite (up to n=2,000 / m=6,048)
+# Reproduce all 36 unmodified Netlib / Maros-Meszaros / SDPLIB benchmarks (SHA256-verified)
+python3 scripts/run_third_party_suite.py
+
+# Run the 66-problem synthetic stress & scale benchmark suite (up to n=2,000 / m=6,048)
 moon run --target native --release cmd/industrial_bench
 
-# Run all 22 release performance benchmarks
+# Run all 22 release performance benchmarks & verify cross-doc consistency
 moon bench --target native --release
+python3 scripts/check_docs_consistency.py
 ```
+
+For a standalone downstream consumer template installing strictly from `mooncakes.io` (`moon add zhangjie520/clarabel`, zero local path dependencies), see [`examples/mooncakes-consumer/`](./examples/mooncakes-consumer/).
 
 ### 2. Ergonomic `ProblemBuilder` + `CscBuilder` + `verify_solution`
 
@@ -289,52 +299,54 @@ let slack_blocks = sp.extract_slack_blocks(sdp_solver.solution)
 
 ## Verification & Benchmarks
 
-Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green**:
-- [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **64 / 64** industrial sparse problems up to **`n = 2,000 / m = 6,048`** — **100% status parity** vs Rust `Clarabel.rs v0.11.1`, **64 / 64 strict KKT/Farkas certification (`tol = 1e-6`)**, **`61 / 64` (95.3%) exact iteration match**, **`max |Δobj| = 2.99e-09`**, and **`1.37×` overall Native/Rust geometric mean** (`1.19×` on LP, `1.29×` on QP, `1.22×` on MPC, `0.85×–0.98×` on 4×4–6×6 SDP).
-- [**`BENCHMARKS.md`**](./BENCHMARKS.md): **22-problem** multi-backend (`native`, `wasm`, `js`) benchmark suite (including **Sparse SDP Chordal Decomposition** delivering **`176.7×` speedup** on `30×30` and **`1.005×` dead-tie with Rust on `100×100` PSD**) & four-pass hot-kernel speedup ledger.
-- [**`LIMITATIONS.md`**](./LIMITATIONS.md): Candid quantitative documentation of known numerical & architectural boundaries (sparse chordal vs monolithic dense $O(n^4)$ SDP wall, single-threaded QDLDL ceiling, $\kappa > 10^{12}$ f64 limits, `GenPowerCone` dual-only scaling, and cross-platform 1-ULP transcendental drift).
+Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green** plus automated cross-doc consistency checks (`scripts/check_docs_consistency.py`):
+- [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md): **36 pre-registered, unmodified third-party files** (12 Netlib LP + 12 Maros-Mészáros QP + 12 SDPLIB 1.2) — pinned SHA256 hashes, cross-checked against published literature optima & independent SciPy HiGHS 1.13.1, raw unscaled KKT residuals, `35/36 Solved + 1 AlmostSolved`, `0` false `Solved`, **`1.46×` Native/Rust warm geomean**, and honest failure/limitation postmortem (including our non-expansive chordal gate outperforming Rust default on `control1`).
+- [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md): **66 synthetic stress & scale problems** up to **`n = 2,000 / m = 6,048`** — **100% status parity** vs Rust `Clarabel.rs v0.11.1` (62 `Solved`, 2 `PrimalInfeasible`, 2 `DualInfeasible`), **66 / 66 strict KKT/Farkas certification (`tol = 1e-6`)**, **`63 / 66` (95.5%) exact iteration match**, **`max |Δobj| = 2.99e-09`**, and **`1.34×` overall Native/Rust warm geomean**.
+- [**`BENCHMARKS.md`**](./BENCHMARKS.md): **22-problem** multi-backend (`native`, `wasm`, `js`) benchmark suite explicitly separating **cold setup+solve**, **warm re-solve**, and **parametric hot updates** (including Sparse SDP Chordal Decomposition delivering **`176.7×` speedup vs own dense path** on `30×30` and **`1.005×` parity with Rust on `100×100` sparse chain PSD**).
+- [**`LIMITATIONS.md`**](./LIMITATIONS.md): Candid quantitative documentation of known numerical & architectural boundaries (dense/high-treewidth SDPs `control2`/`qap5`/`mcp100` at `3.05×–5.86×` vs Rust BLAS/LAPACK, `truss2/6/7` raw dual residuals, `hinf10`/`hinf12`, single-threaded QDLDL ceiling, `GenPowerCone` dual-only scaling, and cross-platform 1-ULP transcendental drift).
 
-- **`moon check --deny-warn --target all`**: **`0` warnings, `0` errors** across `wasm`, `wasm-gc`, `js`, and `native` (verified on `moonc v1.0.0-rc2` & `v1.0.0-rc3`).
-- **`moon test --target all --release`**: **`125 / 125` passed (`0` failed)** across all 4 targets, achieving **`92.0%` overall line coverage** (`93.7%` across the core solver package):
+- **`moon check --deny-warn --target all`**: **`0` warnings, `0` errors** across `wasm`, `wasm-gc`, `js`, and `native`.
+- **`moon test --target all --release`**: **`129 / 129` passed (`0` failed)** across all 4 targets, achieving **`92.2%` overall line coverage (`7531/8170`)** and **`93.5%` across the core solver package (`5556/5942`)**:
   - **5** white-box dense/sparse/QDLDL/AMD/Wright-$\omega$ kernel invariant tests (`clarabel_wbtest.mbt`)
   - **43** full port of official `Clarabel.rs` integration suites (`clarabel_test.mbt`)
   - **27** Rust binary oracle cross-verification Golden tests (`oracle_golden_test.mbt`)
-  - **4** Sparse SDP Chordal Decomposition parity & certification suites up to `100×100` PSD (`chordal_test.mbt`: `"none"` / `"parent_child"` / `"clique_graph"`, compact & standard, dual PSD completion, disconnected graphs, mixed cones)
+  - **5** Sparse SDP Chordal Decomposition parity, hub-star non-expansive guard & certification suites up to `100×100` PSD (`chordal_test.mbt`)
   - **2** `GenPowerCone` high-dimensional (`dim2 = 1..4`) Rust oracle parity, Cobb-Douglas allocation & validation suites (`genpowcone_oracle_test.mbt`)
-  - **4** large-scale industrial oracle regression suites spanning all 6 families (`industrial_oracle_test.mbt`)
+  - **4** large-scale synthetic oracle regression suites spanning all 6 families (`industrial_oracle_test.mbt`)
   - **5** `CscBuilder`, `ProblemBuilder`, and `validate_problem` unit tests (`builder_test.mbt`)
   - **3** independent primal-dual certificate, all-7-cone membership, and Farkas infeasibility verifier tests (`diagnostics_test.mbt`)
   - **4** real-world scenario end-to-end tests (`scenarios_test.mbt`)
   - **4** parametric batch/streaming solver, efficient frontier sweep, MPC tracking, and telemetry callback tests (`parametric_test.mbt`)
-  - **6** MPS/QPS & SDPA `.dat-s` parser end-to-end & diagnostic tests (`mps_sdpa_test.mbt`)
+  - **9** MPS/QPS & SDPA `.dat-s` parser tests including unmodified Netlib `afiro`, Maros-Mészáros `HS35`, SDPLIB `truss1`, IBM fixed-column embedded-space (`forplan` pattern), model-transformation invariance, and `DualInfeasible` Farkas certification (`mps_sdpa_test.mbt`)
   - **16** hard numerical boundary, simultaneous 7-cone, rank-deficient equality, Farkas & coverage hardening tests (`stress_test.mbt` + `coverage_hardening_test.mbt`)
-  - **2** executable package verification tests (`cmd/wasm_demo/wasm_demo_test.mbt`, `cmd/industrial_bench/industrial_bench_wbtest.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
-- **Flagship Pure-Wasm Interactive Browser Workbench v3 ([`docs/demo/`](./docs/demo/) · [Live Demo](https://zhangjie520.github.io/clarabel/demo/))**: Zero-dependency **`466.3 KB`** pure-MoonBit WebAssembly binary (with TypeScript definitions in [`docs/demo/clarabel.d.ts`](./docs/demo/clarabel.d.ts) and runnable Node.js ESM demo in [`examples/js-esm/`](./examples/js-esm/)) featuring:
-  1. **60fps Mouse-Draggable 2D Quadrotor MPC Control**: Solves an 89-variable, 243-constraint receding-horizon QP with thrust/velocity box bounds and a dynamic separating obstacle hyperplane on every animation frame (**`0.83 ms / frame = >1,200 Hz`** inside pure Wasm via persistent `ParametricSolver`!);
-  2. **Live Sparse SDP Chordal Decomposition Lab**: Interactive `20×20` to **`100×100` PSD** solver (`5,050 → 588` svec compression, **`~12 ms`** live in Wasm, **`56×`** live browser speedup vs dense on `30×30`);
-  3. **Real-Time Markowitz Efficient Frontier SOCP**, **Max-Cut SDP**, **Max-Entropy ExpCone**, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-Click Live 12-Case Wasm Benchmark Suite** with $\log_{10}$ convergence curves and independent KKT audits (`bash scripts/build_wasm_demo.sh`).
+  - **2** executable package verification tests (`cmd/wasm_demo/wasm_demo_test.mbt`, `cmd/industrial_bench/industrial_bench_wbtest.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs` verifying Wasm v4 fault injection & all 5 bundled unmodified Netlib/MM/SDPLIB files!)
+- **Pure-Wasm Interactive Browser Workbench v4 ([`docs/demo/`](./docs/demo/) · [Live Demo](https://zhangjie520.github.io/clarabel/demo/))**: Zero-dependency **`478.9 KB`** pure-MoonBit WebAssembly binary (with TypeScript definitions in [`docs/demo/clarabel.d.ts`](./docs/demo/clarabel.d.ts) and runnable Node.js ESM demo in [`examples/js-esm/`](./examples/js-esm/)) featuring:
+  1. **Interactive 2D Quadrotor MPC with Honest Telemetry & Fault Injection**: Updates & solves an 89-variable, 243-constraint receding-horizon QP per animation frame in pure Wasm, displaying **separate Wasm `solve_ms` (p50/p95) and end-to-end browser `frame_ms` (p50/p95)** plus live **`Inject Infeasible Corridor`** (returns certified `PrimalInfeasible` Farkas fault and halts motion) and **`Trap Target in No-Fly`** buttons;
+  2. **Client-Side Real Standard File Solver & Drag-and-Drop**: Drop any `.mps`, `.qps`, `.sif`, `.dat-s`, or `.json` file directly into the browser (zero upload) or 1-click solve 5 bundled SHA256-verified Netlib / Maros-Mészáros / SDPLIB files with published reference errors & raw unscaled KKT audits;
+  3. **Live Sparse SDP Chordal Decomposition Lab** (`20×20` to `100×100` sparse PSD), **Markowitz Efficient Frontier SOCP**, **Max-Cut SDP**, **Max-Entropy ExpCone**, and a **1-Click Live 12-Case Wasm Benchmark Suite** (`bash scripts/build_wasm_demo.sh`).
 
-### Release Benchmarks (`moon bench --release` vs upstream `Clarabel.rs v0.11.1`)
+### Selected Benchmarks (`v0.6.0` vs upstream `Clarabel.rs v0.11.1`)
 
-Selected highlights from [`BENCHMARKS.md`](./BENCHMARKS.md) & [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md):
+All timings come from the same `v0.6.0` measurement run with regime explicitly labeled (`Cold Setup+Solve`, `Warm Re-Solve`, or `10× Parametric Update`):
 
-| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.5.0` Native | Native / Rust | `clarabel.mbt v0.5.0` Wasm |
-| :--- | ---: | ---: | :---: | ---: |
-| `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs` | **`24.09 µs`** | **0.94×** *(faster!)* | `71.05 µs` |
-| `bench_sdp_maxcut_4x4` *(PSD 4×4)* | `74.25 µs` | **`66.78 µs`** | **0.90×** *(faster!)* | `142.18 µs` |
-| **`bench_sdp_chordal_chain_n30`** *(30×30, **176.7× vs dense!**)* | `1.17 ms` | **`1.20 ms`** | **1.02×** | **`2.50 ms`** |
-| **`bench_sdp_chordal_ladder_n60`** *(60×60 power-grid SDP)* | `1.87 ms` | **`1.98 ms`** | **1.06×** | **`4.21 ms`** |
-| **`bench_sdp_chordal_chain_n100`** *(100×100 PSD, 5,050 svec)* | `4.12 ms` | **`4.14 ms`** | **1.005×** | **`8.67 ms`** |
-| `bench_sparse_lp_n200` *(LP, 603 cons)* | `1.05 ms` | **`1.08 ms`** | **1.03×** | `2.58 ms` |
-| `lp_chain_n2000` *(LP, 2,000 vars / 6,048 cons)* | `11.62 ms` | **`13.02 ms`** | **1.12×** | — |
-| `bench_tridiag_qp_n300` *(QP, 605 cons)* | `927.73 µs` | **`1.05 ms`** | **1.13×** | `2.51 ms` |
-| `qp_tridiag_n1500` *(QP, 1,500 vars / 3,015 cons)* | `4.67 ms` | **`5.45 ms`** | **1.17×** | — |
-| `qp_laplacian2d_40x40` *(2D PDE, 1,600 vars)* | `7.08 ms` | **`9.25 ms`** | **1.31×** | — |
-| `bench_mpc_parametric_12step` *(10× LQR-MPC)* | `837.77 µs` | **`1.08 ms`** | **1.29×** | **`2.46 ms`** *(>4,060 Hz)* |
-| `bench_parametric_frontier_10pt` *(10× SOCP)* | `354.32 µs` | **`470.92 µs`** | **1.33×** | `1.43 ms` |
-| `bench_genpowercone_pnorm_8` *(8×4D GenPow)* | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
+| Benchmark Case | Regime | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.6.0` Native | Native / Rust | `clarabel.mbt v0.6.0` Wasm |
+| :--- | :---: | ---: | ---: | :---: | ---: |
+| `SDPLIB control1` *(real `.dat-s`, certified `17.7846` vs Rust `18.0659`)* | Warm | `5.76 ms` | **`4.54 ms`** | **0.79×** *(faster + accurate!)* | — |
+| `Netlib bandm` *(real `.mps`, 472 vars, certified)* | Warm | `4.31 ms` | **`5.41 ms`** | **1.25×** | — |
+| `MM QAFIRO` *(real `.qps`, 32 vars, certified)* | Warm | `0.14 ms` | **`0.18 ms`** | **1.29×** | — |
+| `SDPLIB mcp100` *(real `.dat-s`, 100×100 random graph)* | Warm | `191.56 ms` | `1121.96 ms` | `5.86×` | — |
+| `bench_qp_3x3_full_solve` | Cold Setup+Solve | `25.68 µs` | **`24.09 µs`** | **0.94×** *(faster!)* | `71.05 µs` |
+| `bench_sdp_maxcut_4x4` *(PSD 4×4)* | Warm | `74.25 µs` | **`66.78 µs`** | **0.90×** *(faster!)* | `142.18 µs` |
+| `bench_sdp_chordal_chain_n30` *(30×30, **176.7× vs own dense path**)* | Warm | `1.17 ms` | **`1.20 ms`** | **1.02×** | **`2.50 ms`** |
+| `bench_sdp_chordal_ladder_n60` *(60×60 sparse ladder SDP)* | Warm | `1.87 ms` | **`1.98 ms`** | **1.06×** | **`4.21 ms`** |
+| `bench_sdp_chordal_chain_n100` *(100×100 sparse chain, 5,050 svec)* | Warm | `4.12 ms` | **`4.14 ms`** | **1.005×** | **`8.67 ms`** |
+| `bench_sparse_lp_n200` *(LP, 603 cons)* | Warm | `1.05 ms` | **`1.08 ms`** | **1.03×** | `2.58 ms` |
+| `lp_chain_n2000` *(synthetic LP, 2,000 vars / 6,048 cons)* | Warm | `11.62 ms` | **`13.02 ms`** | **1.12×** | — |
+| `bench_mpc_parametric_12step` *(10× LQR-MPC updates)* | 10× Parametric | `837.77 µs` | **`1.08 ms`** | **1.29×** | **`2.46 ms`** |
+| `bench_parametric_frontier_10pt` *(10× SOCP updates)* | 10× Parametric | `354.32 µs` | **`470.92 µs`** | **1.33×** | `1.43 ms` |
+| `bench_genpowercone_pnorm_8` *(8×4D GenPow)* | Warm | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
 
-See [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md) for all **64 industrial problems** (`1.37×` overall Native/Rust geomean) and [`BENCHMARKS.md`](./BENCHMARKS.md) for all 22 multi-backend benchmarks (**up to 1.63× Wasm / 1.39× Native speedup** vs `v0.1.0` + **`176.7×` Chordal SDP speedup**).
+See [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) for all **36 unmodified real-world files**, [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md) for all **66 synthetic scale & stress problems**, and [`BENCHMARKS.md`](./BENCHMARKS.md) for all **22 multi-backend benchmarks**.
 
 ---
 

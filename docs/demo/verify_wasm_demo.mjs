@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { instantiateClarabelWasm } from "./wasm_bridge.js";
+import { REAL_STANDARD_FILES } from "./real_standard_files.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const wasmBytes = readFileSync(join(__dirname, "clarabel_demo.wasm"));
@@ -15,7 +16,29 @@ function assert(cond, msg) {
 }
 
 const solver = await instantiateClarabelWasm(wasmBytes);
-assert(solver.wasmVersion === 3, `unexpected wasmVersion ${solver.wasmVersion}`);
+assert(solver.wasmVersion === 4, `unexpected wasmVersion ${solver.wasmVersion}`);
+
+// 0. Fault-injection check: conflicting hard corridor must return certified PrimalInfeasible & halt motion
+const faultRes = solver.solve({
+  scenario: "mpc_2d_drone",
+  px: -1.5,
+  py: 0.4,
+  vx: 1.2,
+  vy: -0.4,
+  target_x: 2.0,
+  target_y: 1.0,
+  inject_infeasible: true,
+});
+assert(
+  faultRes.ok === true &&
+    faultRes.status === "PrimalInfeasible" &&
+    faultRes.infeasible_fault === true &&
+    faultRes.certificate.is_certified === true &&
+    faultRes.traj_x.length === 0 &&
+    faultRes.next_state[2] === 0 &&
+    faultRes.next_state[3] === 0,
+  `fault injection failed: ${JSON.stringify(faultRes)}`
+);
 
 // 0a. 60fps 2D Drone MPC closed-loop obstacle avoidance (25 frames)
 let drone = [-3.2, -1.4, 0.0, 0.0];
@@ -188,6 +211,31 @@ assert(sdpaRes.certificate.is_certified === true, "custom sdpa certified");
 assert(Math.abs(sdpaRes.obj_val - 4.522542486) <= 1e-5, `custom sdpa obj ${sdpaRes.obj_val}`);
 assert(sdpaRes.slack_blocks.length === 1 && sdpaRes.slack_blocks[0].length === 5, "custom sdpa 5x5 block");
 
+// 6b. All 5 Unmodified Third-Party Standard Files (Netlib, Maros-Meszaros, SDPLIB) in Wasm
+let realStdTotalMs = 0;
+for (const rf of REAL_STANDARD_FILES) {
+  const req =
+    rf.format === "sdpa"
+      ? { scenario: "custom_sdpa", problem_sdpa: rf.content }
+      : { scenario: "custom_mps", problem_mps: rf.content };
+  const rRes = solver.solve(req);
+  assert(
+    rRes.ok === true && rRes.status === "Solved",
+    `real standard file ${rf.id} solved: ${rRes.error || rRes.status}`
+  );
+  assert(
+    rRes.certificate && rRes.certificate.is_certified === true,
+    `real standard file ${rf.id} certified`
+  );
+  const compObj = rf.format === "sdpa" ? rRes.obj_val : rRes.true_obj;
+  const relErr = Math.abs(compObj - rf.ref_obj) / Math.max(1.0, Math.abs(rf.ref_obj));
+  assert(
+    relErr <= 1e-4,
+    `real standard file ${rf.id} ref parity: got=${compObj} ref=${rf.ref_obj} relErr=${relErr}`
+  );
+  realStdTotalMs += rRes.wall_ms;
+}
+
 // 7. All 12 Live Wasm Benchmark Suite cases (incl. Chordal 30x30 & 60x60 SDP)
 const benchIds = [
   "qp_3x3",
@@ -213,9 +261,11 @@ for (const cid of benchIds) {
 }
 
 console.log(
-  `[WASM DEMO v3 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
-    `mpc_2d_frame=${mpcMeanMs.toFixed(2)}ms (${Math.round(1000 / Math.max(0.01, mpcMeanMs))}Hz) ` +
-    `chordal30=${ch30.wall_ms.toFixed(2)}ms (${ch30.dense_speedup.toFixed(1)}x vs dense) ` +
+  `[WASM DEMO v4 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
+    `fault_cert=${faultRes.status}(${faultRes.certificate.is_certified}) ` +
+    `real_std5=${realStdTotalMs.toFixed(2)}ms ` +
+    `mpc_2d_solve=${mpcMeanMs.toFixed(2)}ms ` +
+    `chordal30=${ch30.wall_ms.toFixed(2)}ms (${ch30.dense_speedup.toFixed(1)}x vs own dense) ` +
     `chordal100=${ch100.wall_ms.toFixed(2)}ms (${ch100.original_m}->${ch100.decomposed_m} svec) ` +
     `portfolio=${pRes.wall_ms.toFixed(2)}ms bench12_2x=${benchTotalMs.toFixed(2)}ms`
 );

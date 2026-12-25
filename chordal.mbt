@@ -1094,12 +1094,26 @@ fn ChordalInfo::try_new(
               if sntree.n_cliques > 1 {
                 sntree.reorder_snode_consecutively(ordering)
                 sntree.calculate_block_dimensions()
-                spatterns.push({
-                  sntree,
-                  ordering,
-                  orig_index: coneidx,
-                  premerge_cliques: premerge,
-                })
+                // Non-expansive guard for default clique_graph merging:
+                // on near-dense hub-star PSD cones (e.g. SDPLIB control1/2/3, dim >= 8),
+                // splitting into heavily overlapping cliques can *expand* total svec
+                // dimension above the original cone and severely degrade dual conditioning.
+                let mut accept = true
+                if settings.chordal_decomposition_merge_method == "clique_graph" &&
+                  dim >= 8 {
+                  let (decomp_svec, _) = sntree.get_decomposed_dim_and_overlaps()
+                  if decomp_svec >= triangular_number(dim) {
+                    accept = false
+                  }
+                }
+                if accept {
+                  spatterns.push({
+                    sntree,
+                    ordering,
+                    orig_index: coneidx,
+                    premerge_cliques: premerge,
+                  })
+                }
               }
             }
             None => ()

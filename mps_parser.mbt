@@ -102,6 +102,80 @@ fn split_lines(input : String) -> Array[String] {
 }
 
 ///|
+fn trim_ascii(s : String) -> String {
+  let n = s.length()
+  let mut a = 0
+  while a < n && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r') {
+    a += 1
+  }
+  let mut b = n
+  while b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r') {
+    b -= 1
+  }
+  if a == 0 && b == n {
+    s
+  } else {
+    s[a:b].to_owned()
+  }
+}
+
+///|
+fn fixed_field(line : String, start : Int32, stop : Int32) -> String {
+  let n = line.length()
+  if start >= n {
+    return ""
+  }
+  let end_i = if stop < n { stop } else { n }
+  if end_i <= start {
+    return ""
+  }
+  trim_ascii(line[start:end_i].to_owned())
+}
+
+///|
+fn has_internal_space(s : String) -> Bool {
+  for ch in s {
+    if ch == ' ' || ch == '\t' {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn detect_fixed_column_mps(lines : Array[String]) -> Bool {
+  let mut in_rows = false
+  for raw_line in lines {
+    if raw_line.length() == 0 || raw_line[0] == '*' {
+      continue
+    }
+    let c0 = raw_line[0]
+    if c0 != ' ' && c0 != '\t' {
+      let toks = split_ws(raw_line)
+      if toks.length() > 0 {
+        let hdr = ascii_upper(toks[0])
+        if hdr == "ROWS" {
+          in_rows = true
+        } else if in_rows {
+          break
+        }
+      }
+      continue
+    }
+    if in_rows {
+      // Classic IBM fixed-column MPS: row type in cols 1..3, 8-char name in cols 4..12.
+      // Embedded spaces in row names (e.g. Netlib `forplan.mps`: ` E  DEDO3 1R`, ` L  BR   1 1`)
+      // require fixed-column slicing instead of whitespace tokenization.
+      let f2 = fixed_field(raw_line, 4, 12)
+      if has_internal_space(f2) {
+        return true
+      }
+    }
+  }
+  false
+}
+
+///|
 fn split_ws(line : String) -> Array[String] {
   let tokens : Array[String] = []
   let sb = StringBuilder()
@@ -197,6 +271,7 @@ priv struct MpsVarBound {
 /// - `ENDATA`
 pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
   let lines = split_lines(input)
+  let fixed_col = detect_fixed_column_mps(lines)
   let mut name = "unnamed"
   let mut sense = "MIN"
   let mut obj_row_name : String? = None
@@ -328,13 +403,23 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
         section = NoneSec
       }
       RowsSec => {
-        if tokens.length() < 2 {
-          raise SolverError::BadInputData(
-            "Malformed MPS ROWS line: " + raw_line,
-          )
+        let (rtype_s, rname) = if fixed_col {
+          let rt = fixed_field(raw_line, 1, 4)
+          let rn = fixed_field(raw_line, 4, 12)
+          if rt.length() == 0 || rn.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS ROWS line: " + raw_line,
+            )
+          }
+          (ascii_upper(rt), rn)
+        } else {
+          if tokens.length() < 2 {
+            raise SolverError::BadInputData(
+              "Malformed MPS ROWS line: " + raw_line,
+            )
+          }
+          (ascii_upper(tokens[0]), tokens[1])
         }
-        let rtype_s = ascii_upper(tokens[0])
-        let rname = tokens[1]
         if row_map.contains(rname) {
           raise SolverError::BadInputData("Duplicate MPS row name: " + rname)
         }
@@ -351,7 +436,7 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
         } else if rtype_s == "G" {
           RowG
         } else {
-          raise SolverError::BadInputData("Invalid MPS row type: " + tokens[0])
+          raise SolverError::BadInputData("Invalid MPS row type: " + rtype_s)
         }
         let ridx = row_names.length()
         row_names.push(rname)
@@ -363,19 +448,42 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
         row_range.push(0.0)
       }
       ColumnsSec => {
-        if tokens.length() >= 2 && tokens[1] == "'MARKER'" {
+        if raw_line.contains("'MARKER'") {
           continue
         }
-        if tokens.length() < 3 || tokens.length() % 2 == 0 {
-          raise SolverError::BadInputData(
-            "Malformed MPS COLUMNS line: " + raw_line,
-          )
+        let pairs : Array[(String, Double)] = []
+        let cname = if fixed_col {
+          let cn = fixed_field(raw_line, 4, 12)
+          let f3 = fixed_field(raw_line, 14, 22)
+          let f4 = fixed_field(raw_line, 24, 36)
+          let f5 = fixed_field(raw_line, 39, 47)
+          let f6 = fixed_field(raw_line, 49, 61)
+          if cn.length() == 0 || f3.length() == 0 || f4.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS COLUMNS line: " + raw_line,
+            )
+          }
+          pairs.push((f3, parse_numeric_double(f4)))
+          if f5.length() > 0 && f6.length() > 0 {
+            pairs.push((f5, parse_numeric_double(f6)))
+          }
+          cn
+        } else {
+          if tokens.length() < 3 || tokens.length() % 2 == 0 {
+            raise SolverError::BadInputData(
+              "Malformed MPS COLUMNS line: " + raw_line,
+            )
+          }
+          let mut t = 1
+          while t + 1 < tokens.length() {
+            pairs.push((tokens[t], parse_numeric_double(tokens[t + 1])))
+            t += 2
+          }
+          tokens[0]
         }
-        let col_idx = get_or_add_var(tokens[0])
-        let mut t = 1
-        while t + 1 < tokens.length() {
-          let rname = tokens[t]
-          let val = parse_numeric_double(tokens[t + 1])
+        let col_idx = get_or_add_var(cname)
+        for pair in pairs {
+          let (rname, val) = pair
           match row_map.get(rname) {
             Some(ridx) =>
               match row_types[ridx] {
@@ -391,54 +499,100 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
                 "Unknown row in COLUMNS: " + rname,
               )
           }
-          t += 2
         }
       }
       RhsSec => {
-        // Support named RHS (3 or 5 tokens) and anonymous RHS (2 or 4 tokens)
-        let (rvec_name, start_t) = if tokens.length() % 2 == 1 {
-          (tokens[0], 1)
+        let pairs : Array[(String, Double)] = []
+        let rvec_name = if fixed_col {
+          let rv = fixed_field(raw_line, 4, 12)
+          let f3 = fixed_field(raw_line, 14, 22)
+          let f4 = fixed_field(raw_line, 24, 36)
+          let f5 = fixed_field(raw_line, 39, 47)
+          let f6 = fixed_field(raw_line, 49, 61)
+          if f3.length() == 0 || f4.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS RHS line: " + raw_line,
+            )
+          }
+          pairs.push((f3, parse_numeric_double(f4)))
+          if f5.length() > 0 && f6.length() > 0 {
+            pairs.push((f5, parse_numeric_double(f6)))
+          }
+          rv
         } else {
-          ("", 0)
-        }
-        if tokens.length() - start_t < 2 {
-          raise SolverError::BadInputData("Malformed MPS RHS line: " + raw_line)
+          // Support named RHS (3 or 5 tokens) and anonymous RHS (2 or 4 tokens)
+          let (rv, start_t) = if tokens.length() % 2 == 1 {
+            (tokens[0], 1)
+          } else {
+            ("", 0)
+          }
+          if tokens.length() - start_t < 2 {
+            raise SolverError::BadInputData(
+              "Malformed MPS RHS line: " + raw_line,
+            )
+          }
+          let mut t = start_t
+          while t + 1 < tokens.length() {
+            pairs.push((tokens[t], parse_numeric_double(tokens[t + 1])))
+            t += 2
+          }
+          rv
         }
         match active_rhs_name {
           None => active_rhs_name = Some(rvec_name)
           Some(existing) => if existing != rvec_name { continue }
         }
-        let mut t = start_t
-        while t + 1 < tokens.length() {
-          let rname = tokens[t]
-          let val = parse_numeric_double(tokens[t + 1])
+        for pair in pairs {
+          let (rname, val) = pair
           match row_map.get(rname) {
             Some(ridx) => row_rhs[ridx] = val
             None =>
               raise SolverError::BadInputData("Unknown row in RHS: " + rname)
           }
-          t += 2
         }
       }
       RangesSec => {
-        let (rvec_name, start_t) = if tokens.length() % 2 == 1 {
-          (tokens[0], 1)
+        let pairs : Array[(String, Double)] = []
+        let rvec_name = if fixed_col {
+          let rv = fixed_field(raw_line, 4, 12)
+          let f3 = fixed_field(raw_line, 14, 22)
+          let f4 = fixed_field(raw_line, 24, 36)
+          let f5 = fixed_field(raw_line, 39, 47)
+          let f6 = fixed_field(raw_line, 49, 61)
+          if f3.length() == 0 || f4.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS RANGES line: " + raw_line,
+            )
+          }
+          pairs.push((f3, parse_numeric_double(f4)))
+          if f5.length() > 0 && f6.length() > 0 {
+            pairs.push((f5, parse_numeric_double(f6)))
+          }
+          rv
         } else {
-          ("", 0)
-        }
-        if tokens.length() - start_t < 2 {
-          raise SolverError::BadInputData(
-            "Malformed MPS RANGES line: " + raw_line,
-          )
+          let (rv, start_t) = if tokens.length() % 2 == 1 {
+            (tokens[0], 1)
+          } else {
+            ("", 0)
+          }
+          if tokens.length() - start_t < 2 {
+            raise SolverError::BadInputData(
+              "Malformed MPS RANGES line: " + raw_line,
+            )
+          }
+          let mut t = start_t
+          while t + 1 < tokens.length() {
+            pairs.push((tokens[t], parse_numeric_double(tokens[t + 1])))
+            t += 2
+          }
+          rv
         }
         match active_range_name {
           None => active_range_name = Some(rvec_name)
           Some(existing) => if existing != rvec_name { continue }
         }
-        let mut t = start_t
-        while t + 1 < tokens.length() {
-          let rname = tokens[t]
-          let val = parse_numeric_double(tokens[t + 1])
+        for pair in pairs {
+          let (rname, val) = pair
           match row_map.get(rname) {
             Some(ridx) => {
               row_has_range[ridx] = true
@@ -447,44 +601,69 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
             None =>
               raise SolverError::BadInputData("Unknown row in RANGES: " + rname)
           }
-          t += 2
         }
       }
       BoundsSec => {
-        if tokens.length() < 2 {
-          raise SolverError::BadInputData(
-            "Malformed MPS BOUNDS line: " + raw_line,
-          )
-        }
-        let btype = ascii_upper(tokens[0])
-        let needs_val = btype == "LO" ||
-          btype == "UP" ||
-          btype == "FX" ||
-          btype == "LI" ||
-          btype == "UI"
-        let (bname, vname, val_opt) = if needs_val {
-          if tokens.length() == 3 {
-            ("", tokens[1], Some(parse_numeric_double(tokens[2])))
-          } else if tokens.length() >= 4 {
-            (tokens[1], tokens[2], Some(parse_numeric_double(tokens[3])))
+        let (btype, bname, vname, val_opt) = if fixed_col {
+          let bt = ascii_upper(fixed_field(raw_line, 1, 4))
+          let bn = fixed_field(raw_line, 4, 12)
+          let vn = fixed_field(raw_line, 14, 22)
+          let vs = fixed_field(raw_line, 24, 36)
+          let needs_val = bt == "LO" ||
+            bt == "UP" ||
+            bt == "FX" ||
+            bt == "LI" ||
+            bt == "UI"
+          if needs_val {
+            if vn.length() == 0 || vs.length() == 0 {
+              raise SolverError::BadInputData(
+                "Fixed-column MPS bound " + bt + " requires value: " + raw_line,
+              )
+            }
+            (bt, bn, vn, Some(parse_numeric_double(vs)))
+          } else if bt == "FR" || bt == "MI" || bt == "PL" || bt == "BV" {
+            if vn.length() == 0 {
+              raise SolverError::BadInputData(
+                "Malformed fixed-column MPS BOUNDS line: " + raw_line,
+              )
+            }
+            (bt, bn, vn, None)
           } else {
-            raise SolverError::BadInputData(
-              "MPS bound " + btype + " requires value: " + raw_line,
-            )
-          }
-        } else if btype == "FR" ||
-          btype == "MI" ||
-          btype == "PL" ||
-          btype == "BV" {
-          if tokens.length() == 2 {
-            ("", tokens[1], None)
-          } else {
-            (tokens[1], tokens[2], None)
+            raise SolverError::BadInputData("Unknown MPS bound type: " + bt)
           }
         } else {
-          raise SolverError::BadInputData(
-            "Unknown MPS bound type: " + tokens[0],
-          )
+          if tokens.length() < 2 {
+            raise SolverError::BadInputData(
+              "Malformed MPS BOUNDS line: " + raw_line,
+            )
+          }
+          let bt = ascii_upper(tokens[0])
+          let needs_val = bt == "LO" ||
+            bt == "UP" ||
+            bt == "FX" ||
+            bt == "LI" ||
+            bt == "UI"
+          if needs_val {
+            if tokens.length() == 3 {
+              (bt, "", tokens[1], Some(parse_numeric_double(tokens[2])))
+            } else if tokens.length() >= 4 {
+              (bt, tokens[1], tokens[2], Some(parse_numeric_double(tokens[3])))
+            } else {
+              raise SolverError::BadInputData(
+                "MPS bound " + bt + " requires value: " + raw_line,
+              )
+            }
+          } else if bt == "FR" || bt == "MI" || bt == "PL" || bt == "BV" {
+            if tokens.length() == 2 {
+              (bt, "", tokens[1], None)
+            } else {
+              (bt, tokens[1], tokens[2], None)
+            }
+          } else {
+            raise SolverError::BadInputData(
+              "Unknown MPS bound type: " + tokens[0],
+            )
+          }
         }
         match active_bound_name {
           None => active_bound_name = Some(bname)
@@ -536,50 +715,74 @@ pub fn parse_mps(input : String) -> MpsProblem raise SolverError {
         }
       }
       QuadObjSec => {
-        if tokens.length() < 3 {
-          raise SolverError::BadInputData(
-            "Malformed MPS QUADOBJ line: " + raw_line,
-          )
+        let (v1, v2, val) = if fixed_col {
+          let f2 = fixed_field(raw_line, 4, 12)
+          let f3 = fixed_field(raw_line, 14, 22)
+          let f4 = fixed_field(raw_line, 24, 36)
+          if f2.length() == 0 || f3.length() == 0 || f4.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS QUADOBJ line: " + raw_line,
+            )
+          }
+          (f2, f3, parse_numeric_double(f4))
+        } else {
+          if tokens.length() < 3 {
+            raise SolverError::BadInputData(
+              "Malformed MPS QUADOBJ line: " + raw_line,
+            )
+          }
+          (tokens[0], tokens[1], parse_numeric_double(tokens[2]))
         }
-        let c1 = match var_map.get(tokens[0]) {
+        let c1 = match var_map.get(v1) {
           Some(i) => i
           None =>
             raise SolverError::BadInputData(
-              "Unknown variable in QUADOBJ: " + tokens[0],
+              "Unknown variable in QUADOBJ: " + v1,
             )
         }
-        let c2 = match var_map.get(tokens[1]) {
+        let c2 = match var_map.get(v2) {
           Some(i) => i
           None =>
             raise SolverError::BadInputData(
-              "Unknown variable in QUADOBJ: " + tokens[1],
+              "Unknown variable in QUADOBJ: " + v2,
             )
         }
-        let val = parse_numeric_double(tokens[2])
         let (r, c) = if c1 <= c2 { (c1, c2) } else { (c2, c1) }
         p_triplets.push((r, c, val))
       }
       QMatrixSec => {
-        if tokens.length() < 3 {
-          raise SolverError::BadInputData(
-            "Malformed MPS QMATRIX line: " + raw_line,
-          )
+        let (v1, v2, val) = if fixed_col {
+          let f2 = fixed_field(raw_line, 4, 12)
+          let f3 = fixed_field(raw_line, 14, 22)
+          let f4 = fixed_field(raw_line, 24, 36)
+          if f2.length() == 0 || f3.length() == 0 || f4.length() == 0 {
+            raise SolverError::BadInputData(
+              "Malformed fixed-column MPS QMATRIX line: " + raw_line,
+            )
+          }
+          (f2, f3, parse_numeric_double(f4))
+        } else {
+          if tokens.length() < 3 {
+            raise SolverError::BadInputData(
+              "Malformed MPS QMATRIX line: " + raw_line,
+            )
+          }
+          (tokens[0], tokens[1], parse_numeric_double(tokens[2]))
         }
-        let c1 = match var_map.get(tokens[0]) {
+        let c1 = match var_map.get(v1) {
           Some(i) => i
           None =>
             raise SolverError::BadInputData(
-              "Unknown variable in QMATRIX: " + tokens[0],
+              "Unknown variable in QMATRIX: " + v1,
             )
         }
-        let c2 = match var_map.get(tokens[1]) {
+        let c2 = match var_map.get(v2) {
           Some(i) => i
           None =>
             raise SolverError::BadInputData(
-              "Unknown variable in QMATRIX: " + tokens[1],
+              "Unknown variable in QMATRIX: " + v2,
             )
         }
-        let val = parse_numeric_double(tokens[2])
         if c1 == c2 {
           p_triplets.push((c1, c1, val))
         } else {
