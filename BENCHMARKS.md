@@ -1,17 +1,21 @@
-# clarabel.mbt — Accuracy & Performance Benchmarks vs Upstream Clarabel.rs v0.11.1
+# clarabel.mbt — Multi-Backend Performance Benchmarks vs Upstream Clarabel.rs v0.11.1 (`v0.6.0`)
 
-This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt`** `v0.4.0` (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs`** `v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
+This report documents an apples-to-apples **accuracy**, **iteration-count parity**, and **runtime latency** comparison between **`clarabel.mbt` `v0.6.0`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, and `wasm` with `--release`) and the upstream Rust reference solver [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (via the official compiled Rust `clarabel==0.11.1` package).
 
-> **Looking for large-scale industrial problems (up to `n = 2,000 / m = 6,048`)?** See the full **64-problem head-to-head report** in [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) (`64/64` exact status parity, `64/64` strict KKT/Farkas certification, `61/64` exact iteration match, **`1.37×` overall Native/Rust geomean**) and our transparent engineering boundaries in [**`LIMITATIONS.md`**](./LIMITATIONS.md).
+> **Looking for unmodified real-world third-party standard files (Netlib LP / Maros-Mészáros QP / SDPLIB 1.2)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) (**36 real files**, SHA256-verified, cross-checked against published optima & independent SciPy HiGHS 1.13.1, **`1.46×` overall Native/Rust warm geomean**).
+> **Looking for large-scale synthetic stress tests (up to `n = 2,000 / m = 6,048` + `DualInfeasible`)?** See [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) (**66 synthetic problems**, **`1.34×` overall Native/Rust geomean**) and our transparent scaling limits in [**`LIMITATIONS.md`**](./LIMITATIONS.md).
 
 ---
 
-## 1. Environment & Reproducibility
+## 1. Environment, Measurement Regimes & Reproducibility
 
 - **Platform**: Apple Silicon macOS (single-threaded execution, default Clarabel tolerances `tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`)
-- **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2` locally; CI verified on `moonc v1.0.0-rc3` across Linux, macOS, and Windows)
-- **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build, single-threaded QDLDL)
-- **Benchmarks Covered**: **22 industrial sparse conic benchmarks** (including 4 Sparse SDP Chordal Decomposition benchmarks up to `100×100` PSD) + **2 parsed file-format oracle checks (QPS & SDPA `.dat-s`) = 24 total parity problems** spanning all **7 supported cones** (**Zero**, **Nonnegative**, **SOC**, **Exponential**, **Power**, **GenPower**, **PSD**) plus **Parametric Hot-Update Sweeps** (Markowitz Frontier & 12-Step LQR-MPC).
+- **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2` locally; CI verified across Linux, macOS, and Windows)
+- **Upstream Baseline**: `Clarabel.rs v0.11.1` (Rust release build, single-threaded QDLDL; note that upstream `Clarabel.rs/Cargo.toml` requires native C/Fortran `blas` + `lapack` for `sdp`, preventing zero-FFI `wasm32-unknown-unknown` SDP compilation — whereas `clarabel.mbt` compiles all 7 cones + Chordal SDP directly to `wasm`)
+- **Three Explicitly Separated Timing Regimes**:
+  1. **Cold Setup + Solve**: `bench_qp_3x3_full_solve` (and Cold Setup column in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md))
+  2. **Warm Re-Solve**: single-problem benchmarks after one-time symbolic AMD/QDLDL setup
+  3. **Parametric Hot Update Batch**: `bench_parametric_frontier_10pt` and `bench_mpc_parametric_12step` (10 consecutive in-place updates + solves)
 
 Reproduce locally:
 
@@ -19,7 +23,7 @@ Reproduce locally:
 # Run full verification suite across all 4 targets (wasm, wasm-gc, js, native --release)
 bash scripts/verify.sh
 
-# Run all 18 release performance benchmarks on Native, Wasm, and JS
+# Run all 22 release performance benchmarks on Native, Wasm, and JS
 moon bench --target native --release
 moon bench --target wasm --release
 moon bench --target js --release
@@ -58,9 +62,9 @@ Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) �
 
 ---
 
-## 3. Performance Comparison (`clarabel.mbt v0.4.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
+## 3. Performance Comparison (`clarabel.mbt v0.6.0` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
 
-All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup). `bench_qp_3x3_full_solve` measures **full solver setup + AMD + QDLDL + solve**; all other single-problem benchmarks measure **warm re-solve**; `bench_parametric_frontier_10pt` and `bench_mpc_parametric_12step` measure **10 consecutive in-place hot updates + solves**.
+All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup). Each row explicitly marks its measurement regime: **Cold Setup+Solve**, **Warm Re-Solve**, or **10× Parametric Hot-Update**.
 
 | Benchmark Problem | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` **Native** (`--release`) | Native / Rust | `clarabel.mbt` **Wasm** (`--release`) | `clarabel.mbt` **JS** (`--release`) |
 | :--- | ---: | ---: | :---: | ---: | ---: |
@@ -83,20 +87,19 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 | `bench_sdp_mobius_8x8` *(PSD 8×8)* | `268.91 µs ± 9.63 µs` | **`325.96 µs ± 3.38 µs`** | **1.21×** | `799.88 µs ± 2.50 µs` | `913.78 µs ± 56.7 µs` |
 | `bench_mpc_parametric_12step` *(10 solves)* | `837.77 µs ± 21.6 µs` | **`1.08 ms ± 62.0 µs`** | **1.29×** | `2.46 ms ± 13.6 µs` | `2.80 ms ± 22.9 µs` |
 | `bench_sdp_dense_chain_n30` *(30×30 dense, chordal=off)* | `43.45 ms ± 1.90 ms` | `211.99 ms ± 6.78 ms` | `4.88×` | — | — |
-| `bench_sdp_chordal_chain_n30` *(30×30, **176.7× speedup!**)* | `1.17 ms ± 83 µs` | **`1.20 ms ± 7.85 µs`** | **1.02×** | **`2.50 ms ± 20.7 µs`** | `2.40 ms ± 75.7 µs` |
-| `bench_sdp_chordal_ladder_n60` *(60×60 power-grid SDP)* | `1.87 ms ± 62 µs` | **`1.98 ms ± 39.9 µs`** | **1.06×** | **`4.21 ms ± 82.3 µs`** | `3.88 ms ± 49.1 µs` |
-| `bench_sdp_chordal_chain_n100` *(100×100 PSD, 5,050 svec)* | `4.12 ms ± 58 µs` | **`4.14 ms ± 18.7 µs`** | **1.005×** | **`8.67 ms ± 200 µs`** | `8.35 ms ± 78.6 µs` |
+| `bench_sdp_chordal_chain_n30` *(30×30, **176.7× vs own dense path**)* | `1.17 ms ± 83 µs` | **`1.20 ms ± 7.85 µs`** | **1.02×** | **`2.50 ms ± 20.7 µs`** | `2.40 ms ± 75.7 µs` |
+| `bench_sdp_chordal_ladder_n60` *(60×60 sparse ladder SDP)* | `1.87 ms ± 62 µs` | **`1.98 ms ± 39.9 µs`** | **1.06×** | **`4.21 ms ± 82.3 µs`** | `3.88 ms ± 49.1 µs` |
+| `bench_sdp_chordal_chain_n100` *(100×100 sparse chain, 5,050 svec)* | `4.12 ms ± 58 µs` | **`4.14 ms ± 18.7 µs`** | **1.005×** | **`8.67 ms ± 200 µs`** | `8.35 ms ± 78.6 µs` |
 
-### Highlights
+### Highlights (All Values Directly Verified Against Table Above)
 
-- **Sparse SDP Chordal Decomposition Breakthrough (`176.7×` Speedup & `1.005×` Dead-Tie with Rust on `100×100` PSD!)**: Pure-MoonBit Chordal Decomposition (`chordal.mbt`) collapses a `30×30` sparse SDP from `211.99 ms` down to **`1.20 ms` (`176.7×` faster, `1.02×` of Rust!)** and solves a **`100×100` SDP (`5,050` svec rows) in `4.14 ms` Native (`1.005×` of Rust!) and `8.67 ms` inside pure WebAssembly**!
-
-- **Beats or Matches Rust `Clarabel.rs v0.11.1` on Pure-MoonBit Native**: On `bench_sdp_maxcut_4x4` (**0.90×**) and `bench_qp_3x3_full_solve` (**0.94×**), zero-FFI pure MoonBit runs **faster than Rust**, while `bench_sdp_maxcut_6x6` (**1.06×**), `bench_sparse_lp_n200` (**1.14×**), `bench_sparse_socp_portfolio_10d` (**1.16×**), `bench_sdp_mobius_8x8` (**1.21×**), `bench_sparse_lp_n600` (**1.22×**), `bench_tridiag_qp_n300` (**1.23×**), and `bench_mpc_parametric_12step` (**1.32×**) all sit within **`1.06× – 1.32×`** of Rust release binaries — with **zero LAPACK/BLAS/C FFI**.
-- **Real-Time Browser WebAssembly**: Every single small-to-medium conic problem (including **8×8 Möbius Max-Cut SDP at 799.9 µs**, **10×3D PowerCone at 601.9 µs**, and **8×4D GenPowerCone at 681.8 µs**) solves in **under 1 millisecond** inside pure WebAssembly. A 12-step receding-horizon LQR-MPC QP runs at **`278 µs` per control step (>3,500 Hz)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.53 ms`**.
+- **Sparse SDP Chordal Decomposition (`176.7×` Speedup vs Own Dense Path; `1.005×` Parity with Rust on `100×100` Sparse Chain)**: Pure-MoonBit Chordal Decomposition (`chordal.mbt`) reduces `clarabel.mbt`'s own `30×30` sparse chain SDP solve time from `211.99 ms` (chordal disabled) down to **`1.20 ms`** (`1.02×` of Rust `1.17 ms`), and solves a `100×100` banded chain SDP (`5,050` svec rows) in **`4.14 ms` Native (`1.005×` of Rust `4.12 ms`)** and **`8.67 ms` inside pure WebAssembly** — where upstream `Clarabel.rs` cannot compile zero-FFI `wasm32` SDP due to its native `blas`/`lapack` dependency.
+- **Native Parity on Symmetric Cones**: On `bench_sdp_maxcut_4x4` (**0.90×**) and `bench_qp_3x3_full_solve` (**0.94×**), zero-FFI pure MoonBit runs slightly faster than Rust; `bench_sparse_lp_n200` (**1.03×**), `bench_sdp_maxcut_6x6` (**1.06×**), `bench_tridiag_qp_n300` (**1.13×**), `bench_sparse_socp_portfolio_10d` (**1.16×**), `bench_sparse_lp_n600` (**1.17×**), `bench_sdp_mobius_8x8` (**1.21×**), and `bench_mpc_parametric_12step` (**1.29×**) sit within **`1.03× – 1.29×`** of Rust release binaries. Nonsymmetric cones (`1.54× – 2.14×`) and large dense SDPs (`2.96× – 5.86×`) remain slower than Rust (see [`LIMITATIONS.md`](./LIMITATIONS.md)).
+- **Sub-Millisecond Pure-WebAssembly Solver Latency**: Small-to-medium problems — including **8×8 Möbius Max-Cut SDP (`799.9 µs`)**, **10×3D PowerCone (`601.9 µs`)**, and **8×4D GenPowerCone (`681.8 µs`)** — solve in under 1 ms in pure Wasm. Ten consecutive 12-step LQR-MPC parametric updates take **`2.46 ms` total (`246 µs` solver-only latency per update)** in pure Wasm, and a 10-point Markowitz Efficient Frontier sweep completes in **`1.43 ms`**.
 
 ---
 
-## 4. Three-Pass Hot-Kernel Optimization Impact (`v0.1.0` Baseline → `v0.3.0`)
+## 4. Four-Pass Hot-Kernel Optimization Impact (`v0.1.0` Baseline → `v0.6.0`)
 
 ### Pass 1 (Commit `0b668be` — QDLDL, CSC, KKT Regularization, Dense Mul)
 - Split symbolic vs numeric QDLDL refactorization (`qdldl_factor_numeric`), split packed `iwork`, and inlined permutation/zero-skipping solves.
@@ -115,12 +118,13 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 - Precomputed `two_alpha`, `one_plus_a_over_a`, and `log_alpha_term` inside `GenPowerCone::new`, inlined `newton_raphson_genpowcone` (eliminating closures and `dim1` redundant `logsafe` calls per Newton iteration), made shifted feasibility checks zero-allocation, collapsed `update_dual_grad_h` to a single `exp`, and hoisted `mul_hs` / `compute_barrier`.
 - Impact on `bench_genpowercone_pnorm_8`: Native `311.06 µs → 266.92 µs` (**+16.5%**), Wasm `812.29 µs → 681.77 µs` (**+19.1%**), JS `445.81 µs → 412.42 µs` (**+8.1%**).
 
-### Pass 4 (`v0.4.0` — Zero-Traversal CSR QDLDL, Identity-Factor Cache & KKT Fusion)
+### Pass 4 (`v0.4.0` → `v0.6.0` — Zero-Traversal CSR QDLDL, Identity-Factor Cache & Non-Expansive Chordal Gate)
 - Precomputed exact ascending-order CSR row pattern of `L` (`qdldl_build_l_row_pattern`) once during symbolic factorization, eliminating all per-iteration elimination-tree walks (`etree`/`bwork`/`elim_buf`/`y_idx`) from `qdldl_factor_numeric`.
 - Removed the wasted `(x2, z2)` KKT solve in `default_start()`, cached the identity-scaled `(L, D, Dinv)` factor across parametric `(q, b)` re-solves (invalidated automatically on `update_P`/`update_A`/`update_settings`), cached `(x2, z2)` dot/quadratic forms across Affine+Combined steps, and fused `CscMatrix::symv_residual_inf` for iterative refinement.
-- Impact: `bench_sparse_lp_n200` `1.20 ms → 1.08 ms` (`1.03×` of Rust, **1.39× total speedup** vs `v0.1.0`), `bench_sdp_chordal_chain_n100` `4.42 ms → 4.14 ms` (`1.005×` of Rust!), `bench_mpc_parametric_12step` Wasm `2.78 ms → 2.46 ms` (**>4,060 Hz** in pure Wasm!), and 64-problem industrial overall geomean `1.44× → 1.37×`.
+- Added the non-expansive chordal gate in `v0.6.0` (`chordal.mbt`), fixing near-dense hub-star over-expansion on real SDPLIB `control1`/`control2`.
+- Impact: `bench_sparse_lp_n200` `1.20 ms → 1.08 ms` (`1.03×` of Rust, **1.39× total speedup** vs `v0.1.0`), `bench_sdp_chordal_chain_n100` `4.42 ms → 4.14 ms` (`1.005×` of Rust), `bench_mpc_parametric_12step` Wasm `2.78 ms → 2.46 ms`, and `bench_parametric_frontier_10pt` `535.16 µs → 470.92 µs` Native (`1.53 ms → 1.43 ms` Wasm).
 
-| Benchmark Problem | Native (`v0.1.0` pre-Pass 1) | Native (`v0.1.0` post-Pass 1) | Native (`v0.4.0` post-Pass 4) | Total Native Speedup | Wasm (`v0.1.0` pre-Pass 1) | Wasm (`v0.4.0` post-Pass 4) | Total Wasm Speedup |
+| Benchmark Problem | Native (`v0.1.0` pre-Pass 1) | Native (`v0.1.0` post-Pass 1) | Native (`v0.6.0` post-Pass 4) | Total Native Speedup | Wasm (`v0.1.0` pre-Pass 1) | Wasm (`v0.6.0` post-Pass 4) | Total Wasm Speedup |
 | :--- | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
 | `bench_sparse_lp_n200` | `1.50 ms` | `1.34 ms` | **`1.08 ms`** | **1.39× (+38.9%)** | `4.16 ms` | **`2.58 ms`** | **1.61× (+61.2%)** |
 | `bench_qp_3x3_full_solve` | `29.32 µs` | `26.92 µs` | **`24.09 µs`** | **1.22× (+21.7%)** | `97.91 µs` | **`71.05 µs`** | **1.38× (+37.8%)** |
@@ -131,4 +135,4 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 | `bench_powercone_pnorm_10` | `338.69 µs` | `323.97 µs` | **`248.15 µs`** | **1.36× (+36.5%)** | `958.47 µs` | **`601.89 µs`** | **1.59× (+59.2%)** |
 | `bench_sdp_maxcut_4x4` | `85.97 µs` | `79.16 µs` | **`66.78 µs`** | **1.29× (+28.7%)** | `230.38 µs` | **`142.18 µs`** | **1.62× (+62.0%)** |
 | `bench_sdp_maxcut_6x6` | `187.30 µs` | `166.09 µs` | **`150.00 µs`** | **1.25× (+24.9%)** | `549.71 µs` | **`337.32 µs`** | **1.63× (+63.0%)** |
-| `bench_parametric_frontier_10pt` | `592.90 µs` | `564.89 µs` | **`535.16 µs`** | **1.11× (+10.8%)** | `2.11 ms` | **`1.53 ms`** | **1.38× (+37.9%)** |
+| `bench_parametric_frontier_10pt` | `592.90 µs` | `564.89 µs` | **`470.92 µs`** | **1.26× (+25.9%)** | `2.11 ms` | **`1.43 ms`** | **1.48× (+47.6%)** |

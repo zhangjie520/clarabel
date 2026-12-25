@@ -54,12 +54,16 @@ export interface Mpc2dDroneRequest {
   wind_x?: number;
   wind_y?: number;
   include_telemetry?: boolean;
+  inject_infeasible?: boolean;
 }
 
 export interface Mpc2dDroneResponse {
   ok: true;
   scenario: "mpc_2d_drone";
   status: string;
+  infeasible_fault: boolean;
+  fault_reason?: string;
+  target_blocked: boolean;
   iterations: number;
   solve_us: number;
   solve_time_ms: number;
@@ -79,6 +83,7 @@ export interface Mpc2dDroneResponse {
   plane_ny: number;
   plane_rhs: number;
   telemetry?: IterationTelemetryEntry[];
+  certificate?: CertificateReportJson;
   wall_ms: number;
 }
 

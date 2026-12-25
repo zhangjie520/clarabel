@@ -12,7 +12,7 @@ let resp_bytes : Array[Byte] = []
 ///|
 #export_name("wasm_version")
 pub fn wasm_version() -> Int32 {
-  3
+  4
 }
 
 ///|
@@ -1489,6 +1489,72 @@ fn handle_mpc_2d_drone(obj : Map[String, Json]) -> String raise {
   let obs_y = @clarabel.clip(get_double(obj, "obs_y", 0.2), -4.0, 4.0)
   let obs_r = @clarabel.clip(get_double(obj, "obs_r", 0.95), 0.3, 2.2)
   let include_telemetry = get_bool(obj, "include_telemetry", false)
+  let inject_infeasible = get_bool(obj, "inject_infeasible", false)
+
+  // Explicit fault-injection path: solve a genuinely conflicting hard-corridor QP
+  // (px_1 <= -2.0 AND px_1 >= +2.0 with zero slack) so Wasm returns a certified
+  // `PrimalInfeasible` Farkas certificate and halts closed-loop motion cleanly.
+  if inject_infeasible {
+    let pb_f = @clarabel.ProblemBuilder::new(2)
+    pb_f.add_quad_term(0, 0, 2.0)
+    pb_f.add_quad_term(1, 1, 2.0)
+    pb_f.set_linear_term(0, -2.0 * tx)
+    pb_f.set_linear_term(1, -2.0 * ty)
+    pb_f.add_le_constraint([(0, 1.0)][:], -2.0) // px_1 <= -2.0
+    pb_f.add_le_constraint([(0, -1.0)][:], -2.0) // -px_1 <= -2.0  (px_1 >= +2.0)
+    let (pf, qf, af, bf, cf) = pb_f.build()
+    let sf = @clarabel.DefaultSolver::new(
+      pf,
+      qf[:],
+      af,
+      bf[:],
+      cf[:],
+      @clarabel.DefaultSettings::default(),
+    )
+    let ftrace = sf.solve_with_telemetry()
+    let fcert = @clarabel.verify_solution(
+      pf,
+      qf[:],
+      af,
+      bf[:],
+      cf[:],
+      sf.solution,
+    )
+    let out_f : Map[String, Json] = Map([])
+    out_f["ok"] = Json::boolean(true)
+    out_f["scenario"] = Json::string("mpc_2d_drone")
+    out_f["status"] = Json::string(sf.solution.status.to_string())
+    out_f["infeasible_fault"] = Json::boolean(true)
+    out_f["fault_reason"] = Json::string(
+      "Conflicting hard safety corridor (px_1 <= -2.0 AND px_1 >= +2.0, zero slack) — closed-loop motion halted",
+    )
+    out_f["target_blocked"] = Json::boolean(false)
+    out_f["iterations"] = jint(sf.solution.iterations)
+    out_f["solve_us"] = jnum(sf.solution.solve_time * 1.0e6)
+    out_f["solve_time_ms"] = jnum(sf.solution.solve_time * 1000.0)
+    out_f["obj_val"] = jnum(sf.solution.obj_val)
+    out_f["r_prim"] = jnum(sf.solution.r_prim)
+    out_f["r_dual"] = jnum(sf.solution.r_dual)
+    out_f["n_vars"] = jint(2)
+    out_f["n_constraints"] = jint(2)
+    out_f["horizon"] = jint(h)
+    out_f["traj_x"] = Json::array([])
+    out_f["traj_y"] = Json::array([])
+    out_f["u0"] = jarr_double([0.0, 0.0][:])
+    out_f["next_state"] = jarr_double([px0, py0, 0.0, 0.0][:])
+    out_f["slack_eps"] = jnum(0.0)
+    out_f["obstacle_active"] = Json::boolean(obs_enabled)
+    out_f["plane_nx"] = jnum(0.0)
+    out_f["plane_ny"] = jnum(0.0)
+    out_f["plane_rhs"] = jnum(100.0)
+    out_f["telemetry"] = telemetry_to_json(ftrace)
+    out_f["certificate"] = cert_to_json(fcert)
+    return Json::object(out_f).stringify()
+  }
+
+  let target_blocked = obs_enabled &&
+    ((tx - obs_x) * (tx - obs_x) + (ty - obs_y) * (ty - obs_y)).sqrt() <
+    obs_r + 0.12
 
   // Compute convex separating hyperplane for circular obstacle
   let r_safe = obs_r + 0.24
@@ -1623,6 +1689,8 @@ fn handle_mpc_2d_drone(obj : Map[String, Json]) -> String raise {
   out["ok"] = Json::boolean(true)
   out["scenario"] = Json::string("mpc_2d_drone")
   out["status"] = Json::string(sol.status.to_string())
+  out["infeasible_fault"] = Json::boolean(false)
+  out["target_blocked"] = Json::boolean(target_blocked)
   out["iterations"] = jint(sol.iterations)
   out["solve_us"] = jnum(sol.solve_time * 1.0e6)
   out["solve_time_ms"] = jnum(sol.solve_time * 1000.0)

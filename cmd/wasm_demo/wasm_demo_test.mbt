@@ -29,17 +29,26 @@ fn call_bridge(req : String) -> String {
 
 ///|
 test "wasm_demo_bridge_all_scenarios" {
-  assert_eq(@wasm_demo.wasm_version(), 3)
+  assert_eq(@wasm_demo.wasm_version(), 4)
   assert_eq(@wasm_demo.output_byte_at(-1), 0)
 
-  // 2D Drone MPC closed-loop step (first init + fast parametric reuse + telemetry)
+  // 2D Drone MPC closed-loop step (first init + fast parametric reuse + telemetry + fault injection)
   let r_mpc1 = call_bridge(
     "{\"scenario\":\"mpc_2d_drone\",\"px\":-3.0,\"py\":-1.5,\"vx\":0.0,\"vy\":0.0,\"target_x\":2.8,\"target_y\":1.6,\"obs_x\":0.0,\"obs_y\":0.0,\"obs_r\":0.9,\"obstacle_enabled\":true,\"include_telemetry\":true}",
   )
   assert_true(r_mpc1.contains("\"ok\":true"))
   assert_true(r_mpc1.contains("\"status\":\"Solved\""))
+  assert_true(r_mpc1.contains("\"infeasible_fault\":false"))
   assert_true(r_mpc1.contains("\"traj_x\":["))
   assert_true(r_mpc1.contains("\"telemetry\":["))
+
+  let r_mpc_fault = call_bridge(
+    "{\"scenario\":\"mpc_2d_drone\",\"px\":-1.0,\"py\":0.5,\"vx\":0.5,\"vy\":-0.2,\"target_x\":2.0,\"target_y\":1.0,\"inject_infeasible\":true}",
+  )
+  assert_true(r_mpc_fault.contains("\"ok\":true"))
+  assert_true(r_mpc_fault.contains("\"status\":\"PrimalInfeasible\""))
+  assert_true(r_mpc_fault.contains("\"infeasible_fault\":true"))
+  assert_true(r_mpc_fault.contains("\"is_certified\":true"))
 
   let r_mpc2 = call_bridge(
     "{\"scenario\":\"mpc_2d_drone\",\"px\":-2.8,\"py\":-1.4,\"vx\":0.4,\"vy\":0.3,\"target_x\":-2.5,\"target_y\":2.0,\"obstacle_enabled\":false}",

@@ -83,6 +83,22 @@ test "industrial_bench_builders_smoke_all_6_families" {
   )
   assert_true(ok3)
   assert_true(cert3)
+  let (ok4, cert4) = run_one(
+    4,
+    "smoke_dual_infeas_lp",
+    "F:Stress",
+    make_stress_dual_infeas_lp(),
+  )
+  assert_true(ok4)
+  assert_true(cert4)
+  let (ok5, cert5) = run_one(
+    5,
+    "smoke_dual_infeas_qp",
+    "F:Stress",
+    make_stress_dual_infeas_qp(),
+  )
+  assert_true(ok5)
+  assert_true(cert5)
   assert_eq(pad_right("abcdef", 3), "abcdef")
   assert_eq(pad_left("abcdef", 3), "abcdef")
 }

@@ -50,5 +50,8 @@ jobs:
           node docs/demo/verify_wasm_demo.mjs
           node examples/js-esm/solve_qp_and_sdp.mjs
 
+      - name: Verify cross-document consistency and zero private path leaks
+        run: python3 scripts/check_docs_consistency.py
+
       - name: Verify Mooncakes package manifest
         run: moon package --list

@@ -63,7 +63,7 @@ console.log(
   `2) QPS Parser+Solver: status=${qps.status}, true_obj=${qps.true_obj.toFixed(8)}, certified=${qps.certificate.is_certified}, wall=${qps.wall_ms.toFixed(2)} ms`
 );
 
-// 3. Real-time 2D Drone Receding-Horizon MPC QP (>1,000 Hz via cached ParametricSolver)
+// 3. Real-time 2D Drone Receding-Horizon MPC QP (parametric warm-update reuse)
 let state = [-3.0, -1.5, 0.0, 0.0];
 let totalMpcMs = 0;
 let lastMpc = null;
@@ -86,7 +86,7 @@ for (let step = 0; step < 12; step++) {
 }
 const avgMpcMs = totalMpcMs / 10;
 console.log(
-  `3) 2D Drone MPC QP (89 vars, 243 constr): status=${lastMpc.status}, mean=${avgMpcMs.toFixed(2)} ms/frame (${Math.round(1000 / avgMpcMs)} Hz), u0=[${lastMpc.u0.map((v) => v.toFixed(2)).join(", ")}]`
+  `3) 2D Drone MPC QP (89 vars, 243 constr): status=${lastMpc.status}, solver-only mean=${avgMpcMs.toFixed(2)} ms/solve, u0=[${lastMpc.u0.map((v) => v.toFixed(2)).join(", ")}]`
 );
 
 // 4. Solve a 100x100 Sparse SDP via Pure-MoonBit Chordal Decomposition

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>clarabel.mbt v0.5.0 — Live 60fps Pure-MoonBit WebAssembly Conic Solver</title>
+  <title>clarabel.mbt v0.6.0 — Pure-MoonBit WebAssembly Conic Solver &amp; Real Standard File Studio</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -241,6 +241,66 @@
       color: var(--muted);
     }
     .btn.secondary:hover { color: var(--text); border-color: #475569; }
+    .btn.danger {
+      border-color: var(--rose);
+      background: rgba(251, 113, 133, 0.16);
+      color: #fecdd3;
+    }
+    .btn.danger:hover { background: rgba(251, 113, 133, 0.30); }
+    .btn.danger.active-fault {
+      background: rgba(225, 29, 72, 0.42);
+      border-color: #fb7185;
+      color: #fff1f2;
+    }
+    .dropzone {
+      border: 1.5px dashed #3b527a;
+      border-radius: 10px;
+      padding: 12px 14px;
+      text-align: center;
+      background: #0c1426;
+      color: var(--muted);
+      font-size: 0.81rem;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.10);
+      color: var(--text);
+    }
+    .ref-banner {
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      color: #bae6fd;
+      line-height: 1.55;
+    }
+    .fault-banner {
+      background: rgba(225, 29, 72, 0.16);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      font-size: 0.81rem;
+      font-family: var(--mono);
+      color: #fecdd3;
+      line-height: 1.5;
+    }
+    .warn-banner {
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 10px;
+      padding: 9px 13px;
+      margin-bottom: 12px;
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      color: #fde68a;
+    }
     .chk-label {
       display: inline-flex;
       align-items: center;
@@ -465,39 +525,41 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.5.0 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.6.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
-        <p>Zero-FFI, 7-cone industrial interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) + MPS/QPS &amp; SDPA parsers running live at &gt;1,000 Hz in WebAssembly.</p>
+        <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) + client-side <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> solver running 100% locally in WebAssembly (zero BLAS/LAPACK, zero server).</p>
       </div>
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
         <a class="btn-link" href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io Docs</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/INDUSTRIAL_BENCHMARKS.md" target="_blank" rel="noreferrer">64-Problem Rust Parity</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">36 Real-World Benchmarks</a>
       </div>
     </header>
 
     <div id="errorBanner" class="banner-err hidden"></div>
 
     <div class="tabs" role="tablist">
-      <button class="tab hero-tab active" data-tab="mpc">1. Live 60fps Drone MPC (QP)</button>
-      <button class="tab" data-tab="chordal">2. Chordal SDP Lab (100×100)</button>
-      <button class="tab" data-tab="portfolio">3. Markowitz Frontier (SOCP)</button>
-      <button class="tab" data-tab="maxcut">4. Max-Cut (SDP)</button>
-      <button class="tab" data-tab="maxent">5. Max-Entropy (ExpCone)</button>
-      <button class="tab" data-tab="custom">6. Custom Studio (JSON · MPS · SDPA)</button>
+      <button class="tab hero-tab active" data-tab="mpc">1. Live Drone MPC (QP)</button>
+      <button class="tab hero-tab" data-tab="custom">2. Real Files &amp; Dropzone (.mps/.qps/.dat-s)</button>
+      <button class="tab" data-tab="chordal">3. Chordal SDP Lab (100×100)</button>
+      <button class="tab" data-tab="portfolio">4. Markowitz Frontier (SOCP)</button>
+      <button class="tab" data-tab="maxcut">5. Max-Cut (SDP)</button>
+      <button class="tab" data-tab="maxent">6. Max-Entropy (ExpCone)</button>
       <button class="tab" data-tab="benchmarks">7. Live 12-Case Wasm Benchmarks</button>
     </div>
 
-    <!-- TAB 1: FLAGSHIP 60FPS 2D DRONE MPC REAL-TIME CONTROL -->
+    <!-- TAB 1: FLAGSHIP 2D DRONE MPC REAL-TIME CONTROL + FAULT INJECTION -->
     <div id="mpcView" class="grid-mpc">
       <div>
         <div class="card">
           <h2>
             <span>2D Quadrotor Receding-Horizon MPC Arena</span>
-            <span id="mpcRatePill" class="pill ok">Live 60fps · ParametricSolver</span>
+            <span id="mpcRatePill" class="pill ok">Live Wasm MPC · Measuring…</span>
           </h2>
-          <p class="subtext">Every animation frame solves an <strong>89-variable, 243-constraint QP</strong> (14-step horizon, thrust/velocity box bounds &amp; dynamic separating obstacle hyperplane) inside pure MoonBit Wasm with <strong>zero symbolic refactorization</strong>.</p>
+          <p class="subtext">Every animation frame updates &amp; solves an <strong>89-variable, 243-constraint QP</strong> (14-step horizon, thrust/velocity bounds &amp; convex separating obstacle hyperplane) in pure MoonBit Wasm. <strong>Wasm solve latency</strong> and <strong>end-to-end browser frame time (p50/p95)</strong> are measured and displayed separately below.</p>
+          <div id="mpcFaultBanner" class="fault-banner hidden"></div>
+          <div id="mpcWarnBanner" class="warn-banner hidden"></div>
           <div class="arena-wrap">
             <canvas id="mpcCanvas" width="720" height="500"></canvas>
           </div>
@@ -508,8 +570,10 @@
           <div class="btn-row">
             <button id="btn-mpc-orbit" class="btn active-toggle">Auto Figure-8: ON</button>
             <button id="btn-mpc-gust" class="btn">Wind Gust Impulse</button>
+            <button id="btn-mpc-fault" class="btn danger">Inject Infeasible Corridor</button>
+            <button id="btn-mpc-trap" class="btn secondary">Trap Target in No-Fly</button>
             <button id="btn-mpc-pause" class="btn secondary">Pause Sim</button>
-            <button id="btn-mpc-reset" class="btn secondary">Reset Drone</button>
+            <button id="btn-mpc-reset" class="btn secondary">Reset / Clear Fault</button>
             <button id="btn-mpc-inspect" class="btn secondary">Inspect QP Frame</button>
           </div>
         </div>
@@ -666,15 +730,21 @@
           </div>
         </div>
 
-        <!-- Controls: Custom Studio (JSON / MPS-QPS / SDPA) -->
+        <!-- Controls: Real Third-Party Files & Custom Studio (Dropzone + MPS/QPS + SDPA + JSON) -->
         <div id="panel-custom" class="card hidden">
-          <h2>Custom Problem Studio <span id="customFormatPill" class="pill">Clarabel JSON</span></h2>
-          <div class="subtabs">
-            <button class="subtab active" data-fmt="json">Clarabel JSON</button>
-            <button class="subtab" data-fmt="mps">MPS / QPS (LP &amp; QP)</button>
-            <button class="subtab" data-fmt="sdpa">SDPA .dat-s (SDP)</button>
+          <h2>Real Standard File &amp; Custom Studio <span id="customFormatPill" class="pill">MPS / QPS</span></h2>
+          <div id="fileDropZone" class="dropzone" tabindex="0">
+            <strong>Drop any <code>.mps</code>, <code>.qps</code>, <code>.sif</code>, <code>.dat-s</code>, or <code>.json</code> file here</strong> (or click to browse) — solved 100% client-side in WebAssembly, zero upload.
+            <input id="fileInput" type="file" accept=".mps,.qps,.sif,.SIF,.dat-s,.dat,.json,.txt" class="hidden" />
           </div>
-          <p id="customHint" class="subtext">Edit any Clarabel.rs JSON problem (all 7 cones) and solve live in WebAssembly.</p>
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:5px;font-weight:600;">Unmodified Third-Party Benchmarks (SHA256-Verified · 1-Click Browser Wasm):</div>
+          <div id="realFileBtnRow" class="btn-row" style="margin-top:0;margin-bottom:10px;"></div>
+          <div class="subtabs">
+            <button class="subtab active" data-fmt="mps">MPS / QPS (LP &amp; QP)</button>
+            <button class="subtab" data-fmt="sdpa">SDPA .dat-s (SDP)</button>
+            <button class="subtab" data-fmt="json">Clarabel JSON</button>
+          </div>
+          <p id="customHint" class="subtext">Paste or drop any unmodified Netlib / Maros-Mészáros MPS/QPS file — parsed, solved, and audited against raw unscaled residuals in pure MoonBit Wasm.</p>
           <textarea id="ctrl-custom" spellcheck="false"></textarea>
           <div class="btn-row">
             <button id="btn-solve-custom" class="btn">Solve in WebAssembly</button>
@@ -691,6 +761,7 @@
       </div>
 
       <div>
+        <div id="realRefBanner" class="ref-banner hidden"></div>
         <div id="kpiGrid" class="kpi-grid"></div>
 
         <div class="card">
@@ -788,13 +859,14 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.5.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
-      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a></span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.6.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">36 Real Benchmarks</a></span>
     </footer>
   </div>
 
   <script type="module">
     import { loadClarabelWasm } from "./wasm_bridge.js";
+    import { REAL_STANDARD_FILES } from "./real_standard_files.js";
 
     const ASSET_NAMES = ["US Equity", "Intl Equity", "Corp Bond", "Treasury", "Gold"];
 
@@ -916,6 +988,39 @@
               "ENDATA",
             ].join("\n"),
           },
+          {
+            label: "PrimalInfeasible (Farkas)",
+            content: [
+              "* Conflicting bounds (x1 >= 3 and x1 <= 1) -> certified PrimalInfeasible",
+              "NAME          INFEAS_FARKAS",
+              "ROWS",
+              " N  OBJ",
+              " L  C1",
+              "COLUMNS",
+              "    X1        OBJ        1.0       C1         1.0",
+              "RHS",
+              "    R         C1         1.0",
+              "BOUNDS",
+              " LO B         X1         3.0",
+              "ENDATA",
+            ].join("\n"),
+          },
+          {
+            label: "DualInfeasible (Unbounded)",
+            content: [
+              "* Unbounded LP (min -x1 - x2 s.t. x1 - x2 <= 1, x >= 0) -> certified DualInfeasible",
+              "NAME          UNBOUNDED_DUAL_INFEAS",
+              "ROWS",
+              " N  OBJ",
+              " L  C1",
+              "COLUMNS",
+              "    X1        OBJ       -1.0       C1         1.0",
+              "    X2        OBJ       -1.0       C1        -1.0",
+              "RHS",
+              "    R         C1         1.0",
+              "ENDATA",
+            ].join("\n"),
+          },
         ],
       },
       sdpa: {
@@ -1007,7 +1112,8 @@
 
     let wasmSolver = null;
     let activeTab = "mpc";
-    let customFmt = "json";
+    let customFmt = "mps";
+    let activeRealFile = null;
     let chordalSize = 30;
     let benchResults = [];
 
@@ -1016,6 +1122,12 @@
     const fmtNum = (v, d = 4) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(d));
     const fmtPct = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : (v * 100).toFixed(d) + "%");
     const fmtUs = (us) => (us >= 1000 ? (us / 1000).toFixed(2) + " ms" : us.toFixed(1) + " µs");
+    const percentile = (arr, p) => {
+      if (!arr.length) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const idx = Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p));
+      return sorted[idx];
+    };
 
     function showError(msg) {
       const el = $("errorBanner");
@@ -1152,13 +1264,16 @@
       vMax: 3.2,
       autoOrbit: true,
       paused: false,
+      infeasibleFault: false,
       orbitT: 0.0,
       windX: 0.0,
       windY: 0.0,
       windFrames: 0,
       trail: [],
       lastRes: null,
-      emaSolveUs: 600,
+      solveWindowMs: [],
+      frameWindowMs: [],
+      rafDeltaMs: [],
       frameCount: 0,
       dragging: null, // "target" | "obstacle" | null
       rafId: null,
@@ -1388,21 +1503,43 @@
         ctx.fillText(`WIND GUST (${mpcState.windX.toFixed(1)}, ${mpcState.windY.toFixed(1)}) m/s²`, boxTL.x + 10, boxTL.y + 20);
       }
 
+      // Red FAULT overlay when solver detects PrimalInfeasible (motion halted — zero fake animation)
+      if (res && res.infeasible_fault) {
+        ctx.fillStyle = "rgba(225, 29, 72, 0.22)";
+        ctx.fillRect(boxTL.x, boxTL.y, boxBR.x - boxTL.x, boxBR.y - boxTL.y);
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(boxTL.x + 2, boxTL.y + 2, boxBR.x - boxTL.x - 4, boxBR.y - boxTL.y - 4);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.fillRect(cw / 2 - 225, ch / 2 - 36, 450, 72);
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cw / 2 - 225, ch / 2 - 36, 450, 72);
+        ctx.fillStyle = "#fecdd3";
+        ctx.font = "700 14px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("SOLVER FAULT: PRIMAL INFEASIBLE (HALTED)", cw / 2, ch / 2 - 8);
+        ctx.fillStyle = "#fda4af";
+        ctx.font = "500 11px ui-monospace, monospace";
+        ctx.fillText("Conflicting hard corridor bounds · Farkas certificate verified", cw / 2, ch / 2 + 16);
+      }
+
       // Live corner watermark
       ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
       ctx.font = "600 11px ui-monospace, monospace";
       ctx.textAlign = "right";
-      ctx.fillText("clarabel.mbt · pure Wasm QP", boxBR.x - 10, boxBR.y - 10);
+      ctx.fillText("clarabel.mbt v0.6.0 · pure Wasm QP", boxBR.x - 10, boxBR.y - 10);
     }
 
     function stepMpcFrame(dtSec, forceTelemetry = false) {
       if (!wasmSolver) return;
-      if (mpcState.autoOrbit && mpcState.dragging !== "target" && !mpcState.paused) {
+      const frameT0 = performance.now();
+      if (mpcState.autoOrbit && mpcState.dragging !== "target" && !mpcState.paused && !mpcState.infeasibleFault) {
         mpcState.orbitT += dtSec * 0.55;
         mpcState.tx = 3.15 * Math.sin(mpcState.orbitT);
         mpcState.ty = 2.15 * Math.sin(2.0 * mpcState.orbitT);
       }
-      const wantTrace = forceTelemetry || mpcState.frameCount === 0 || mpcState.frameCount % 30 === 0;
+      const wantTrace = forceTelemetry || mpcState.infeasibleFault || mpcState.frameCount === 0 || mpcState.frameCount % 30 === 0;
       const wx = mpcState.windFrames > 0 ? mpcState.windX : 0.0;
       const wy = mpcState.windFrames > 0 ? mpcState.windY : 0.0;
 
@@ -1424,6 +1561,7 @@
         wind_x: wx,
         wind_y: wy,
         include_telemetry: wantTrace,
+        inject_infeasible: mpcState.infeasibleFault,
       });
 
       if (!res.ok) {
@@ -1431,23 +1569,67 @@
         return;
       }
       mpcState.lastRes = res;
-      if (!mpcState.paused) {
-        if (mpcState.windFrames > 0) mpcState.windFrames--;
-        mpcState.px = res.next_state[0];
-        mpcState.py = res.next_state[1];
-        mpcState.vx = res.next_state[2];
-        mpcState.vy = res.next_state[3];
-        mpcState.trail.push([mpcState.px, mpcState.py]);
-        if (mpcState.trail.length > 90) mpcState.trail.shift();
+
+      // Fault / unreachable-target banners — NEVER hide non-Solved status or fake motion!
+      const faultEl = $("mpcFaultBanner");
+      const warnEl = $("mpcWarnBanner");
+      if (res.infeasible_fault || res.status !== "Solved") {
+        const cert = res.certificate;
+        faultEl.classList.remove("hidden");
+        faultEl.textContent =
+          `FAULT DETECTED — Status: ${res.status} (${res.iterations} iters) · ` +
+          `${res.fault_reason || "Non-optimal solver status"}` +
+          (cert ? ` · Farkas Cert: ${cert.is_certified ? "CERTIFIED" : "UNVERIFIED"} (dual_res=${fmtSci(cert.dual_residual_inf)})` : "");
+        warnEl.classList.add("hidden");
+        mpcState.vx = 0.0;
+        mpcState.vy = 0.0;
+      } else {
+        faultEl.classList.add("hidden");
+        if (res.target_blocked) {
+          warnEl.classList.remove("hidden");
+          warnEl.textContent =
+            "TARGET UNREACHABLE — Target waypoint lies inside the keep-out No-Fly Zone; MPC holds drone outside safe perimeter (slack ε=" +
+            fmtSci(res.slack_eps) +
+            ").";
+        } else {
+          warnEl.classList.add("hidden");
+        }
+        if (!mpcState.paused) {
+          if (mpcState.windFrames > 0) mpcState.windFrames--;
+          mpcState.px = res.next_state[0];
+          mpcState.py = res.next_state[1];
+          mpcState.vx = res.next_state[2];
+          mpcState.vy = res.next_state[3];
+          mpcState.trail.push([mpcState.px, mpcState.py]);
+          if (mpcState.trail.length > 90) mpcState.trail.shift();
+        }
       }
 
-      const rawUs = res.solve_us > 1 ? res.solve_us : res.wall_ms * 1000.0;
-      mpcState.emaSolveUs = mpcState.frameCount === 0 ? rawUs : 0.85 * mpcState.emaSolveUs + 0.15 * rawUs;
-      const ctrlHz = Math.round(1e6 / Math.max(20, mpcState.emaSolveUs));
+      drawMpcArena();
+
+      // Record honest Wasm solve time vs end-to-end browser frame work time
+      const solveMs = res.wall_ms;
+      const frameWorkMs = performance.now() - frameT0;
+      mpcState.solveWindowMs.push(solveMs);
+      if (mpcState.solveWindowMs.length > 60) mpcState.solveWindowMs.shift();
+      mpcState.frameWindowMs.push(frameWorkMs);
+      if (mpcState.frameWindowMs.length > 60) mpcState.frameWindowMs.shift();
+      if (dtSec > 0.001) {
+        mpcState.rafDeltaMs.push(dtSec * 1000.0);
+        if (mpcState.rafDeltaMs.length > 60) mpcState.rafDeltaMs.shift();
+      }
       mpcState.frameCount++;
 
-      // Update live HUD every 4 frames or when forced
-      if (forceTelemetry || mpcState.frameCount % 4 === 1) {
+      // Update live HUD every 4 frames or when forced / faulted
+      if (forceTelemetry || res.infeasible_fault || mpcState.frameCount % 4 === 1) {
+        const solveP50 = percentile(mpcState.solveWindowMs, 0.5);
+        const solveP95 = percentile(mpcState.solveWindowMs, 0.95);
+        const frameP50 = percentile(mpcState.frameWindowMs, 0.5);
+        const frameP95 = percentile(mpcState.frameWindowMs, 0.95);
+        const meanRaf = mpcState.rafDeltaMs.length
+          ? mpcState.rafDeltaMs.reduce((a, b) => a + b, 0) / mpcState.rafDeltaMs.length
+          : 16.7;
+        const dispFps = Math.round(1000 / Math.max(4, meanRaf));
         const distTarget = Math.hypot(mpcState.px - mpcState.tx, mpcState.py - mpcState.ty);
         const obsClear = mpcState.obsOn
           ? Math.hypot(mpcState.px - mpcState.obsX, mpcState.py - mpcState.obsY) - mpcState.obsR
@@ -1457,7 +1639,14 @@
         const maxUBox = mpcState.uMax * Math.SQRT2;
         const maxVBox = mpcState.vMax * Math.SQRT2;
 
-        $("mpcRatePill").textContent = `${ctrlHz.toLocaleString()} Hz Wasm · ${fmtUs(mpcState.emaSolveUs)}`;
+        const ratePill = $("mpcRatePill");
+        if (res.infeasible_fault || res.status !== "Solved") {
+          ratePill.textContent = `FAULT: ${res.status} · Motion Halted`;
+          ratePill.className = "pill err";
+        } else {
+          ratePill.textContent = `${dispFps} fps · solve p50=${solveP50.toFixed(2)}ms · frame p95=${frameP95.toFixed(2)}ms`;
+          ratePill.className = "pill ok";
+        }
         $("mpcCoordReadout").textContent = `drone=(${mpcState.px.toFixed(2)}, ${mpcState.py.toFixed(2)})  target=(${mpcState.tx.toFixed(2)}, ${mpcState.ty.toFixed(2)})`;
         $("gauge-u-val").textContent = `${uNorm.toFixed(2)} / ${mpcState.uMax.toFixed(1)} m/s²`;
         $("gauge-u-bar").style.width = `${Math.min(100, (uNorm / maxUBox) * 100).toFixed(1)}%`;
@@ -1466,27 +1655,31 @@
 
         renderKpis(
           [
-            { label: "Control Rate", value: `${ctrlHz.toLocaleString()} Hz`, cls: "accent" },
-            { label: "Wasm QP Solve", value: fmtUs(mpcState.emaSolveUs), cls: "cyan" },
-            { label: "IPM Iterations", value: `${res.iterations} (${res.status})` },
-            { label: "Target Distance", value: `${distTarget.toFixed(2)} m` },
+            {
+              label: "Solver Status",
+              value: `${res.status} (${res.iterations} it)`,
+              cls: res.status === "Solved" ? "accent" : "amber",
+            },
+            { label: "Wasm Solve (p50/p95)", value: `${solveP50.toFixed(2)} / ${solveP95.toFixed(2)} ms`, cls: "cyan" },
+            { label: "Frame Work (p50/p95)", value: `${frameP50.toFixed(2)} / ${frameP95.toFixed(2)} ms` },
+            { label: "Browser Display FPS", value: `${dispFps} fps` },
             {
               label: "Obstacle Margin",
               value: mpcState.obsOn ? `${obsClear.toFixed(2)} m` : "OFF",
-              cls: obsClear < 0.25 ? "amber" : "accent",
+              cls: obsClear < 0.2 ? "amber" : "accent",
             },
-            { label: "KKT Residual", value: fmtSci(Math.max(res.r_prim || 0, res.r_dual || 0)) },
+            { label: "Target Distance", value: `${distTarget.toFixed(2)} m` },
           ],
           "mpcKpiGrid"
         );
       }
 
       if (wantTrace && res.telemetry && res.telemetry.length > 0) {
-        $("mpcConvBadge").textContent = `${res.iterations} iters · ${fmtUs(rawUs)} · slack=${fmtSci(res.slack_eps)}`;
+        const badge = $("mpcConvBadge");
+        badge.textContent = `${res.status} · ${res.iterations} iters · ${solveMs.toFixed(2)} ms Wasm`;
+        badge.className = "pill " + (res.status === "Solved" ? "ok" : "err");
         $("mpcConvChartWrap").innerHTML = buildConvergenceSvg(res.telemetry, 195);
       }
-
-      drawMpcArena();
     }
 
     function mpcLoop(ts) {
@@ -1802,7 +1995,7 @@
       $("domainSecondaryWrap").innerHTML = "";
     }
 
-    function renderCustomSubtab(fmt) {
+    function renderCustomSubtab(fmt, loadDefault = true) {
       customFmt = fmt;
       const spec = CUSTOM_PRESETS[fmt];
       $("customFormatPill").textContent = spec.pill;
@@ -1815,11 +2008,86 @@
         .join("");
       for (const btn of $("customPresetRow").querySelectorAll("[data-cpreset]")) {
         btn.addEventListener("click", () => {
+          activeRealFile = null;
           $("ctrl-custom").value = spec.presets[parseInt(btn.dataset.cpreset, 10)].content;
           runActiveScenario();
         });
       }
-      $("ctrl-custom").value = spec.presets[0].content;
+      if (loadDefault) {
+        activeRealFile = null;
+        $("ctrl-custom").value = spec.presets[0].content;
+      }
+    }
+
+    function initRealStandardButtonsAndDropzone() {
+      const row = $("realFileBtnRow");
+      row.innerHTML = REAL_STANDARD_FILES.map(
+        (rf, idx) => `<button class="btn" data-realfile="${idx}">${rf.label}</button>`
+      ).join("");
+      for (const btn of row.querySelectorAll("[data-realfile]")) {
+        btn.addEventListener("click", () => {
+          const rf = REAL_STANDARD_FILES[parseInt(btn.dataset.realfile, 10)];
+          renderCustomSubtab(rf.format, false);
+          activeRealFile = rf;
+          $("ctrl-custom").value = rf.content;
+          runActiveScenario();
+        });
+      }
+
+      const dz = $("fileDropZone");
+      const fi = $("fileInput");
+      const loadFileObj = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const txt = String(reader.result || "");
+          const nameLow = file.name.toLowerCase();
+          let fmt = "mps";
+          if (nameLow.endsWith(".json") || txt.trim().startsWith("{")) {
+            fmt = "json";
+          } else if (nameLow.endsWith(".dat-s") || nameLow.endsWith(".dat")) {
+            fmt = "sdpa";
+          } else {
+            fmt = "mps";
+          }
+          renderCustomSubtab(fmt, false);
+          activeRealFile = {
+            label: `Uploaded File: ${file.name}`,
+            suite: "Local User File (100% Client-Side Wasm)",
+            format: fmt,
+            filename: file.name,
+            sha256: `${(txt.length / 1024).toFixed(1)} KB`,
+            ref_obj: null,
+            ref_label: "User-supplied file (no built-in reference)",
+            note: "Parsed, solved, and audited completely offline in your browser WebAssembly VM.",
+          };
+          $("ctrl-custom").value = txt;
+          runActiveScenario();
+        };
+        reader.readAsText(file);
+      };
+      dz.addEventListener("click", () => fi.click());
+      dz.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fi.click();
+        }
+      });
+      fi.addEventListener("change", () => {
+        if (fi.files && fi.files[0]) loadFileObj(fi.files[0]);
+      });
+      dz.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dz.classList.add("dragover");
+      });
+      dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+      dz.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dz.classList.remove("dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadFileObj(e.dataTransfer.files[0]);
+        }
+      });
     }
 
     // =========================================================================
@@ -1980,8 +2248,26 @@
         showError(res.error || "Unknown solver error");
         return;
       }
+      const isSolvedStatus = res.status === "Solved";
       $("convBadge").textContent = `${res.status} · ${res.iterations} iters · ${res.wall_ms.toFixed(2)} ms Wasm`;
-      $("convBadge").className = "pill ok";
+      $("convBadge").className = "pill " + (isSolvedStatus ? "ok" : "warn");
+
+      // Show Published Reference Verification Banner when a real third-party or uploaded file is solved
+      const refBanner = $("realRefBanner");
+      if (activeTab === "custom" && activeRealFile) {
+        const compObj = res.scenario === "custom_sdpa" ? res.obj_val : res.true_obj;
+        let refLine = `${activeRealFile.ref_label}`;
+        if (activeRealFile.ref_obj != null && Number.isFinite(compObj)) {
+          const relErr = Math.abs(compObj - activeRealFile.ref_obj) / Math.max(1.0, Math.abs(activeRealFile.ref_obj));
+          refLine = `Published Ref: ${activeRealFile.ref_label} · Wasm Computed: ${compObj.toFixed(8)} · Rel Err: ${fmtSci(relErr)}`;
+        }
+        refBanner.classList.remove("hidden");
+        refBanner.innerHTML =
+          `<strong>${activeRealFile.label}</strong> (${activeRealFile.suite} · SHA256/Size: <code>${activeRealFile.sha256}</code>)<br/>` +
+          `${refLine}<br/><span style="color:var(--muted)">${activeRealFile.note}</span>`;
+      } else {
+        refBanner.classList.add("hidden");
+      }
 
       if (activeTab === "chordal") {
         const box = $("chordalSpeedupBox");
@@ -2035,21 +2321,21 @@
         renderMaxEntVisuals(res);
       } else if (res.scenario === "custom_mps") {
         renderKpis([
-          { label: "Status", value: res.status, cls: "accent" },
+          { label: "Status", value: res.status, cls: isSolvedStatus ? "accent" : "amber" },
           { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
-          { label: `True Obj (${res.sense})`, value: fmtNum(res.true_obj, 6), cls: "accent" },
+          { label: `True Obj (${res.sense})`, value: fmtNum(res.true_obj, 6), cls: isSolvedStatus ? "accent" : "" },
           { label: "Size (n, m)", value: `(${res.n_vars}, ${res.n_constraints})` },
-          { label: "r_prim / r_dual", value: fmtSci(res.r_prim) },
+          { label: "Raw ‖Ax+s−b‖∞", value: res.certificate ? fmtSci(res.certificate.primal_residual_inf) : fmtSci(res.r_prim) },
           { label: "IPM Iterations", value: String(res.iterations) },
         ]);
         renderCustomVisuals(res);
       } else if (res.scenario === "custom_sdpa") {
         renderKpis([
-          { label: "Status", value: res.status, cls: "accent" },
+          { label: "Status", value: res.status, cls: isSolvedStatus ? "accent" : "amber" },
           { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
-          { label: "Primal Objective", value: fmtNum(res.obj_val, 6), cls: "accent" },
+          { label: "Primal Objective", value: fmtNum(res.obj_val, 6), cls: isSolvedStatus ? "accent" : "" },
           { label: "Blocks", value: `[${res.block_struct.join(", ")}]` },
-          { label: "r_prim / r_dual", value: fmtSci(res.r_prim) },
+          { label: "Raw ‖Ax+s−b‖∞", value: res.certificate ? fmtSci(res.certificate.primal_residual_inf) : fmtSci(res.r_prim) },
           { label: "IPM Iterations", value: String(res.iterations) },
         ]);
         renderCustomVisuals(res);
@@ -2121,13 +2407,38 @@
       mpcState.windY = Math.sin(ang) * 6.8;
       mpcState.windFrames = 14;
     });
+    $("btn-mpc-fault").addEventListener("click", () => {
+      mpcState.infeasibleFault = !mpcState.infeasibleFault;
+      $("btn-mpc-fault").textContent = mpcState.infeasibleFault
+        ? "Clear Infeasible Fault"
+        : "Inject Infeasible Corridor";
+      $("btn-mpc-fault").classList.toggle("active-fault", mpcState.infeasibleFault);
+      stepMpcFrame(0.03, true);
+    });
+    $("btn-mpc-trap").addEventListener("click", () => {
+      mpcState.infeasibleFault = false;
+      $("btn-mpc-fault").textContent = "Inject Infeasible Corridor";
+      $("btn-mpc-fault").classList.remove("active-fault");
+      mpcState.autoOrbit = false;
+      $("btn-mpc-orbit").textContent = "Auto Figure-8: OFF";
+      $("btn-mpc-orbit").classList.remove("active-toggle");
+      mpcState.obsOn = true;
+      $("ctrl-obs-on").checked = true;
+      mpcState.tx = mpcState.obsX;
+      mpcState.ty = mpcState.obsY;
+      stepMpcFrame(0.03, true);
+    });
     $("btn-mpc-pause").addEventListener("click", () => {
       mpcState.paused = !mpcState.paused;
       $("btn-mpc-pause").textContent = mpcState.paused ? "Resume Sim" : "Pause Sim";
     });
     $("btn-mpc-reset").addEventListener("click", () => {
+      mpcState.infeasibleFault = false;
+      $("btn-mpc-fault").textContent = "Inject Infeasible Corridor";
+      $("btn-mpc-fault").classList.remove("active-fault");
       mpcState.px = -3.2; mpcState.py = -1.5; mpcState.vx = 0.0; mpcState.vy = 0.0;
       mpcState.obsX = 0.0; mpcState.obsY = 0.1; mpcState.trail = [];
+      mpcState.solveWindowMs = []; mpcState.frameWindowMs = []; mpcState.rafDeltaMs = [];
       stepMpcFrame(0.03, true);
     });
     $("btn-mpc-inspect").addEventListener("click", () => stepMpcFrame(0.03, true));
@@ -2163,9 +2474,14 @@
       $(id).addEventListener("change", () => runActiveScenario());
     }
 
+    $("ctrl-custom").addEventListener("input", () => { activeRealFile = null; });
     $("btn-solve-custom").addEventListener("click", () => runActiveScenario());
     $("btn-run-bench").addEventListener("click", runBenchmarkSuite);
-    renderCustomSubtab("json");
+    initRealStandardButtonsAndDropzone();
+    // Default Custom Studio to unmodified Netlib AFIRO so Tab 2 opens on a real third-party file!
+    renderCustomSubtab("mps", false);
+    activeRealFile = REAL_STANDARD_FILES[0];
+    $("ctrl-custom").value = REAL_STANDARD_FILES[0].content;
 
     // Boot WebAssembly engine
     try {

@@ -1,32 +1,38 @@
-# clarabel.mbt — 64-Problem Industrial Sparse Benchmark & Oracle Parity Report (`v0.4.0`)
+# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.6.0`)
 
-This report evaluates **`clarabel.mbt` `v0.4.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`, with Sparse SDP Chordal Decomposition & CSR-precomputed zero-traversal QDLDL) head-to-head against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build) across **64 industrial-scale convex optimization problems** spanning all **7 supported cone types** up to **`n = 2,000` variables and `m = 6,048` constraints**.
+> **Important Scope Distinction**: This report evaluates **66 deterministic synthetic problems** generated inside [`cmd/industrial_bench/main.mbt`](./cmd/industrial_bench/main.mbt) to stress-test scaling (up to `n = 2,000, m = 6,048`), all 7 cones, ill-conditioning, rank deficiency, and both `PrimalInfeasible` and `DualInfeasible` Farkas certificates.
+> **For unmodified third-party real-world standard files (36 Netlib LP / Maros-Mészáros QP / SDPLIB 1.2 files with SHA256 hashes, independent SciPy HiGHS checks, and raw unscaled residuals), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md).**
 
-For an honest, quantitative analysis of known scaling walls and numerical boundaries (including how `v0.4.0` Chordal Decomposition achieves `176.7×` speedup on sparse `30×30` SDPs and solves `100×100` SDPs at `1.005×` of Rust), see [`LIMITATIONS.md`](./LIMITATIONS.md) and [`BENCHMARKS.md`](./BENCHMARKS.md).
+This suite compares **`clarabel.mbt` `v0.6.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
+
+For transparent numerical & scaling limits, see [`LIMITATIONS.md`](./LIMITATIONS.md); for multi-backend (`native`, `wasm`, `js`) timing breakdowns and Chordal SDP benchmarks, see [`BENCHMARKS.md`](./BENCHMARKS.md).
 
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary (Synthetic Stress & Scale Suite)
 
 | Metric | Result |
 | :--- | :--- |
-| **Total Industrial Problems Tested** | **64 / 64** across 6 problem families & all 7 cones |
-| **Status Parity vs `Clarabel.rs v0.11.1`** | **`64 / 64` (100%)** — 62 `Solved`, 2 `PrimalInfeasible` (Farkas) |
-| **Independent Unscaled KKT / Farkas Certification (`tol = 1e-6`)** | **`64 / 64` (100% `PASS`)** via `verify_solution` |
+| **Total Synthetic Problems Tested** | **66 / 66** across 6 problem families & all 7 cones |
+| **Status Parity vs `Clarabel.rs v0.11.1`** | **`66 / 66` (100%)** — 62 `Solved`, 2 `PrimalInfeasible`, 2 `DualInfeasible` (Farkas) |
+| **Independent Unscaled KKT / Farkas Certification (`tol = 1e-6`)** | **`66 / 66` (100% `PASS`)** via `verify_solution` |
 | **Maximum Objective Deviation `max |Δobj|`** | **`2.99e-09`** across all 62 optimal problems |
-| **Exact Iteration-Count Match vs `Clarabel.rs v0.11.1`** | **`61 / 64`** (`95.3%`; remaining 3 differ by `-1` to `+6` iters; see §3) |
-| **Overall Geometric-Mean Runtime Ratio (`Native / Rust`)** | **`1.37×`** (range **`0.85×`** to **`2.96×`**) |
+| **Exact Iteration-Count Match vs `Clarabel.rs v0.11.1`** | **`63 / 66`** (`95.5%`; remaining 3 nonsymmetric cases differ by `-1` to `+6` iters; see §3) |
+| **Overall Geometric-Mean Warm Re-Solve Ratio (`Native / Rust`)** | **`1.34×`** (range **`0.52×`** to **`2.96×`**; **`1.37×`** across the 64 non-trivial cases) |
 | **Largest Solved Problem** | `lp_chain_n2000` (`n=2,000, m=6,048, nnz=11,994`) in **`13.02 ms`** (`1.12×` of Rust) |
 | **Hardest Conditioning Verified** | `stress_illcond_qp_1e10` ($\kappa = 10^{10}$): exact `25/25` iters, `|Δobj| = 2.22e-16`, `PASS` |
 
 ### Reproduce Locally
 
 ```bash
-# Run the full 64-problem pure-MoonBit industrial benchmark & KKT certificate suite
+# Run the full 66-problem synthetic stress & scale suite
 moon run --target native --release cmd/industrial_bench
+
+# Run the 36-file unmodified third-party real-world suite (Netlib / Maros-Meszaros / SDPLIB)
+python3 scripts/run_third_party_suite.py
 ```
 
-> **Protocol**: Both solvers run single-threaded with identical default tolerances (`tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`) on Apple Silicon macOS. For every case, both solvers warm up once (and `clarabel.mbt` independently audits the unscaled KKT / Farkas certificate via `verify_solution`), then measure median warm re-solve time over 15 runs (`< 2 ms`), 5 runs (`< 20 ms`), or 3 runs (`≥ 20 ms`).
+> **Timing Protocol (Warm Re-Solve)**: Both solvers run single-threaded with identical default tolerances (`tol_gap_abs = tol_gap_rel = tol_feas = 1e-8`) on Apple Silicon macOS. For every case, both solvers warm up once (and `clarabel.mbt` independently audits the unscaled KKT / Farkas certificate via `verify_solution`), then measure **median warm re-solve time** (excluding one-time symbolic AMD/QDLDL setup) over 15 runs (`< 2 ms`), 5 runs (`< 20 ms`), or 3 runs (`≥ 20 ms`). Cold setup vs warm solve timings are reported separately in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) and [`BENCHMARKS.md`](./BENCHMARKS.md).
 
 ---
 
@@ -40,8 +46,8 @@ moon run --target native --release cmd/industrial_bench
 | **C:MPC** | 3 | `3/3` | `3/3` | `2.84e-14` | **`1.22×`** | `1.14× – 1.30×` |
 | **D:Nonsym** | 10 | `10/10` | `10/10` | `2.99e-09` | **`1.90×`** | `1.61× – 2.77×` |
 | **E:SDP** | 8 | `8/8` | `8/8` | `3.01e-13` | **`1.32×`** | `0.85× – 2.96×` |
-| **F:Stress** | 6 | `6/6` | `6/6` | `2.50e-09` | **`1.32×`** | `1.04× – 1.64×` |
-| **OVERALL** | **64** | **`64/64`** | **`64/64`** | **`2.99e-09`** | **`1.37×`** | **`0.85× – 2.96×`** |
+| **F:Stress** *(incl. `PrimalInfeasible` + `DualInfeasible`)* | 8 | `8/8` | `8/8` | `2.50e-09` | **`1.05×`** | `0.52× – 1.64×` |
+| **OVERALL (Synthetic Suite)** | **66** | **`66/66`** | **`66/66`** | **`2.99e-09`** | **`1.34×`** | **`0.52× – 2.96×`** |
 
 ### Key Scaling Observations
 
@@ -57,13 +63,13 @@ moon run --target native --release cmd/industrial_bench
    - 240-cone L2 Logistic Regression (`exp_logreg_m120`, `n=364, m=840`) solves in `5.66 ms` (`16` iters vs Rust `17`, `|Δobj| = 6.06e-10`).
 4. **SDP Performance (`4×4 → 20×20` Dense + `30×30 → 100×100` Chordal)**:
    - Beats Rust on `4×4` (`0.85×`), `5×5 SDPA` (`0.98×`, now matching Rust's exact `8/8` chordal trajectory with `|Δobj| = 3.01e-13`), and `6×6` (`0.97×`), while `20×20` monolithic dense sits at `2.96×` (`13.88 ms`).
-   - For large **sparse SDPs** (`30×30 → 100×100`), `v0.4.0` Chordal Decomposition delivers **`176.7×` speedup** (`1.20 ms` on `30×30`, `4.14 ms` on `100×100` = **`1.005×` of Rust** — see [`BENCHMARKS.md`](./BENCHMARKS.md)).
+   - For large **sparse banded SDPs** (`30×30 → 100×100`), Chordal Decomposition delivers **`176.7×` speedup vs own dense path** (`1.20 ms` vs Rust `1.17 ms` on `30×30`, `4.14 ms` vs Rust `4.12 ms` = `1.005×` on `100×100` — see [`BENCHMARKS.md`](./BENCHMARKS.md)).
 
 ---
 
 ## 3. Transparent Analysis of Iteration-Count Differences
 
-Out of 64 problems, **`61 / 64` (95.3%)** match Rust `Clarabel.rs v0.11.1` to the **exact iteration count**, and all 64 match status with `max |Δobj| = 2.99e-09`. The remaining **3 nonsymmetric cases** exhibit small iteration deltas while converging to identical optima (`|Δobj| < 3e-9`):
+Out of 66 synthetic problems, **`63 / 66` (95.5%)** match Rust `Clarabel.rs v0.11.1` to the **exact iteration count**, and all 66 match status with `max |Δobj| = 2.99e-09`. The remaining **3 nonsymmetric cases** exhibit small iteration deltas while converging to identical optima (`|Δobj| < 3e-9`):
 
 | ID | `Clarabel.rs` Iters | `clarabel.mbt` Iters | Delta | `|Δobj|` | Root Cause |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -75,7 +81,7 @@ Out of 64 problems, **`61 / 64` (95.3%)** match Rust `Clarabel.rs v0.11.1` to th
 
 ---
 
-## 4. Complete 64-Problem Head-to-Head Table
+## 4. Complete 66-Problem Head-to-Head Table (Warm Re-Solve)
 
 | # | Problem ID | Family | `(n, m)` | `Clarabel.rs` Status / It | `clarabel.mbt` Status / It | `|Δobj|` | KKT Audit (`1e-6`) | Rust (ms) | MoonBit Native (ms) | Native / Rust |
 | :-: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | ---: | ---: | :---: |
@@ -143,3 +149,5 @@ Out of 64 problems, **`61 / 64` (95.3%)** match Rust `Clarabel.rs v0.11.1` to th
 | 62 | `stress_rank_def_eq_7cone` | `F:Stress` | `(14, 45)` | `Solved` / `18` | `Solved` / `18` | `2.50e-09` | `PASS` | `0.144` | **`0.236`** | `1.64×` |
 | 63 | `stress_near_infeas_1e5` | `F:Stress` | `(2, 2)` | `PrimalInfeasible` / `10` | `PrimalInfeasible` / `10` | — | `PASS` | `0.0138` | **`0.0143`** | **`1.04×`** |
 | 64 | `stress_infeas_genpow` | `F:Stress` | `(4, 6)` | `PrimalInfeasible` / `10` | `PrimalInfeasible` / `10` | — | `PASS` | `0.0340` | **`0.0479`** | `1.41×` |
+| 65 | `stress_dual_infeas_lp` | `F:Stress` | `(2, 3)` | `DualInfeasible` / `6` | `DualInfeasible` / `6` | — | `PASS` | `0.0183` | **`0.0106`** | **`0.58×`** |
+| 66 | `stress_dual_infeas_qp` | `F:Stress` | `(2, 2)` | `DualInfeasible` / `5` | `DualInfeasible` / `5` | — | `PASS` | `0.0158` | **`0.0083`** | **`0.52×`** |
