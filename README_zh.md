@@ -3,7 +3,7 @@
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#多后端验证与实测基准)
-[![Coverage: 92.3% (Core 94.3%)](https://img.shields.io/badge/Coverage-92.3%25%20(Core%2094.3%25)-brightgreen.svg)](#多后端验证与实测基准)
+[![Coverage: 92.0% (Core 93.7%)](https://img.shields.io/badge/Coverage-92.0%25%20(Core%2093.7%25)-brightgreen.svg)](#多后端验证与实测基准)
 
 [English README](./README.mbt.md) · [**纯 Wasm 浏览器在线交互演示**](https://zhangjie520.github.io/clarabel/demo/) · [**64 题工业级稀疏对拍报告 (最高 n=2,000)**](./INDUSTRIAL_BENCHMARKS.md) · [**微基准与三轮优化报告**](./BENCHMARKS.md) · [**已知数值边界与工程局限**](./LIMITATIONS.md) · [**Mooncakes 发包清单**](./RELEASE_CHECKLIST.md)
 
@@ -36,8 +36,9 @@ $$
 
 ## 核心技术与工程模块架构
 
-- **纯 MoonBit 稀疏线性代数与内点法求解底座**（`csc.mbt`、`amd.mbt`、`qdldl.mbt`、`dense.mbt`、`cones.mbt`、`kkt.mbt`、`equilibration.mbt`、`presolver.mbt`、`solver.mbt`、`json_io.mbt`）：
-  - 自研 AMD 近似最小度重排 + QDLDL 消元树与 $LDL^T$ 稀疏分解 + 静态/动态正则化 + 迭代精化
+- **纯 MoonBit 稀疏线性代数、稀疏 SDP 弦图分解与内点法底座**（`csc.mbt`、`amd.mbt`、`qdldl.mbt`、`chordal.mbt`、`dense.mbt`、`cones.mbt`、`kkt.mbt`、`equilibration.mbt`、`presolver.mbt`、`solver.mbt`、`json_io.mbt`）：
+  - 自研 AMD 近似最小度重排 + **零遍历 CSR 预计算 QDLDL** 稀疏 $LDL^T$ 分解 + 参数化单位缩放因子缓存 + 静态/动态正则化 + 融合迭代精化
+  - 自研 **稀疏 SDP 弦图分解（`chordal.mbt`）**：聚合稀疏掩码检测 + AMD/QDLDL 弦图补全 + Pothen-Sun 超节点团树 + 全 3 种团合并策略（`clique_graph` / `parent_child` / `none`）+ Compact/Standard 重写 + Vandenberghe-Andersen 对偶 PSD 矩阵补全（**30×30 稀疏 SDP 实测提速 176.7×，`100×100` SDP 仅 `4.14 ms` Native = `1.005×` 于 Rust、`8.67 ms` 纯 Wasm！**）
   - 自研 $n\times n$ Cholesky、Cyclic Jacobi 对称特征值求解器、One-Sided Jacobi SVD 与对称 Kronecker 积 `skron_triu`
   - 全 7 类锥核（含 Wright-$\omega$、三阶 Mehrotra 校正、SOC/GenPow 稀疏展开、Ruíz 均衡化、Presolver、齐次自对偶嵌入 HSDE 与 Clarabel.rs JSON 双向兼容 I/O）
 - **易用三元组构建器与问题校验器（`builder.mbt`）**：
@@ -181,30 +182,31 @@ moon bench --target native --release
 ## 多后端验证与实测基准
 
 在 Linux / macOS / Windows 三大操作系统 × `wasm` / `wasm-gc` / `js` / `native` 四大后端（**12 / 12 全绿**）验证：
-- [**64 题工业级稀疏大题对拍报告 (`INDUSTRIAL_BENCHMARKS.md`)**](./INDUSTRIAL_BENCHMARKS.md)：覆盖 Netlib 风格稀疏 LP（最高 `n=2,000, m=6,048`）、Maros-Mészáros 风格 QP（最高 `40×40` 2D PDE 拉普拉斯障碍 `n=1,600`）、大规模 SOCP / LQR-MPC、高维 `GenPowerCone (dim2=1..3)`、SDPLIB 风格 SDP（最高 `20×20` PSD）以及 $\kappa=10^{10}$ 病态 / 秩亏全 7 锥 / Farkas 压力题，与上游 Rust `Clarabel.rs v0.11.1` 达成 **64 / 64 状态 100% 一致**、**64 / 64 独立 KKT/Farkas 严格认证 (`tol=1e-6`)**、**`max |Δobj| = 3.87e-09`**，**全套 64 题几何平均仅 `1.44×` 于 Rust**！
-- [**已知数值边界与工程局限 (`LIMITATIONS.md`)**](./LIMITATIONS.md)：坦诚量化汇报当前 `v0.3.0` 的性能与数值天花板（如稠密 SDP $O(n^4)$ 随阶数上升至 `20×20` 时的 `3.35×` 墙——直接驱动 `v0.4.0` 稀疏弦图分解 **Issue #3**、单线程纯 MoonBit QDLDL 适用边界、IEEE-754 $\kappa > 10^{12}$ 精度极限与跨平台超越函数 1-ULP 漂移）。
+- [**64 题工业级稀疏大题对拍报告 (`INDUSTRIAL_BENCHMARKS.md`)**](./INDUSTRIAL_BENCHMARKS.md)：覆盖 Netlib 风格稀疏 LP（最高 `n=2,000, m=6,048`）、Maros-Mészáros 风格 QP（最高 `40×40` 2D PDE 拉普拉斯障碍 `n=1,600`）、大规模 SOCP / LQR-MPC、高维 `GenPowerCone (dim2=1..3)`、SDPLIB 风格 SDP（最高 `20×20` PSD）以及 $\kappa=10^{10}$ 病态 / 秩亏全 7 锥 / Farkas 压力题，与上游 Rust `Clarabel.rs v0.11.1` 达成 **64 / 64 状态 100% 一致**、**64 / 64 独立 KKT/Farkas 严格认证 (`tol=1e-6`)**、**`61 / 64`（95.3%）迭代步数精确一致**、**`max |Δobj| = 2.99e-09`**，**全套 64 题几何平均仅 `1.37×` 于 Rust**！
+- [**稀疏 SDP 弦图分解实测突破 (`BENCHMARKS.md`)**](./BENCHMARKS.md)：`30×30` 稀疏链状 SDP 耗时由稠密 `211.99 ms` 骤降至 **`1.20 ms`（实测提速 `176.7×`，`1.02×` 于 Rust！）**，`60×60` 电网阶梯 SDP **`1.98 ms` Native / `4.21 ms` Wasm**，**`100×100` SDP（5,050 svec 维）仅 `4.14 ms` Native（`1.005×` 持平 Rust！）/ `8.67 ms` 纯 Wasm**！
+- [**已知数值边界与工程局限 (`LIMITATIONS.md`)**](./LIMITATIONS.md)：坦诚量化汇报稀疏弦图分解 vs 不可分解稠密 SDP $O(n^4)$ 墙、单线程纯 MoonBit QDLDL 适用边界、IEEE-754 $\kappa > 10^{12}$ 精度极限与跨平台超越函数 1-ULP 漂移。
 
-1. **全后端通过率与覆盖率**：四大后端下 **`120 / 120` 测试全绿**（0 警告 0 错误），整体行覆盖率达 **`92.3%`**（核心求解库 **`94.3%`**），涵盖上游 `Clarabel.rs` 官方全量套件、`GenPowerCone (dim2=1..4)` 专项 Rust Oracle 对拍、64 题工业稀疏回归套件、构造器/诊断审计/真实场景与高强度数值压力测试。
-2. **零依赖纯 Wasm 浏览器交互工作台 v2（[`docs/demo/`](./docs/demo/)）**：`391.1 KB` 零外部依赖纯 MoonBit WebAssembly 产物，内置 Markowitz 组合优化（含 12 点有效前沿）、Max-Cut SDP 割图可视化、Max-Entropy 指数锥、**自定义工作台（Clarabel JSON · MPS/QPS · SDPA `.dat-s`）** 及 **一键浏览器实测 10 题多锥 Wasm 基准面板**，全程渲染 $\log_{10}$ 收敛曲线与独立 KKT 证书审计。
-3. **三轮热点内核优化后 Release 性能对比（`clarabel.mbt v0.3.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
+1. **全后端通过率与覆盖率**：四大后端下 **`125 / 125` 测试全绿**（0 警告 0 错误），整体行覆盖率达 **`92.0%`**（核心求解库 **`93.7%`**，`chordal.mbt` 达 `91.8%`），涵盖上游 `Clarabel.rs` 官方全量套件、稀疏 SDP 弦图分解全策略对拍（最高 `100×100` PSD）、`GenPowerCone (dim2=1..4)` 专项对拍、64 题工业稀疏回归套件、参数化流式热更新与高强度数值压力测试。
+2. **零依赖纯 Wasm 浏览器交互工作台（[`docs/demo/`](./docs/demo/)）**：`444.7 KB` 零外部依赖纯 MoonBit WebAssembly 产物（已集成弦图分解与 CSR QDLDL），内置 Markowitz 组合优化、Max-Cut SDP 割图可视化、Max-Entropy 指数锥、自定义工作台（JSON · MPS/QPS · SDPA `.dat-s`）及一键浏览器实测多锥 Wasm 基准面板。
+3. **四轮热点优化 + 弦图分解后 Release 性能对比（`clarabel.mbt v0.4.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
 
-| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.3.0` Native | Native / Rust | `clarabel.mbt v0.3.0` Wasm |
+| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.4.0` Native | Native / Rust | `clarabel.mbt v0.4.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve`（建图+求解） | `25.68 µs` | **`24.09 µs`** | **0.94×** *(超越 Rust!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4`（SDP 4×4） | `74.25 µs` | **`66.78 µs`** | **0.90×** *(超越 Rust!)* | `142.18 µs` |
-| `bench_sdp_maxcut_6x6`（SDP 6×6） | `142.00 µs` | **`150.00 µs`** | **1.06×** | `337.32 µs` |
-| `lp_chain_n2000`（2,000 变量 / 6,048 约束 LP） | `11.62 ms` | **`13.62 ms`** | **1.17×** | — |
-| `qp_tridiag_n1500`（1,500 变量 / 3,015 约束 QP） | `4.67 ms` | **`5.64 ms`** | **1.21×** | — |
-| `qp_laplacian2d_40x40`（2D PDE, 1,600 变量） | `7.08 ms` | **`9.99 ms`** | **1.41×** | — |
-| `bench_sparse_lp_n200`（LP, 603 约束） | `1.05 ms` | **`1.20 ms`** | **1.14×** | `2.69 ms` |
-| `bench_sparse_socp_portfolio_10d`（SOCP） | `39.47 µs` | **`45.74 µs`** | **1.16×** | `129.65 µs` |
-| `bench_sdp_mobius_8x8`（SDP 8×8） | `268.91 µs` | **`325.96 µs`** | **1.21×** | `799.88 µs` |
-| `bench_mpc_parametric_12step`（10 步 LQR-MPC） | `837.77 µs` | **`1.11 ms`** | **1.32×** | `2.78 ms` |
-| `bench_expcone_max_entropy_5`（ExpCone） | `46.39 µs` | **`71.61 µs`** | **1.54×** | `160.53 µs` |
-| `bench_powercone_pnorm_10`（10× PowerCone） | `144.00 µs` | **`248.15 µs`** | **1.72×** | `601.89 µs` |
+| **`bench_sdp_chordal_chain_n30`**（30×30 弦分解 **176.7× 提速!**） | `1.17 ms` | **`1.20 ms`** | **1.02×** | **`2.50 ms`** |
+| **`bench_sdp_chordal_ladder_n60`**（60×60 电网 SDP） | `1.87 ms` | **`1.98 ms`** | **1.06×** | **`4.21 ms`** |
+| **`bench_sdp_chordal_chain_n100`**（100×100 SDP, 5,050 维） | `4.12 ms` | **`4.14 ms`** | **1.005×** *(持平 Rust!)* | **`8.67 ms`** |
+| `bench_sparse_lp_n200`（LP, 603 约束） | `1.05 ms` | **`1.08 ms`** | **1.03×** | `2.58 ms` |
+| `lp_chain_n2000`（2,000 变量 / 6,048 约束 LP） | `11.62 ms` | **`13.02 ms`** | **1.12×** | — |
+| `bench_tridiag_qp_n300`（QP, 605 约束） | `927.73 µs` | **`1.05 ms`** | **1.13×** | `2.51 ms` |
+| `qp_tridiag_n1500`（1,500 变量 / 3,015 约束 QP） | `4.67 ms` | **`5.45 ms`** | **1.17×** | — |
+| `qp_laplacian2d_40x40`（2D PDE, 1,600 变量） | `7.08 ms` | **`9.25 ms`** | **1.31×** | — |
+| `bench_mpc_parametric_12step`（10 步 LQR-MPC） | `837.77 µs` | **`1.08 ms`** | **1.29×** | **`2.46 ms`** *(>4,060 Hz)* |
+| `bench_parametric_frontier_10pt`（10 点 SOCP） | `354.32 µs` | **`470.92 µs`** | **1.33×** | `1.43 ms` |
 | `bench_genpowercone_pnorm_8`（8×4D GenPow） | `138.61 µs` | **`266.92 µs`** | **1.93×** | `681.77 µs` |
 
-> 完整 64 题工业稀疏大题对拍详见 [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md)，18 题多后端微基准与三轮优化对比（相对初版 **Wasm 最高提速 1.63×、Native 最高提速 1.36×**）详见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
+> 完整 64 题工业稀疏大题对拍详见 [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md)，22 题多后端微基准与四轮优化对比详见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
 
 ---
 
