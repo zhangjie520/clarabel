@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>clarabel.mbt v0.6.0 — Pure-MoonBit WebAssembly Conic Solver &amp; Real Standard File Studio</title>
+  <title>clarabel.mbt v0.7.0 — Pure-MoonBit WebAssembly Conic Solver &amp; Real Standard File Studio</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -525,7 +525,7 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.6.0 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.7.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
         <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) + client-side <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> solver running 100% locally in WebAssembly (zero BLAS/LAPACK, zero server).</p>
@@ -533,7 +533,8 @@
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
         <a class="btn-link" href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io Docs</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">36 Real-World Benchmarks</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">48 Real-World Benchmarks</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">3,000-Case Fuzz Audit</a>
       </div>
     </header>
 
@@ -859,8 +860,8 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.6.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
-      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">36 Real Benchmarks</a></span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.7.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">48 Real Benchmarks</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">Fuzz Audit</a></span>
     </footer>
   </div>
 
@@ -1528,7 +1529,7 @@
       ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
       ctx.font = "600 11px ui-monospace, monospace";
       ctx.textAlign = "right";
-      ctx.fillText("clarabel.mbt v0.6.0 · pure Wasm QP", boxBR.x - 10, boxBR.y - 10);
+      ctx.fillText("clarabel.mbt v0.7.0 · pure Wasm QP", boxBR.x - 10, boxBR.y - 10);
     }
 
     function stepMpcFrame(dtSec, forceTelemetry = false) {
