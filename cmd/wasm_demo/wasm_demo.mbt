@@ -648,11 +648,37 @@ fn handle_custom_json(obj : Map[String, Json]) -> String raise {
   if raw.length() == 0 {
     return error_json("Missing problem_json field")
   }
-  let solver = @clarabel.DefaultSolver::from_json_str(raw)
+  let (p, q, a, b, cones, st) = @clarabel.parse_json_problem(raw)
+  st.genpow_normalized_barrier = get_bool(
+    obj,
+    "genpow_normalized_barrier",
+    st.genpow_normalized_barrier,
+  )
+  st.genpow_primal_dual_scaling = get_bool(
+    obj,
+    "genpow_primal_dual_scaling",
+    st.genpow_primal_dual_scaling,
+  )
+  st.genpow_third_order_correction = get_bool(
+    obj,
+    "genpow_third_order_correction",
+    st.genpow_third_order_correction,
+  )
+  let solver = @clarabel.DefaultSolver::new(p, q[:], a, b[:], cones[:], st)
   let trace = solver.solve_with_telemetry()
+  let cert = @clarabel.verify_solution(
+    p,
+    q[:],
+    a,
+    b[:],
+    cones[:],
+    solver.solution,
+  )
   let out : Map[String, Json] = Map([])
   out["ok"] = Json::boolean(true)
   out["scenario"] = Json::string("custom_json")
+  out["n"] = jint(q.length())
+  out["m"] = jint(b.length())
   out["status"] = Json::string(solver.solution.status.to_string())
   out["iterations"] = jint(solver.solution.iterations)
   out["solve_time_ms"] = jnum(solver.solution.solve_time * 1000.0)
@@ -661,7 +687,10 @@ fn handle_custom_json(obj : Map[String, Json]) -> String raise {
   out["r_prim"] = jnum(solver.solution.r_prim)
   out["r_dual"] = jnum(solver.solution.r_dual)
   out["x"] = jarr_double(solver.solution.x[:])
+  out["s"] = jarr_double(solver.solution.s[:])
+  out["z"] = jarr_double(solver.solution.z[:])
   out["telemetry"] = telemetry_to_json(trace)
+  out["certificate"] = cert_to_json(cert)
   Json::object(out).stringify()
 }
 

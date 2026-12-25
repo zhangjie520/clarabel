@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { instantiateClarabelWasm } from "./wasm_bridge.js";
 import { REAL_STANDARD_FILES } from "./real_standard_files.js";
+import { GENPOW_CHALLENGE_CASES } from "./genpow_reversals.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const wasmBytes = readFileSync(join(__dirname, "clarabel_demo.wasm"));
@@ -260,8 +261,48 @@ for (const cid of benchIds) {
   benchTotalMs += bRes.wall_ms;
 }
 
+// 8. GenPowerCone Reversal Lab E2E: gp500_112 & app_cd50_bea_sectors (Full ON vs Norm-Only OFF)
+const gp112 = GENPOW_CHALLENGE_CASES.find((c) => c.id === "gp500_112");
+const gp112Full = solver.solve({
+  scenario: "custom_json",
+  problem_json: gp112.json,
+  genpow_normalized_barrier: true,
+  genpow_primal_dual_scaling: true,
+  genpow_third_order_correction: true,
+});
+assert(
+  gp112Full.ok === true && gp112Full.status === "Solved" && gp112Full.certificate.is_certified === true,
+  `gp500_112 Full ON should solve & certify: ${JSON.stringify(gp112Full)}`
+);
+const gp112NoPd = solver.solve({
+  scenario: "custom_json",
+  problem_json: gp112.json,
+  genpow_normalized_barrier: true,
+  genpow_primal_dual_scaling: false,
+  genpow_third_order_correction: false,
+});
+assert(
+  gp112NoPd.ok === true && gp112NoPd.status !== "Solved",
+  `gp500_112 Norm-Only (PD=OFF, 3rd=OFF) should demonstrate stall: got ${gp112NoPd.status}`
+);
+const cd50 = GENPOW_CHALLENGE_CASES.find((c) => c.id === "app_cd50_bea_sectors");
+const cd50Full = solver.solve({
+  scenario: "custom_json",
+  problem_json: cd50.json,
+  genpow_normalized_barrier: true,
+  genpow_primal_dual_scaling: true,
+  genpow_third_order_correction: true,
+});
+assert(
+  cd50Full.ok === true && cd50Full.status === "Solved" && cd50Full.certificate.is_certified === true,
+  `app_cd50_bea_sectors Full ON should solve & certify: ${cd50Full.status}`
+);
+
 console.log(
   `[WASM DEMO v4 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
+    `gp112_full=${gp112Full.status}(${gp112Full.iterations}it,${gp112Full.wall_ms.toFixed(1)}ms) ` +
+    `gp112_nopd=${gp112NoPd.status}(${gp112NoPd.iterations}it) ` +
+    `cd50=${cd50Full.status}(${cd50Full.iterations}it) ` +
     `fault_cert=${faultRes.status}(${faultRes.certificate.is_certified}) ` +
     `real_std5=${realStdTotalMs.toFixed(2)}ms ` +
     `mpc_2d_solve=${mpcMeanMs.toFixed(2)}ms ` +
