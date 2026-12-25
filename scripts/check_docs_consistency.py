@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Automated single-source-of-truth documentation, external-certificate monotonicity,
-and path-leak auditor. Wired into `scripts/verify.sh` and GitHub Actions CI.
+cross-doc geomean sync, and path-leak auditor. Wired into `scripts/verify.sh` & CI.
 """
 from __future__ import annotations
 
@@ -16,22 +16,34 @@ def fail(msg: str, errors: list[str]) -> None:
     errors.append(msg)
 
 
-def verify_third_party_table_monotonicity(tp_text: str, errors: list[str]) -> int:
+def verify_third_party_table_monotonicity(tp_text: str, errors: list[str]) -> tuple[int, str, str]:
     """Parse every benchmark row in THIRD_PARTY_BENCHMARKS.md and assert 100%
-    monotonic compliance with CERT_DEFINITION.md (zero PASS/residual contradictions)."""
+    monotonic compliance with CERT_DEFINITION.md (zero PASS/residual contradictions),
+    and extract canonical 48-Core Cold & Warm geomeans."""
     checked_rows = 0
+    cold_geo = ""
+    warm_geo = ""
     for line in tp_text.splitlines():
+        if line.startswith("| **Subtotal (48 Core Suite)**"):
+            cols = [c.strip() for c in line.strip().strip("|").split("|")]
+            m_c = re.search(r"([0-9.]+×)", cols[-2])
+            m_w = re.search(r"([0-9.]+×)", cols[-1])
+            if m_c:
+                cold_geo = m_c.group(1)
+            if m_w:
+                warm_geo = m_w.group(1)
         if not line.startswith("| `"):
             continue
         cols = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cols) < 12:
             continue
         prob = cols[0].strip("`")
-        # Suite A/B/C have 13 columns (Ext Cert at cols[-1], Clarabel max_rel at cols[8]);
-        # Suite D has 12 columns (Ext Cert at cols[7]).
         if len(cols) >= 13:
             cert_col = cols[-1]
-            m_verdict = re.search(r"\*\*(PASS|REDUCED|UNATT_INF|FAIL|TIMEOUT|MEM_LIMIT)\*\*", cert_col)
+            m_verdict = re.search(
+                r"\*\*(PASS|REDUCED|LARGE_SCALE_UNVERIFIED|FAIL|TIMEOUT|SIZE_GUARD)\*\*",
+                cert_col,
+            )
             if not m_verdict:
                 continue
             verdict = m_verdict.group(1)
@@ -50,17 +62,25 @@ def verify_third_party_table_monotonicity(tp_text: str, errors: list[str]) -> in
                     )
                 if "Almost(" in cols[6].split("/")[0]:
                     fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: verdict=PASS on AlmostSolved status", errors)
-            elif verdict == "UNATT_INF":
+            elif verdict == "LARGE_SCALE_UNVERIFIED":
                 if "PASS" in cert_col.split("/")[0]:
-                    fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: UNATT_INF cannot also claim PASS", errors)
+                    fail(f"THIRD_PARTY_BENCHMARKS.md row `{prob}`: LARGE_SCALE_UNVERIFIED cannot also claim PASS", errors)
         else:
             cert_d = cols[7]
-            m_vd = re.search(r"\*\*(PASS|REDUCED|UNATT_INF|FAIL|TIMEOUT|MEM_LIMIT)\*\*", cert_d)
+            m_vd = re.search(
+                r"\*\*(PASS|REDUCED|LARGE_SCALE_UNVERIFIED|FAIL|TIMEOUT|SIZE_GUARD)\*\*",
+                cert_d,
+            )
             if m_vd:
                 checked_rows += 1
     if checked_rows < 60:
-        fail(f"THIRD_PARTY_BENCHMARKS.md: expected 60 verified benchmark rows (48 Core + 12 Hard), found {checked_rows}", errors)
-    return checked_rows
+        fail(
+            f"THIRD_PARTY_BENCHMARKS.md: expected 60 verified benchmark rows (48 Core + 12 Hard), found {checked_rows}",
+            errors,
+        )
+    if not cold_geo or not warm_geo:
+        fail("THIRD_PARTY_BENCHMARKS.md: could not extract canonical 48-Core Cold/Warm geomeans", errors)
+    return checked_rows, cold_geo, warm_geo
 
 
 def main() -> int:
@@ -97,7 +117,7 @@ def main() -> int:
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
-        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0"):
+        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0"):
             if stale != vtag and stale in first_line:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 
@@ -107,7 +127,7 @@ def main() -> int:
         if (ROOT / rel).exists()
     }
 
-    # 3. Eliminate historical contradictions & microsecond/Hz hype
+    # 3. Eliminate historical contradictions, stale labels, and unsubstantiated hype
     for rel, txt in docs_text.items():
         if rel != "BENCHMARKS.md" and "4.42 ms" in txt:
             fail(f"{rel}: stale 100x100 SDP timing '4.42 ms' (canonical value is 4.14 ms)", errors)
@@ -117,6 +137,15 @@ def main() -> int:
             fail(f"{rel}: stale lp_chain_n2000 timing '13.6 ms' (canonical value is 13.02 ms)", errors)
         if ">1,200 Hz" in txt or ">1,000 Hz" in txt:
             fail(f"{rel}: misleading browser Hz claim must separate solve_ms from frame_ms", errors)
+        if rel not in ("CERT_DEFINITION.md", "RELEASE_CHECKLIST.md"):
+            if "120fps" in txt.lower():
+                fail(f"{rel}: remove misleading '120fps' wording (report p50/p95 solve_ms & frame_ms instead)", errors)
+            if "immune to" in txt.lower():
+                fail(f"{rel}: avoid absolute phrase 'immune to' — state exact tested scale range instead", errors)
+            if "UNATT_INF" in txt:
+                fail(f"{rel}: stale label UNATT_INF (renamed to LARGE_SCALE_UNVERIFIED in v0.9.0)", errors)
+            if "MEM_LIMIT" in txt:
+                fail(f"{rel}: stale label MEM_LIMIT (renamed to SIZE_GUARD in v0.9.0)", errors)
         if rel in ("README.mbt.md", "README_zh.md", "BENCHMARKS.md"):
             for hype in ("*(faster!)*", "*(超越 Rust!)*", "*(更快!)*", "42/48 >", "outperforms Rust on LP"):
                 if hype in txt:
@@ -125,10 +154,10 @@ def main() -> int:
     # 4. Coverage & test count consistency across README, README_zh, RELEASE_CHECKLIST
     for rel in ("README.mbt.md", "README_zh.md", "RELEASE_CHECKLIST.md"):
         txt = docs_text[rel]
-        if "91.6%" not in txt or "92.7%" not in txt:
-            fail(f"{rel}: coverage must cite canonical 91.6% overall / 92.7% core", errors)
-        if "132" not in txt:
-            fail(f"{rel}: must cite canonical 132 test count", errors)
+        if "91.9%" not in txt or "93.0%" not in txt:
+            fail(f"{rel}: coverage must cite canonical 91.9% overall / 93.0% core", errors)
+        if "135" not in txt:
+            fail(f"{rel}: must cite canonical 135 test count", errors)
 
     # 5. Actual Wasm binary size matches docs within +/- 1.5 KB
     wasm_path = ROOT / "docs/demo/clarabel_demo.wasm"
@@ -136,7 +165,7 @@ def main() -> int:
         fail("docs/demo/clarabel_demo.wasm missing", errors)
     else:
         actual_kb = wasm_path.stat().st_size / 1024.0
-        for rel in ("README.mbt.md", "README_zh.md", "LIMITATIONS.md", "RELEASE_CHECKLIST.md", "THIRD_PARTY_BENCHMARKS.md"):
+        for rel in ("README.mbt.md", "README_zh.md", "LIMITATIONS.md", "RELEASE_CHECKLIST.md", "BENCHMARKS.md"):
             m_kb = re.search(r"(\d+\.\d+)\s*KB", docs_text[rel])
             if not m_kb:
                 fail(f"{rel}: missing Wasm binary size in KB", errors)
@@ -145,8 +174,18 @@ def main() -> int:
                 if abs(doc_kb - actual_kb) > 1.5:
                     fail(f"{rel}: Wasm size {doc_kb:.1f} KB differs from actual {actual_kb:.1f} KB", errors)
 
-    # 6. Mechanical monotonicity check on all 48 external-verified rows
-    tp_rows = verify_third_party_table_monotonicity(docs_text.get("THIRD_PARTY_BENCHMARKS.md", ""), errors)
+    # 6. Mechanical monotonicity + exact cross-doc Cold/Warm geomean sync
+    tp_rows, cold_geo, warm_geo = verify_third_party_table_monotonicity(
+        docs_text.get("THIRD_PARTY_BENCHMARKS.md", ""), errors
+    )
+    if cold_geo and warm_geo:
+        for rel in ("README.mbt.md", "README_zh.md", "LIMITATIONS.md", "BENCHMARKS.md", "RELEASE_CHECKLIST.md"):
+            txt = docs_text[rel]
+            if cold_geo not in txt or warm_geo not in txt:
+                fail(
+                    f"{rel}: 48-Core Cold/Warm geomeans must match THIRD_PARTY_BENCHMARKS.md ({cold_geo} Cold / {warm_geo} Warm)",
+                    errors,
+                )
 
     # 7. Private local path leak check across all tracked text files
     leak_regexes = (
@@ -182,7 +221,7 @@ def main() -> int:
 
     print(
         f"[DOCS CONSISTENCY PASS] version={vtag} wasm={wasm_path.stat().st_size / 1024.0:.1f}KB "
-        f"checked={len(versioned_files)} docs + {tp_rows} monotonic external-cert rows, 0 drift, 0 path leaks"
+        f"geomean={cold_geo}/{warm_geo} checked={len(versioned_files)} docs + {tp_rows} monotonic rows, 0 drift, 0 path leaks"
     )
     return 0
 

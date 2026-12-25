@@ -1,0 +1,72 @@
+name: Rust Clarabel.rs wasm32 Portability Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rust-wasm32-probe:
+    name: Reproduce Clarabel.rs v0.11.1 wasm32-unknown-unknown Build Evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Probe 1 — Default Clarabel.rs v0.11.1 (NO sdp) to wasm32-unknown-unknown
+        run: |
+          mkdir -p /tmp/clarabel_wasm_probe/src
+          cat <<'EOF' > /tmp/clarabel_wasm_probe/Cargo.toml
+          [package]
+          name = "clarabel_wasm_probe"
+          version = "0.1.0"
+          edition = "2021"
+          [lib]
+          crate-type = ["cdylib"]
+          [dependencies]
+          clarabel = { version = "0.11.1", default-features = false }
+          [profile.release]
+          opt-level = "s"
+          lto = true
+          EOF
+          cat <<'EOF' > /tmp/clarabel_wasm_probe/src/lib.rs
+          use clarabel::algebra::*;
+          use clarabel::solver::*;
+          #[no_mangle]
+          pub extern "C" fn solve_qp_probe() -> f64 {
+              let p = CscMatrix::new(2, 2, vec![0, 1, 2], vec![0, 1], vec![2.0, 2.0]);
+              let q = vec![-2.0, -4.0];
+              let a = CscMatrix::new(1, 2, vec![0, 1, 2], vec![0, 0], vec![1.0, 1.0]);
+              let b = vec![1.0];
+              let cones = [ZeroConeT(1)];
+              let settings = DefaultSettings::default();
+              let mut solver = DefaultSolver::new(&p, &q, &a, &b, &cones, settings);
+              solver.solve();
+              solver.solution.obj_val
+          }
+          EOF
+          cd /tmp/clarabel_wasm_probe
+          cargo build --release --target wasm32-unknown-unknown
+          WASM=target/wasm32-unknown-unknown/release/clarabel_wasm_probe.wasm
+          ls -lh "$WASM"
+          gzip -9 -c "$WASM" | wc -c | awk '{printf "gzip_bytes=%d (%.1f KB)\n", $1, $1/1024}'
+
+      - name: Probe 2 — Clarabel.rs v0.11.1 WITH --features sdp to wasm32-unknown-unknown (expected external BLAS/LAPACK failure)
+        run: |
+          mkdir -p /tmp/clarabel_wasm_sdp_probe/src
+          cat <<'EOF' > /tmp/clarabel_wasm_sdp_probe/Cargo.toml
+          [package]
+          name = "clarabel_wasm_sdp_probe"
+          version = "0.1.0"
+          edition = "2021"
+          [lib]
+          crate-type = ["cdylib"]
+          [dependencies]
+          clarabel = { version = "0.11.1", default-features = false, features = ["sdp"] }
+          EOF
+          echo 'pub fn _unused() {}' > /tmp/clarabel_wasm_sdp_probe/src/lib.rs
+          cd /tmp/clarabel_wasm_sdp_probe
+          set +e
+          cargo build --release --target wasm32-unknown-unknown 2>&1 | tee /tmp/sdp_wasm_error.log
+          EC=${PIPESTATUS[0]}
+          set -e
+          echo "=== SDP wasm32 exit_code=$EC ==="
+          tail -n 40 /tmp/sdp_wasm_error.log

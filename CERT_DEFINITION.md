@@ -1,8 +1,8 @@
-# Independent KKT, DIMACS & Cone Certificate Specification (`v0.8.0`)
+# Independent KKT, DIMACS & Farkas Certificate Specification (`v0.9.0`)
 
 To eliminate self-verification bias and ambiguity between raw (unscaled) and normalized residuals, all third-party and `GenPowerCone` benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) and [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**.
 
-The verifier independently parses unmodified `.mps`, `.qps`/`.SIF`, `.dat-s`, or `.json` files into standard conic form `(P, q, A, b, K)` using `scipy.sparse.csc_matrix`, loads only the raw `(x, s, z, status)` output vectors emitted by the solver under test, and reports three distinct metrics side by side: **Raw unscaled KKT**, **Standard Clarabel/MOSEK relative (`max_rel`)**, and **Standard DIMACS / Mittelmann 2-norm (`dimacs_rel`)**.
+The verifier independently parses unmodified `.mps`, `.qps`/`.SIF`, `.dat-s`, or `.json` files into standard conic form $(P, q, A, b, \mathcal{K})$ using `scipy.sparse.csc_matrix`, loads only the raw $(x, s, z, \text{status})$ vectors emitted by the solver under test, and reports three metrics side by side: **Raw unscaled KKT**, **Clarabel-style normalized (`max_rel`)**, and **Standard DIMACS / Mittelmann 2-norm (`dimacs_rel`)** — together with explicit boolean columns **`KKT_PASS`**, **`DIMACS_1E6_PASS`**, and **`BOTH_PASS`**.
 
 ---
 
@@ -23,9 +23,9 @@ v_P^{\text{raw}} &= \max_j \, d_\infty(s_j, \mathcal{K}_j), \qquad v_D^{\text{ra
 $$
 
 where for each semidefinite block $\mathcal{K}_j = \mathbb{S}_+^{d_j}$, cone distance is computed independently via `numpy.linalg.eigvalsh`:
-$d_\infty(v, \mathbb{S}_+^{d}) = \max(0, -\lambda_{\min}(\operatorname{mat}(v)))$.
+$d_\infty(v, \mathbb{S}_+^{d}) = \max(0, -\lambda_{\min}(\operatorname{mat}(v)))$. For `GenPowerConeT(alpha, dim2)`, primal and dual cone distances use exact $\ell_\infty$/$\ell_2$ membership evaluation against $\prod u_i^{\alpha_i} \ge \|w\|_2$ and $\prod (u_i/\alpha_i)^{\alpha_i} \ge \|w\|_2$.
 
-### B. Standard Clarabel / MOSEK Relative Measures (`max_rel` — No Custom Denominator Terms)
+### B. Clarabel-Style Normalized Relative Measures (`max_rel`)
 
 $$
 \begin{aligned}
@@ -41,7 +41,7 @@ $$
 
 ### C. Standard DIMACS / Mittelmann 2-Norm Error Measures (`dimacs_rel`)
 
-Alongside `max_rel`, every benchmark row reports the 6 standard DIMACS / Mittelmann 2-norm measures:
+Alongside `max_rel`, every benchmark reports all 6 standard DIMACS / Mittelmann 2-norm measures:
 
 $$
 \begin{aligned}
@@ -55,30 +55,49 @@ $$
 \end{aligned}
 $$
 
-> **Transparency note**: In `v0.8.0`, the custom `‖A‖_max‖z‖∞` term from `v0.7.0` was removed from `r_d_rel` so `max_rel` matches the exact textbook Clarabel / MOSEK denominator used in `Clarabel.rs` and our embedded `diagnostics.mbt`. Both `Clarabel max_rel` and `DIMACS 2-norm` are printed side by side in every table of [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md).
+---
+
+## 2. Unified-Scale Farkas Infeasibility Certificates (`v0.9.0` Hardening)
+
+Prior to `v0.9.0`, checking dual cone distance via $d_\infty(z, \mathcal{K}^*) / \max(1, \|z\|_\infty) \le \varepsilon$ while normalizing stationarity by $\delta = -b^T z$ allowed a scale-mismatch attack: for the **feasible** 1D LP $A = [0], b = [1], \mathcal{K} = \mathbb{R}_+$, passing a tiny invalid ray $z = -10^{-8}$ gives $-b^T z = 10^{-8} > 0$, $\|A^T z\|_\infty / \delta = 0$, and $d_\infty(z, \mathbb{R}_+) / \max(1, |z|) = 10^{-8} \le 10^{-6}$, falsely certifying an infeasible ray!
+
+In `v0.9.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and our embedded MoonBit verifier [`diagnostics.mbt`](./diagnostics.mbt) enforce **strict unified-scale Farkas normalization** (every residual and cone distance is evaluated on the **same** unit-normalized ray):
+
+- **`PrimalInfeasible` `PASS`**:
+  1. Require $z$ finite and $\delta = -b^T z \ge 10^{-300}$ (else reject as `FAIL`).
+  2. Normalize $\hat{z} = z / \delta$ so that $b^T \hat{z} = -1$ identically.
+  3. Require **both** $\|A^T \hat{z}\|_\infty \le \varepsilon$ **and** $d_\infty(\hat{z}, \mathcal{K}^*) \le \varepsilon$ (default $\varepsilon = 10^{-6}$).
+  *(On the 1D counterexample above, $\hat{z} = -1$, so $d_\infty(\hat{z}, \mathbb{R}_+) = 1.0 \gg 10^{-6}$ — rejected immediately!)*
+
+- **`DualInfeasible` `PASS`**:
+  1. Require $(x, s)$ finite and $\delta = -q^T x \ge 10^{-300}$ (else reject as `FAIL`).
+  2. Normalize $(\hat{x}, \hat{s}) = (x, s) / \delta$ so that $q^T \hat{x} = -1$ identically.
+  3. Require $\|P \hat{x}\|_\infty \le \varepsilon$, $\|A \hat{x} + \hat{s}\|_\infty \le \varepsilon$, **and** $d_\infty(\hat{s}, \mathcal{K}) \le \varepsilon$ (default $\varepsilon = 10^{-6}$).
 
 ---
 
-## 2. Monotonic External Certification Verdicts (`Ext Cert`)
+## 3. Strictly Mutually Exclusive Priority Verdicts (`Ext Cert`)
 
-Every optimal-candidate row in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) and [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md) is assigned one of the mutually exclusive verdicts below purely from the verifier's output:
+For bounded-optimum candidates, verdicts are evaluated **strictly in the priority order below** so no boundary ambiguity can ever arise between `PASS`, `REDUCED`, `LARGE_SCALE_UNVERIFIED`, and `FAIL`:
 
-| Verdict | Exact Predicate | Meaning |
-| :--- | :--- | :--- |
-| **`PASS`** | `status == "Solved"` **AND** all vectors finite **AND** `‖x‖∞ < 1e9` **AND** `max_rel <= 1e-6` **AND** `max(v_P_raw, v_D_raw) <= 1e-6` | Independently verified bounded primal-dual optimum within `1e-6` standard Clarabel relative KKT & cone accuracy |
-| **`REDUCED`** | `status ∈ {"Solved", "AlmostSolved"}` **AND** finite **AND** `‖x‖∞ < 1e9` **AND** `1e-6 < max_rel <= 1e-4` (or `status == "AlmostSolved"` with `max_rel <= 1e-3`) | Bounded solution converging only to reduced tolerances (e.g., ill-conditioned `hinf10` or `truss2`/`6`/`7` with `r_d_raw ~ 1e-6`) |
-| **`UNATT_INF`** | `‖x‖∞ >= 1e9` (diverging primal iterate approaching an unattained infimum, e.g., SDPLIB `hinf12` with `‖x‖∞ ~ 10^{12}`) | Explicitly rejected as **NOT** a certified `Solved` optimum even if internal IPM relative tolerances trigger `Solved` |
-| **`MEM_LIMIT`** | Solver returns structured `SolverError::BadInputData` because post-chordal PSD block dimension exceeds the safe dense `Hs` cap (`dim > 256`, guarding 32-bit `Int` overflow & multi-GB dense allocation, e.g., `theta6`, `maxG51`) | Clean error exit with zero panic / zero crash |
-| **`TIMEOUT`** | Exceeds OS-enforced per-file wall-clock cap (`30.0 s` in Suite D, e.g., `arch0`) | Explicit timeout — never omitted or hidden |
-| **`FAIL`** | Any other case (non-finite values, `max_rel > 1e-4` on `Solved`, cone violation `> 1e-6` on `Solved`, `InsufficientProgress`, or solver panic) | Verification failure / stall / crash |
+| Priority | Verdict | Exact Predicate | Meaning |
+| :-: | :--- | :--- | :--- |
+| **1** | **`FAIL`** | Any entry of $x, s, z, p^*, d^*$ is `NaN`/`Inf`, OR solver panicked / crashed, OR `status ∉ {"Solved", "AlmostSolved"}` | Hard failure / non-finite / stall |
+| **2** | **`LARGE_SCALE_UNVERIFIED`** | $\|x\|_\infty \ge 10^9$ *(renamed from `UNATT_INF` in `v0.9.0`)* | Iterate exceeds finite-precision raw-residual verification scale (e.g., SDPLIB `hinf12` with $\|x\|_\infty \sim 10^{12}$, known in the SDPLIB literature as an unattained infimum; also cleanly isolates genuinely large-scale bounded optima like $\min (x - 10^{10})^2$ without falsely asserting mathematical unattainability) |
+| **3** | **`PASS`** | `status == "Solved"` **AND** `max_rel <= 1e-6` **AND** $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-6}$ | Certified bounded primal-dual optimum within `1e-6` Clarabel-style normalized KKT & raw cone membership (`KKT_PASS = true`; tables also separately report `DIMACS_1E6_PASS` = `PASS` ∧ `dimacs_rel <= 1e-6` and `BOTH_PASS`) |
+| **4** | **`REDUCED`** | $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-4}$ **AND** ((`status == "Solved"` ∧ `1e-6 < max_rel <= 1e-4`) **OR** (`status == "AlmostSolved"` ∧ `max_rel <= 1e-3`)) | Bounded solution converging only to reduced tolerances with bounded raw cone distance $\le 10^{-4}$ |
+| **5** | **`FAIL`** | Any remaining case (e.g., `max_rel > 1e-4` on `Solved`, `max_rel > 1e-3` on `AlmostSolved`, or raw cone violation $> 10^{-4}$) | Accuracy or cone feasibility failure |
 
-### Farkas Infeasibility Verdicts (Infeasible / Unbounded Problems)
-
-- **`PrimalInfeasible` `PASS`**: $b^T z < 0$, $\|A^T z\|_\infty / (-b^T z) \le 10^{-6}$, and $d_\infty(z, \mathcal{K}^*) / \max(1, \|z\|_\infty) \le 10^{-6}$.
-- **`DualInfeasible` `PASS`**: $q^T x < 0$, $\max(\|Px\|_\infty, \|Ax + s\|_\infty) / (-q^T x) \le 10^{-6}$, and $d_\infty(s, \mathcal{K}) / \max(1, \|s\|_\infty) \le 10^{-6}$.
+Non-convergence operational verdicts (reported explicitly, never hidden):
+- **`SIZE_GUARD`** *(renamed from `MEM_LIMIT` in `v0.9.0`)*: Structured `SolverError::BadInputData` returned when a post-chordal PSD block exceeds our dense single-block capability boundary (`dim > 256`; not an OS OOM — guards 32-bit `Int` overflow in dense `svec × svec` workspaces).
+- **`TIMEOUT`**: Exceeds OS-enforced per-file wall-clock cap (`30.0 s` in Suite D).
 
 ---
 
-## 3. Automated Monotonicity Enforcement in CI
+## 4. Adversarial Verifier Self-Test Suite & CI Enforcement
 
-[`scripts/check_docs_consistency.py`](./scripts/check_docs_consistency.py) parses every benchmark row of [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) during CI and **fails the build** if any row labeled `PASS` has `Clarabel max_rel > 1e-6` or non-`Solved` status, or if `UNATT_INF`/`TIMEOUT`/`MEM_LIMIT` is misrepresented as `PASS`.
+1. **122-Case Adversarial Verifier Attack Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
+   - Attacks the verifier with **122 forged / corrupted certificates**, including the exact 1D feasible LP fake Farkas ray ($A=[0], b=[1], z=-10^{-8}$), 25 scale-manipulated fake Farkas rays across all 7 cones, `DualInfeasible` scale attacks with nonzero $Px$, tiny negative PSD eigenvalues ($-2\times 10^{-6}$), perturbed `GenPowerCone` violations, `NaN`/`Inf`, `AlmostSolved` masquerading as `PASS`, and `min (x - 10^{10})^2` (`LARGE_SCALE_UNVERIFIED`).
+   - Verified result: **`0 / 122` false `PASS`** + **`18 / 18` scale-invariance & priority-boundary assertions PASS** (plus matching MoonBit unit test `diagnostics_adversarial_farkas_scale_attack_rejected` in [`diagnostics_test.mbt`](./diagnostics_test.mbt)).
+2. **Automated Monotonicity & Cross-Doc Drift Gate ([`scripts/check_docs_consistency.py`](./scripts/check_docs_consistency.py))**:
+   - Runs on every CI build across Linux, macOS, and Windows; mechanically parses all 60 third-party rows, asserts `PASS` monotonicity, verifies Cold/Warm geomeans match across all documents with `0.00×` drift, and rejects stale terminology (`UNATT_INF`, `MEM_LIMIT`, `120fps`, `immune to`) and private path leaks.

@@ -1,9 +1,9 @@
-# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.8.0`)
+# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.9.0`)
 
 > **Important Scope Distinction**: This report evaluates **66 deterministic synthetic problems** generated inside [`cmd/industrial_bench/main.mbt`](./cmd/industrial_bench/main.mbt) to stress-test scaling (up to `n = 2,000, m = 6,048`), all 7 cones, ill-conditioning, rank deficiency, and both `PrimalInfeasible` and `DualInfeasible` Farkas certificates.
 > **For 60 unmodified third-party real-world standard files (48 Core + 12 Hard / Large Stress files verified with Raw + Clarabel + DIMACS 2-norm), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md). For our `GenPowerCone` algorithmic breakthrough (500 hard cases vs tuned Rust) + 3,000 differential & 10,002 malformed fuzz cases, see [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md).**
 
-This suite compares **`clarabel.mbt` `v0.8.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
+This suite compares **`clarabel.mbt` `v0.9.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
 
 For transparent numerical & scaling limits, see [`LIMITATIONS.md`](./LIMITATIONS.md); for multi-backend (`native`, `wasm`, `js`) timing breakdowns and Chordal SDP benchmarks, see [`BENCHMARKS.md`](./BENCHMARKS.md).
 
