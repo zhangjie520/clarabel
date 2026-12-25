@@ -206,3 +206,96 @@ test "parametric_mpc_receding_horizon_and_p_regularization_sweep" {
     assert_true((p_rep.results[i].x[0] - expected).abs() <= 1.0e-4)
   }
 }
+
+///|
+test "parametric_qb_a_p_partial_inplace_streaming_and_sdp_guard" {
+  // 1. Exercise for_qb, for_qb_partial, for_p_partial, for_a_vec, for_a_partial,
+  //    solve_one_inplace, and update_settings cache invalidation on a 2D box QP.
+  let pb = @clarabel.ProblemBuilder::new(2)
+  pb.add_quad_term(0, 0, 2.0)
+  pb.add_quad_term(1, 1, 2.0)
+  pb.set_q([-2.0, -4.0][:])
+  pb.add_le_constraint([(0, 1.0), (1, 1.0)][:], 3.0)
+  pb.add_box_bounds(0, Some(0.0), Some(2.0))
+  pb.add_box_bounds(1, Some(0.0), Some(2.0))
+  let (p, q, a, b, cones) = pb.build()
+  let ps = @clarabel.ParametricSolver::new(p, q[:], a, b[:], cones[:])
+
+  // Streaming solve_one_inplace with for_qb
+  let st1 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_qb(1.0, [-1.0, -1.0], b.copy(), label="qb"),
+  )
+  assert_eq(st1, @clarabel.SolverStatus::Solved)
+  assert_true((ps.solver().solution.x[0] - 0.5).abs() < 1.0e-5)
+  assert_true((ps.solver().solution.x[1] - 0.5).abs() < 1.0e-5)
+
+  // for_qb_partial: move optimum to (1.5, 1.5) via q = [-3.0, -3.0] and cap = 2.0 -> (1.0, 1.0)
+  let st2 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_qb_partial(
+      2.0,
+      [0, 1],
+      [-3.0, -3.0],
+      [0],
+      [2.0],
+      label="qbp",
+    ),
+  )
+  assert_eq(st2, @clarabel.SolverStatus::Solved)
+  assert_true(
+    (ps.solver().solution.x[0] + ps.solver().solution.x[1] - 2.0).abs() < 1.0e-5,
+  )
+
+  // for_p_partial: double P[0,0] = 4.0 (invalidates identity KKT cache cleanly)
+  let st3 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_p_partial(3.0, [0], [4.0], label="pp"),
+  )
+  assert_eq(st3, @clarabel.SolverStatus::Solved)
+
+  // for_a_partial & for_a_vec: tighten A constraint coefficient cleanly
+  let a_vals = a.nzval.copy()
+  let st4 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_a_partial(4.0, [0], [2.0], label="ap"),
+  )
+  assert_eq(st4, @clarabel.SolverStatus::Solved)
+  let st5 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_a_vec(5.0, a_vals, label="av"),
+  )
+  assert_eq(st5, @clarabel.SolverStatus::Solved)
+
+  // Updating settings must invalidate cached identity KKT factor cleanly
+  let new_st = ps.solver().settings().copy()
+  new_st.static_regularization_constant = 1.0e-7
+  ps.solver().update_settings(new_st)
+  let st6 = ps.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_q(6.0, [-1.0, -1.0]),
+  )
+  assert_eq(st6, @clarabel.SolverStatus::Solved)
+
+  // 2. ParametricSolver on a sparse SDP safely disables chordal decomposition so hot updates work
+  let svec = 15
+  let p_sdp = @clarabel.CscMatrix::zeros(5, 5)
+  let q_sdp = Array::make(5, 1.0)
+  let b_sdp = Array::make(svec, 0.0)
+  for i in 0..<5 {
+    b_sdp[i * (i + 1) / 2 + i] = -0.5
+  }
+  let cb = @clarabel.CscBuilder::new(svec, 5)
+  for i in 0..<5 {
+    cb.push(i * (i + 1) / 2 + i, i, -1.0)
+  }
+  let a_sdp = cb.build()
+  let ps_sdp = @clarabel.ParametricSolver::new(
+    p_sdp,
+    q_sdp[:],
+    a_sdp,
+    b_sdp[:],
+    [@clarabel.PSDTriangleConeT(5)][:],
+  )
+  assert_true(ps_sdp.solver().is_data_update_allowed())
+  assert_false(ps_sdp.solver().chordal_summary().is_decomposed)
+  let st_sdp = ps_sdp.solve_one_inplace(
+    @clarabel.ParametricUpdate::for_q(1.0, [1.0, 2.0, 1.0, 2.0, 1.0]),
+  )
+  assert_eq(st_sdp, @clarabel.SolverStatus::Solved)
+  assert_true((ps_sdp.solver().solution.obj_val - 3.5).abs() < 1.0e-5)
+}

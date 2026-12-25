@@ -231,6 +231,10 @@ priv struct DirectLDLKKTSolver {
   hs_blocks : Array[Double]
   kkt : CscMatrix
   ldl : QDLDLFactorisation
+  mut init_cache_valid : Bool
+  mut init_lx : Array[Double]
+  mut init_d : Array[Double]
+  mut init_dinv : Array[Double]
 }
 
 ///|
@@ -288,6 +292,10 @@ fn DirectLDLKKTSolver::new(
     hs_blocks: Array::make(allocate_kkt_hs_len(cones), 0.0),
     kkt,
     ldl,
+    init_cache_valid: false,
+    init_lx: [],
+    init_d: [],
+    init_dinv: [],
   }
 }
 
@@ -337,6 +345,7 @@ fn DirectLDLKKTSolver::update_P(
   self : DirectLDLKKTSolver,
   pmat : CscMatrix,
 ) -> Unit {
+  self.init_cache_valid = false
   self.update_values(self.map.p_map[:], pmat.nzval[:])
 }
 
@@ -345,17 +354,27 @@ fn DirectLDLKKTSolver::update_A(
   self : DirectLDLKKTSolver,
   amat : CscMatrix,
 ) -> Unit {
+  self.init_cache_valid = false
   self.update_values(self.map.a_map[:], amat.nzval[:])
 }
 
 ///|
-fn DirectLDLKKTSolver::update(
+fn DirectLDLKKTSolver::apply_cone_scaling_to_kkt(
   self : DirectLDLKKTSolver,
   cones : CompositeCone,
-  settings : DefaultSettings,
-) -> Bool {
+  write_ldl : Bool,
+) -> Unit {
   cones.get_hs(self.hs_blocks)
-  self.update_values_scaled(self.map.hs_blocks[:], self.hs_blocks[:], -1.0)
+  if write_ldl {
+    self.update_values_scaled(self.map.hs_blocks[:], self.hs_blocks[:], -1.0)
+  } else {
+    let kkt_nz = self.kkt.nzval
+    let idx_arr = self.map.hs_blocks
+    let vals = self.hs_blocks
+    for i in 0..<idx_arr.length() {
+      kkt_nz[idx_arr[i]] = -vals[i]
+    }
+  }
   for idx_sm in 0..<self.map.sparse_maps.length() {
     let cone_idx = self.map.sparse_cone_indices[idx_sm]
     let sm = self.map.sparse_maps[idx_sm]
@@ -364,25 +383,113 @@ fn DirectLDLKKTSolver::update(
         match sc.sparse_data {
           Some(sd) => {
             let eta2 = sc.eta * sc.eta
-            self.update_values_scaled(u_idx[:], sd.u[:], -eta2)
-            self.update_values_scaled(v_idx[:], sd.v[:], -eta2)
-            self.update_value_at(d_idx[0], -eta2)
-            self.update_value_at(d_idx[1], eta2)
+            if write_ldl {
+              self.update_values_scaled(u_idx[:], sd.u[:], -eta2)
+              self.update_values_scaled(v_idx[:], sd.v[:], -eta2)
+              self.update_value_at(d_idx[0], -eta2)
+              self.update_value_at(d_idx[1], eta2)
+            } else {
+              let kkt_nz = self.kkt.nzval
+              for i in 0..<u_idx.length() {
+                kkt_nz[u_idx[i]] = -eta2 * sd.u[i]
+              }
+              for i in 0..<v_idx.length() {
+                kkt_nz[v_idx[i]] = -eta2 * sd.v[i]
+              }
+              kkt_nz[d_idx[0]] = -eta2
+              kkt_nz[d_idx[1]] = eta2
+            }
           }
           None => ()
         }
       (GenPow(gp), GenPowMap(p_idx, q_idx, r_idx, d_idx)) => {
         let neg_sqrt_mu = -gp.mu.sqrt()
-        self.update_values_scaled(q_idx[:], gp.q[:], neg_sqrt_mu)
-        self.update_values_scaled(r_idx[:], gp.r[:], neg_sqrt_mu)
-        self.update_values_scaled(p_idx[:], gp.p[:], neg_sqrt_mu)
-        self.update_value_at(d_idx[0], -1.0)
-        self.update_value_at(d_idx[1], -1.0)
-        self.update_value_at(d_idx[2], 1.0)
+        if write_ldl {
+          self.update_values_scaled(q_idx[:], gp.q[:], neg_sqrt_mu)
+          self.update_values_scaled(r_idx[:], gp.r[:], neg_sqrt_mu)
+          self.update_values_scaled(p_idx[:], gp.p[:], neg_sqrt_mu)
+          self.update_value_at(d_idx[0], -1.0)
+          self.update_value_at(d_idx[1], -1.0)
+          self.update_value_at(d_idx[2], 1.0)
+        } else {
+          let kkt_nz = self.kkt.nzval
+          for i in 0..<q_idx.length() {
+            kkt_nz[q_idx[i]] = neg_sqrt_mu * gp.q[i]
+          }
+          for i in 0..<r_idx.length() {
+            kkt_nz[r_idx[i]] = neg_sqrt_mu * gp.r[i]
+          }
+          for i in 0..<p_idx.length() {
+            kkt_nz[p_idx[i]] = neg_sqrt_mu * gp.p[i]
+          }
+          kkt_nz[d_idx[0]] = -1.0
+          kkt_nz[d_idx[1]] = -1.0
+          kkt_nz[d_idx[2]] = 1.0
+        }
       }
       _ => ()
     }
   }
+}
+
+///|
+/// Fast path for `default_start()`: caches the identity-scaled LDL factor across
+/// parametric `(q, b)` re-solves when `(P, A)` are unchanged, skipping a full
+/// QDLDL numeric factorization on every repeated solve.
+fn DirectLDLKKTSolver::update_for_initial_point(
+  self : DirectLDLKKTSolver,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  if self.init_cache_valid {
+    self.apply_cone_scaling_to_kkt(cones, false)
+    let lx = self.ldl.l.nzval
+    let src_lx = self.init_lx
+    for i in 0..<lx.length() {
+      lx[i] = src_lx[i]
+    }
+    let d = self.ldl.d
+    let dinv = self.ldl.dinv
+    let src_d = self.init_d
+    let src_dinv = self.init_dinv
+    for i in 0..<d.length() {
+      d[i] = src_d[i]
+      dinv[i] = src_dinv[i]
+    }
+    self.ldl.is_symbolic = false
+    return true
+  }
+  let ok = self.update(cones, settings)
+  if ok {
+    let lx = self.ldl.l.nzval
+    let d = self.ldl.d
+    let dinv = self.ldl.dinv
+    if self.init_d.length() != d.length() ||
+      self.init_lx.length() != lx.length() {
+      self.init_lx = lx.copy()
+      self.init_d = d.copy()
+      self.init_dinv = dinv.copy()
+    } else {
+      for i in 0..<lx.length() {
+        self.init_lx[i] = lx[i]
+      }
+      for i in 0..<d.length() {
+        self.init_d[i] = d[i]
+        self.init_dinv[i] = dinv[i]
+      }
+    }
+    self.init_cache_valid = true
+  }
+  ok
+}
+
+///|
+fn DirectLDLKKTSolver::update(
+  self : DirectLDLKKTSolver,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  self.apply_cone_scaling_to_kkt(cones, true)
   // Apply static regularization directly to LDL's triua diagonal without mutating self.kkt
   let diag_full = self.map.diag_full
   let diag_ldl = self.diag_ldl_idx
@@ -439,12 +546,7 @@ fn DirectLDLKKTSolver::get_refine_error(
   e : Array[Double],
   xi : Array[Double],
 ) -> Double {
-  let b = self.b
-  for i in 0..<e.length() {
-    e[i] = b[i]
-  }
-  self.kkt.symv(e, xi[:], -1.0, 1.0)
-  vec_norm_inf(e[:])
+  self.kkt.symv_residual_inf(e, self.b, xi)
 }
 
 ///|
@@ -533,6 +635,8 @@ priv struct DefaultKKTSystem {
   workx : Array[Double]
   workz : Array[Double]
   work_conic : Array[Double]
+  mut qb_dot_2 : Double
+  mut p_quad_x2 : Double
 }
 
 ///|
@@ -553,7 +657,23 @@ fn DefaultKKTSystem::new(
     workx: Array::make(n, 0.0),
     workz: Array::make(m, 0.0),
     work_conic: Array::make(m, 0.0),
+    qb_dot_2: 0.0,
+    p_quad_x2: 0.0,
   }
+}
+
+///|
+fn DefaultKKTSystem::invalidate_init_cache(self : DefaultKKTSystem) -> Unit {
+  self.kktsolver.init_cache_valid = false
+}
+
+///|
+fn DefaultKKTSystem::update_for_initial_point(
+  self : DefaultKKTSystem,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  self.kktsolver.update_for_initial_point(cones, settings)
 }
 
 ///|
@@ -573,7 +693,14 @@ fn DefaultKKTSystem::update(
   }
   self.kktsolver.setrhs(self.workx, b)
   let ok = self.kktsolver.solve(Some(self.x2), Some(self.z2), settings)
-  ignore(pmat)
+  if ok {
+    self.qb_dot_2 = vec_dot(q[:], self.x2[:]) + vec_dot(b[:], self.z2[:])
+    self.p_quad_x2 = if pmat.nnz() > 0 {
+      pmat.quad_form(Triu, self.x2[:], self.x2[:])
+    } else {
+      0.0
+    }
+  }
   ok
 }
 
@@ -685,9 +812,7 @@ fn DefaultKKTSystem::solve_step(
     rhs_kappa / var_tau +
     vec_dot(q[:], self.x1[:]) +
     vec_dot(b[:], self.z1[:])
-  let mut tau_den = var_kappa / var_tau -
-    vec_dot(q[:], self.x2[:]) -
-    vec_dot(b[:], self.z2[:])
+  let mut tau_den = var_kappa / var_tau - self.qb_dot_2
   if has_p {
     let inv_tau = 1.0 / var_tau
     for i in 0..<n {
@@ -698,8 +823,7 @@ fn DefaultKKTSystem::solve_step(
     for i in 0..<n {
       workx[i] -= x2[i]
     }
-    tau_den += pmat.quad_form(Triu, workx[:], workx[:]) -
-      pmat.quad_form(Triu, x2[:], x2[:])
+    tau_den += pmat.quad_form(Triu, workx[:], workx[:]) - self.p_quad_x2
   }
   let dtau = tau_num / tau_den
   lhs_tau.val = dtau

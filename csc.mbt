@@ -541,6 +541,51 @@ pub fn CscMatrix::symv(
 }
 
 ///|
+/// Fused KKT refinement residual: computes `e = b - sym(self) * x` for upper-triangular
+/// symmetric CSC `self` and returns `||e||_inf` without redundant scaling branches.
+fn CscMatrix::symv_residual_inf(
+  self : CscMatrix,
+  e : Array[Double],
+  b : Array[Double],
+  x : Array[Double],
+) -> Double {
+  let n = self.n
+  for i in 0..<n {
+    e[i] = b[i]
+  }
+  let colptr = self.colptr
+  let rowval = self.rowval
+  let nzval = self.nzval
+  for col in 0..<n {
+    let xcol = x[col]
+    let mut ycol_acc = 0.0
+    let start = colptr[col]
+    let stop = colptr[col + 1]
+    for j in start..<stop {
+      let row = rowval[j]
+      let aij = nzval[j]
+      e[row] -= aij * xcol
+      if row != col {
+        ycol_acc += aij * x[row]
+      }
+    }
+    if ycol_acc != 0.0 {
+      e[col] -= ycol_acc
+    }
+  }
+  let mut mx = 0.0
+  for i in 0..<n {
+    let av = e[i].abs()
+    if av > mx {
+      mx = av
+    } else if av.is_nan() {
+      return av
+    }
+  }
+  mx
+}
+
+///|
 /// Returns y^T * sym(M) * x for symmetric M stored in triangle `uplo`.
 pub fn CscMatrix::quad_form(
   self : CscMatrix,

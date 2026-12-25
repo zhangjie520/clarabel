@@ -534,6 +534,7 @@ type ParametricSolver
 pub fn ParametricSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], settings? : DefaultSettings) -> Self raise SolverError
 pub fn ParametricSolver::solve_batch(Self, ArrayView[ParametricUpdate], collect_telemetry? : Bool) -> ParametricBatchReport raise DataUpdateError
 pub fn ParametricSolver::solve_one(Self, ParametricUpdate, collect_telemetry? : Bool) -> ParametricPointResult raise DataUpdateError
+pub fn ParametricSolver::solve_one_inplace(Self, ParametricUpdate) -> SolverStatus raise DataUpdateError
 pub fn ParametricSolver::solver(Self) -> DefaultSolver
 
 pub(all) struct ParametricUpdate {
@@ -544,11 +545,16 @@ pub(all) struct ParametricUpdate {
   a : MatrixUpdate
   b : VectorUpdate
 }
+pub fn ParametricUpdate::for_a_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_a_vec(Double, Array[Double], label? : String) -> Self
 pub fn ParametricUpdate::for_b(Double, Array[Double], label? : String) -> Self
 pub fn ParametricUpdate::for_b_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_p_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
 pub fn ParametricUpdate::for_p_vec(Double, Array[Double], label? : String) -> Self
 pub fn ParametricUpdate::for_q(Double, Array[Double], label? : String) -> Self
 pub fn ParametricUpdate::for_q_partial(Double, Array[Int32], Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_qb(Double, Array[Double], Array[Double], label? : String) -> Self
+pub fn ParametricUpdate::for_qb_partial(Double, Array[Int32], Array[Double], Array[Int32], Array[Double], label? : String) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct PortfolioResult {

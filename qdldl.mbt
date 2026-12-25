@@ -18,11 +18,9 @@ priv struct QDLDLSettings {
 
 ///|
 priv struct QDLDLWorkspace {
-  etree : Array[Int32]
-  y_idx : Array[Int32]
-  elim_buf : Array[Int32]
+  l_row_ptr : Array[Int32]
+  l_row_col : Array[Int32]
   next_col : Array[Int32]
-  bwork : Array[Bool] // size n: y_markers
   fwork : Array[Double] // size n: y_vals / temp rhs
   triua : CscMatrix
   ato_papt : Array[Int32]
@@ -158,6 +156,43 @@ fn qdldl_factor_symbolic(
 }
 
 ///|
+/// Build exact CSR row pattern of L (strictly ascending column indices per row k).
+/// Since etree[c] > c for all c, ascending column order in row k is guaranteed to
+/// be a valid topological order of the elimination tree reachability set for column k.
+fn qdldl_build_l_row_pattern(
+  n : Int32,
+  lp : Array[Int32],
+  li : Array[Int32],
+) -> (Array[Int32], Array[Int32]) {
+  let row_counts = Array::make(n, 0)
+  let nnz = li.length()
+  for p in 0..<nnz {
+    row_counts[li[p]] += 1
+  }
+  let row_ptr = Array::make(n + 1, 0)
+  let mut acc = 0
+  for r in 0..<n {
+    row_ptr[r] = acc
+    acc += row_counts[r]
+  }
+  row_ptr[n] = acc
+  let cursors = Array::makei(n, fn(r) { row_ptr[r] })
+  let row_col = Array::make(nnz, 0)
+  // Looping col 0..<n strictly ascending automatically populates each row in ascending order
+  for col in 0..<n {
+    let start = lp[col]
+    let stop = lp[col + 1]
+    for p in start..<stop {
+      let row = li[p]
+      let dst = cursors[row]
+      row_col[dst] = col
+      cursors[row] = dst + 1
+    }
+  }
+  (row_ptr, row_col)
+}
+
+///|
 fn qdldl_factor_numeric(
   n : Int32,
   ap : Array[Int32],
@@ -166,12 +201,10 @@ fn qdldl_factor_numeric(
   lp : Array[Int32],
   li : Array[Int32],
   lx : Array[Double],
+  l_row_ptr : Array[Int32],
+  l_row_col : Array[Int32],
   d : Array[Double],
   dinv : Array[Double],
-  etree : Array[Int32],
-  bwork : Array[Bool],
-  y_idx : Array[Int32],
-  elim_buf : Array[Int32],
   next_col : Array[Int32],
   fwork : Array[Double],
   dsigns_f : Array[Double],
@@ -183,7 +216,6 @@ fn qdldl_factor_numeric(
     return
   }
   for k in 0..<n {
-    bwork[k] = false
     fwork[k] = 0.0
     d[k] = 0.0
     next_col[k] = lp[k]
@@ -202,7 +234,6 @@ fn qdldl_factor_numeric(
   dinv[0] = 1.0 / d0
 
   for k in 1..<n {
-    let mut nnz_y = 0
     let mut dk = 0.0
     let start = ap[k]
     let stop = ap[k + 1]
@@ -210,33 +241,14 @@ fn qdldl_factor_numeric(
       let bidx = ai[i]
       if bidx == k {
         dk = ax[i]
-        continue
-      }
-      fwork[bidx] = ax[i]
-      if !bwork[bidx] {
-        bwork[bidx] = true
-        elim_buf[0] = bidx
-        let mut nnz_e = 1
-        let mut next_idx = etree[bidx]
-        while next_idx != QDLDL_UNKNOWN && next_idx < k {
-          if bwork[next_idx] {
-            break
-          }
-          bwork[next_idx] = true
-          elim_buf[nnz_e] = next_idx
-          next_idx = etree[next_idx]
-          nnz_e += 1
-        }
-        while nnz_e != 0 {
-          nnz_e -= 1
-          y_idx[nnz_y] = elim_buf[nnz_e]
-          nnz_y += 1
-        }
+      } else {
+        fwork[bidx] = ax[i]
       }
     }
-    let mut idx = nnz_y - 1
-    while idx >= 0 {
-      let cidx = y_idx[idx]
+    let rstart = l_row_ptr[k]
+    let rstop = l_row_ptr[k + 1]
+    for r in rstart..<rstop {
+      let cidx = l_row_col[r]
       let tmp_idx = next_col[cidx]
       let y_vals_cidx = fwork[cidx]
       let f = lp[cidx]
@@ -248,8 +260,6 @@ fn qdldl_factor_numeric(
       dk -= y_vals_cidx * lx_tmp
       next_col[cidx] = tmp_idx + 1
       fwork[cidx] = 0.0
-      bwork[cidx] = false
-      idx -= 1
     }
     if regularize_enable {
       let sign = dsigns_f[k]
@@ -295,20 +305,6 @@ fn QDLDLFactorisation::new(
   let bwork = Array::make(n, false)
   let fwork = Array::make(n, 0.0)
   qdldl_etree(n, a.colptr, a.rowval, y_idx, lnz, etree)
-  let workspace : QDLDLWorkspace = {
-    etree,
-    y_idx,
-    elim_buf,
-    next_col,
-    bwork,
-    fwork,
-    triua: a,
-    ato_papt,
-    dsigns_f,
-    regularize_enable: opts.regularize_enable,
-    regularize_eps: opts.regularize_eps,
-    regularize_delta: opts.regularize_delta,
-  }
   let mut sum_lnz = 0
   for c in lnz {
     sum_lnz += c
@@ -330,6 +326,19 @@ fn QDLDLFactorisation::new(
     elim_buf,
     next_col,
   )
+  let (l_row_ptr, l_row_col) = qdldl_build_l_row_pattern(n, l.colptr, l.rowval)
+  let workspace : QDLDLWorkspace = {
+    l_row_ptr,
+    l_row_col,
+    next_col,
+    fwork,
+    triua: a,
+    ato_papt,
+    dsigns_f,
+    regularize_enable: opts.regularize_enable,
+    regularize_eps: opts.regularize_eps,
+    regularize_delta: opts.regularize_delta,
+  }
   if opts.logical {
     for i in 0..<l.nzval.length() {
       l.nzval[i] = 1.0
@@ -343,12 +352,10 @@ fn QDLDLFactorisation::new(
       l.colptr,
       l.rowval,
       l.nzval,
+      l_row_ptr,
+      l_row_col,
       d,
       dinv,
-      etree,
-      bwork,
-      y_idx,
-      elim_buf,
       next_col,
       fwork,
       dsigns_f,
@@ -480,12 +487,10 @@ fn QDLDLFactorisation::refactor(
     self.l.colptr,
     self.l.rowval,
     self.l.nzval,
+    ws.l_row_ptr,
+    ws.l_row_col,
     self.d,
     self.dinv,
-    ws.etree,
-    ws.bwork,
-    ws.y_idx,
-    ws.elim_buf,
     ws.next_col,
     ws.fwork,
     ws.dsigns_f,
