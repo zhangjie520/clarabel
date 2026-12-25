@@ -143,7 +143,11 @@ def main() -> int:
     tp_rows = verify_third_party_table_monotonicity(docs_text.get("THIRD_PARTY_BENCHMARKS.md", ""), errors)
 
     # 7. Private local path leak check across all tracked text files
-    leak_patterns = ("/Users/", "/home/toutie", "corp.kuaishou.com")
+    leak_regexes = (
+        re.compile(r"/Users/[A-Za-z0-9._-]+/"),
+        re.compile(r"/home/[A-Za-z0-9._-]+/"),
+        re.compile(r"C:\\Users\\[A-Za-z0-9._-]+\\"),
+    )
     for p in ROOT.rglob("*"):
         if not p.is_file():
             continue
@@ -160,9 +164,9 @@ def main() -> int:
             continue
         if rel == "scripts/check_docs_consistency.py":
             continue
-        for pat in leak_patterns:
-            if pat in content:
-                fail(f"Private path/domain leak '{pat}' detected in {rel}", errors)
+        for pat in leak_regexes:
+            if pat.search(content):
+                fail(f"Local machine path leak matching '{pat.pattern}' detected in {rel}", errors)
 
     if errors:
         print(f"[DOCS CONSISTENCY FAIL] {len(errors)} issue(s) found:", file=sys.stderr)
