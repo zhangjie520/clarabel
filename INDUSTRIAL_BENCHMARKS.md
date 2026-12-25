@@ -1,9 +1,9 @@
-# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.6.0`)
+# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.7.0`)
 
 > **Important Scope Distinction**: This report evaluates **66 deterministic synthetic problems** generated inside [`cmd/industrial_bench/main.mbt`](./cmd/industrial_bench/main.mbt) to stress-test scaling (up to `n = 2,000, m = 6,048`), all 7 cones, ill-conditioning, rank deficiency, and both `PrimalInfeasible` and `DualInfeasible` Farkas certificates.
-> **For unmodified third-party real-world standard files (36 Netlib LP / Maros-Mészáros QP / SDPLIB 1.2 files with SHA256 hashes, independent SciPy HiGHS checks, and raw unscaled residuals), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md).**
+> **For unmodified third-party real-world standard files (48 Netlib LP / Maros-Mészáros QP / SDPLIB 1.2 files audited by our standalone external NumPy/SciPy verifier), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md). For 3,000-case random differential fuzzing + 10,002 malformed parser mutations, see [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md).**
 
-This suite compares **`clarabel.mbt` `v0.6.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
+This suite compares **`clarabel.mbt` `v0.7.0`** (100% pure MoonBit, zero FFI, single-threaded `--target native --release`) against compiled upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs) (`clarabel==0.11.1`, single-threaded release build).
 
 For transparent numerical & scaling limits, see [`LIMITATIONS.md`](./LIMITATIONS.md); for multi-backend (`native`, `wasm`, `js`) timing breakdowns and Chordal SDP benchmarks, see [`BENCHMARKS.md`](./BENCHMARKS.md).
 
@@ -141,8 +141,8 @@ Out of 66 synthetic problems, **`63 / 66` (95.5%)** match Rust `Clarabel.rs v0.1
 | 54 | `sdp_maxcut_mobius8` | `E:SDP` | `(36, 44)` | `Solved` / `6` | `Solved` / `6` | `8.88e-16` | `PASS` | `0.263` | **`0.303`** | `1.15×` |
 | 55 | `sdp_maxcut_petersen10` | `E:SDP` | `(55, 65)` | `Solved` / `5` | `Solved` / `5` | `0.00e+00` | `PASS` | `0.437` | **`0.557`** | `1.28×` |
 | 56 | `sdp_maxcut_torus12` | `E:SDP` | `(78, 90)` | `Solved` / `6` | `Solved` / `6` | `1.78e-15` | `PASS` | `0.981` | **`1.339`** | `1.37×` |
-| 57 | `sdp_maxcut_ladder16` | `E:SDP` | `(136, 152)` | `Solved` / `6` | `Solved` / `6` | `5.33e-15` | `PASS` | `2.458` | **`4.687`** | `1.91×` |
-| 58 | `sdp_maxcut_ring20` | `E:SDP` | `(210, 230)` | `Solved` / `6` | `Solved` / `6` | `1.07e-14` | `PASS` | `4.692` | **`13.88`** | `2.96×` |
+| 57 | `sdp_maxcut_ladder16` | `E:SDP` | `(136, 152)` | `Solved` / `6` | `Solved` / `6` | `5.33e-15` | `PASS` | `2.458` | **`3.766`** | `1.53×` |
+| 58 | `sdp_maxcut_ring20` | `E:SDP` | `(210, 230)` | `Solved` / `6` | `Solved` / `6` | `1.07e-14` | `PASS` | `4.692` | **`10.69`** | `2.28×` |
 | 59 | `stress_illcond_qp_1e6` | `F:Stress` | `(30, 61)` | `Solved` / `16` | `Solved` / `16` | `2.66e-15` | `PASS` | `0.138` | **`0.170`** | `1.23×` |
 | 60 | `stress_illcond_qp_1e8` | `F:Stress` | `(20, 41)` | `Solved` / `21` | `Solved` / `21` | `1.33e-15` | `PASS` | `0.119` | **`0.158`** | `1.33×` |
 | 61 | `stress_illcond_qp_1e10` | `F:Stress` | `(20, 41)` | `Solved` / `25` | `Solved` / `25` | `2.22e-16` | `PASS` | `0.137` | **`0.185`** | `1.35×` |

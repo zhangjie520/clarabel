@@ -89,6 +89,31 @@ fn parse_csc_json(j : Json) -> CscMatrix raise SolverError {
   let colptr = json_to_int_array(json_get_required(m, "colptr"))
   let rowval = json_to_int_array(json_get_required(m, "rowval"))
   let nzval = json_to_double_array(json_get_required(m, "nzval"))
+  if nrows < 0 || ncols < 0 {
+    raise SolverError::JsonError("CSC dimensions must be non-negative")
+  }
+  if colptr.length() != ncols + 1 {
+    raise SolverError::JsonError("CSC colptr length must equal n + 1")
+  }
+  if rowval.length() != nzval.length() {
+    raise SolverError::JsonError("CSC rowval and nzval lengths must match")
+  }
+  if colptr[0] != 0 || colptr[ncols] != rowval.length() {
+    raise SolverError::JsonError("CSC colptr endpoints do not match nnz")
+  }
+  for c in 0..<ncols {
+    if colptr[c] > colptr[c + 1] {
+      raise SolverError::JsonError("CSC colptr must be non-decreasing")
+    }
+  }
+  for k in 0..<rowval.length() {
+    if rowval[k] < 0 || rowval[k] >= nrows {
+      raise SolverError::JsonError("CSC row index out of bounds")
+    }
+    if !nzval[k].is_finite() {
+      raise SolverError::JsonError("CSC nzval contains non-finite value")
+    }
+  }
   CscMatrix::new(nrows, ncols, colptr, rowval, nzval)
 }
 
