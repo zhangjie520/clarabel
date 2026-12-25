@@ -44,9 +44,9 @@ pub fn IterationTelemetry::from_info(info : DefaultInfo) -> IterationTelemetry {
 ///|
 /// Structured iteration telemetry collector attachable via `DefaultSolver` callback hooks,
 /// with optional composable early-termination predicate.
-pub struct TelemetryCollector {
-  priv records : Array[IterationTelemetry]
-  priv stop_predicate : ((DefaultInfo) -> Bool)?
+struct TelemetryCollector {
+  records : Array[IterationTelemetry]
+  stop_predicate : ((DefaultInfo) -> Bool)?
 }
 
 ///|
@@ -271,8 +271,8 @@ pub(all) struct ParametricBatchReport {
 /// High-frequency parametric solver that initializes the symbolic AMD ordering,
 /// QDLDL elimination tree, and KKT sparsity pattern once, then re-solves across
 /// arbitrary `(P, q, A, b)` updates via zero-reallocation in-place `update_data`.
-pub struct ParametricSolver {
-  priv inner : DefaultSolver
+struct ParametricSolver {
+  inner : DefaultSolver
 }
 
 ///|

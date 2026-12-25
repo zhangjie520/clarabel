@@ -140,9 +140,7 @@ pub(all) struct ConeMembershipReport {
   dual_feasible : Bool
 }
 
-pub struct CscBuilder {
-  // private fields
-}
+type CscBuilder
 pub fn CscBuilder::build(Self, drop_zeros? : Bool) -> CscMatrix raise SolverError
 pub fn CscBuilder::build_triu(Self, strict? : Bool, drop_zeros? : Bool) -> CscMatrix raise SolverError
 pub fn CscBuilder::ncols(Self) -> Int32
@@ -480,9 +478,7 @@ pub(all) struct ParametricPointResult {
   telemetry : Array[IterationTelemetry]
 }
 
-pub struct ParametricSolver {
-  // private fields
-}
+type ParametricSolver
 pub fn ParametricSolver::new(CscMatrix, ArrayView[Double], CscMatrix, ArrayView[Double], ArrayView[SupportedConeT], settings? : DefaultSettings) -> Self raise SolverError
 pub fn ParametricSolver::solve_batch(Self, ArrayView[ParametricUpdate], collect_telemetry? : Bool) -> ParametricBatchReport raise DataUpdateError
 pub fn ParametricSolver::solve_one(Self, ParametricUpdate, collect_telemetry? : Bool) -> ParametricPointResult raise DataUpdateError
@@ -519,9 +515,7 @@ pub(all) enum PrimalOrDualCone {
   DualCone
 }
 
-pub struct ProblemBuilder {
-  // private fields
-}
+type ProblemBuilder
 pub fn ProblemBuilder::add_box_bounds(Self, Int32, Double?, Double?) -> Unit raise SolverError
 pub fn ProblemBuilder::add_cone_block(Self, ArrayView[Array[(Int32, Double)]], ArrayView[Double], SupportedConeT) -> Unit raise SolverError
 pub fn ProblemBuilder::add_eq_constraint(Self, ArrayView[(Int32, Double)], Double) -> Unit raise SolverError
@@ -595,9 +589,7 @@ pub fn SupportedConeT::nvars(Self) -> Int32
 pub fn SupportedConeT::to_string(Self) -> String
 pub impl Show for SupportedConeT
 
-pub struct TelemetryCollector {
-  // private fields
-}
+type TelemetryCollector
 pub fn TelemetryCollector::attach(Self, DefaultSolver) -> Unit
 pub fn TelemetryCollector::clear(Self) -> Unit
 pub fn TelemetryCollector::count(Self) -> Int32

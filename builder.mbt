@@ -3,12 +3,12 @@
 /// and comprehensive pre-solve problem validator.
 
 ///|
-pub struct CscBuilder {
-  priv m : Int32
-  priv n : Int32
-  priv rows : Array[Int32]
-  priv cols : Array[Int32]
-  priv vals : Array[Double]
+struct CscBuilder {
+  m : Int32
+  n : Int32
+  rows : Array[Int32]
+  cols : Array[Int32]
+  vals : Array[Double]
 }
 
 ///|
@@ -594,15 +594,15 @@ pub fn validate_problem(
 ///|
 /// High-level incremental conic problem builder that keeps `P`, `q`, `A`, `b`, and `cones`
 /// synchronized by construction.
-pub struct ProblemBuilder {
-  priv n : Int32
-  priv p_builder : CscBuilder
-  priv q : Array[Double]
-  priv a_rows : Array[Int32]
-  priv a_cols : Array[Int32]
-  priv a_vals : Array[Double]
-  priv b : Array[Double]
-  priv cones : Array[SupportedConeT]
+struct ProblemBuilder {
+  n : Int32
+  p_builder : CscBuilder
+  q : Array[Double]
+  a_rows : Array[Int32]
+  a_cols : Array[Int32]
+  a_vals : Array[Double]
+  b : Array[Double]
+  cones : Array[SupportedConeT]
 }
 
 ///|
