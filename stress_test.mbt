@@ -603,3 +603,28 @@ test "stress_sdp_8x8_mobius_ladder_max_cut" {
   assert_true(res.rounded_cut_value <= res.sdp_upper_bound + 1.0e-6)
   assert_true(res.rounded_cut_value >= 0.878 * res.sdp_upper_bound)
 }
+
+///|
+test "json_io_malformed_csc_rejected_without_panic" {
+  // Regression test for real abort() bug caught by 10,002-case malformed input fuzzer:
+  // corrupted CSC dimensions, colptr length/endpoints/monotonicity, or out-of-bounds rowval
+  // must raise SolverError::JsonError cleanly instead of aborting in CscMatrix::new.
+  let malformed_jsons : Array[String] = [
+    "{\"P\":{\"m\":-1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"q\":[0],\"A\":{\"m\":1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+    "{\"P\":{\"m\":1,\"n\":1,\"colptr\":[0],\"rowval\":[],\"nzval\":[]},\"q\":[0],\"A\":{\"m\":1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+    "{\"P\":{\"m\":1,\"n\":1,\"colptr\":[0,1],\"rowval\":[0],\"nzval\":[]},\"q\":[0],\"A\":{\"m\":1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+    "{\"P\":{\"m\":1,\"n\":1,\"colptr\":[1,1],\"rowval\":[],\"nzval\":[]},\"q\":[0],\"A\":{\"m\":1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+    "{\"P\":{\"m\":2,\"n\":2,\"colptr\":[0,2,1],\"rowval\":[0],\"nzval\":[1.0]},\"q\":[0,0],\"A\":{\"m\":1,\"n\":2,\"colptr\":[0,0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+    "{\"P\":{\"m\":1,\"n\":1,\"colptr\":[0,1],\"rowval\":[5],\"nzval\":[1.0]},\"q\":[0],\"A\":{\"m\":1,\"n\":1,\"colptr\":[0,0],\"rowval\":[],\"nzval\":[]},\"b\":[0],\"cones\":[{\"NonnegativeConeT\":1}]}",
+  ]
+  for raw in malformed_jsons {
+    let mut caught = false
+    try {
+      let _ = @clarabel.DefaultSolver::from_json_str(raw)
+    } catch {
+      @clarabel.SolverError::JsonError(_) => caught = true
+      _ => ()
+    }
+    assert_true(caught)
+  }
+}
