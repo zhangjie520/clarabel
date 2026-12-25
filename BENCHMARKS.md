@@ -1,8 +1,8 @@
-# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v0.9.0`)
+# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v0.9.1`)
 
-This report documents **accuracy**, **WebAssembly portability**, **real Chromium end-to-end latency**, and **native/Wasm/JS kernel runtime** for **`clarabel.mbt` `v0.9.0`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, `wasm`, and `wasm-gc` with `--release`) against upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
+This report documents **accuracy**, **WebAssembly portability**, **real Chromium end-to-end latency**, and **native/Wasm/JS kernel runtime** for **`clarabel.mbt` `v0.9.1`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, `wasm`, and `wasm-gc` with `--release`) against upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
 
-> **Looking for the `GenPowerCone` 5-way causal ablation (`A→E`), frozen 300-case out-of-distribution Held-Out (`286/300` vs Rust BestFixed `259/300`), and 4 real-data apps (`4/4` `PASS`)?** See [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md).
+> **Looking for the timestamped pre-registered Blind 100 (`seed=20270601`, `88/90 = 97.8%` vs Rust BestFixed `59/90 = 65.6%`, $p = 2.98\times 10^{-8}$)?** See [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md) and [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md).
 > **Looking for 60 unmodified real-world third-party standard files (48 Core + 12 Hard / Large Stress files with Raw + Clarabel + DIMACS 2-norm)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) (**`42/48` Core `KKT_PASS`** vs Rust Best-of-Config `44/48`, **`1.36×` Cold / `1.30×` Warm `n=20`** + **`9/12` Hard Stress `PASS`**).
 > **Looking for large-scale synthetic stress tests (up to `n = 2,000 / m = 6,048`) or honest scaling limits?** See [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) and [**`LIMITATIONS.md`**](./LIMITATIONS.md).
 
@@ -14,7 +14,7 @@ This report documents **accuracy**, **WebAssembly portability**, **real Chromium
 - **MoonBit Toolchain**: `moon 0.1.20261207` (`moonc v1.0.0-rc2`; CI verified across Linux, macOS, and Windows on all 4 targets: `wasm`, `wasm-gc`, `js`, `native`).
 - **Upstream Baseline**: `Clarabel.rs v0.11.1` (`clarabel==0.11.1` release wheel, single-threaded QDLDL).
 - **Explicitly Separated Timing Regimes**:
-  1. **Browser End-to-End (`n = 20`, p50 / p95)**: Real headless Chromium loading `clarabel_demo.wasm` (`511.5 KB` raw / `226.9 KB` gzip / `176.5 KB` Brotli; **cold TTI `578.9 ms`**, **Wasm instantiate `1.90 ms`**), measuring full `parse + solve + KKT certify` round-trip.
+  1. **Browser End-to-End (`n = 20`, p50 / p95)**: Real headless Chromium loading `clarabel_demo.wasm` (`513.4 KB` raw / `227.8 KB` gzip / `177.2 KB` Brotli; **cold TTI `578.9 ms`**, **Wasm instantiate `1.90 ms`**), measuring full `parse + solve + KKT certify` round-trip.
   2. **Cold Setup + Solve**: Full problem setup + AMD/QDLDL symbolic factorization + IPM solve (`THIRD_PARTY_BENCHMARKS.md`, `n = 5`).
   3. **Warm Re-Solve**: Repeated solve after symbolic setup (`n = 20` on real third-party files; `moon bench --release` 10 batches on micro-kernels).
 
@@ -22,25 +22,25 @@ This report documents **accuracy**, **WebAssembly portability**, **real Chromium
 
 ## 2. Four-Column WebAssembly Portability & Browser End-to-End Table (`n = 20`, Single-Threaded)
 
-Five representative conic problems spanning **LP, QP, SOCP, SDP, and GenPowerCone** evaluated across pure MoonBit Wasm (`wasm` browser binary + `wasm-gc` target verification), upstream Rust `Clarabel.rs v0.11.1 → wasm32-unknown-unknown`, Rust Native (`n = 20`, 1-thread BLAS/Rayon), and **Real Chromium Browser End-to-End (`n = 20`, parse + solve + KKT certify)**:
+> **Equal-Footing Portability Scope**: The two Wasm builds below do **not** contain identical feature sets: `clarabel.mbt`'s `513.4 KB` raw (`227.8 KB` gz / `177.2 KB` Br) binary ships **all 7 cones + pure-MoonBit SDP/Chordal + MPS/QPS/SDPA/JSON parsers + browser workbench**, whereas Rust's `713.1 KB` raw (`189.4 KB` gz) build is a **minimal 1-QP stub without SDP or parsers** (note Rust's gzipped stub is smaller at `189.4 KB` vs `227.8 KB`). We therefore do **not** claim smaller gzip transfer size; the concrete portability advantage is delivering **all 7 cones including pure-MoonBit SDP offline in the browser with zero external C/Fortran BLAS/LAPACK cross-compilation toolchain**.
 
 | Representative Problem (Cone) | `clarabel.mbt` Wasm / `wasm-gc` Portability | Rust `Clarabel.rs v0.11.1 → wasm32-unknown-unknown` *(CI Run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752))* | Rust Native 1-Thread (`n = 20`, p50 / p95) | Real Chromium Browser E2E (`n = 20`, p50 / p95, Parse+Solve+Certify) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Netlib `afiro`** *(LP, `32×59`)* | Single **`511.5 KB`** raw (`226.9 KB` gz / **`176.5 KB` Br**) all-7-cone Wasm; `wasm-gc` verified | Compiles without `sdp` (`opt-level="s", lto=true`): **`713.1 KB` raw / `189.4 KB` gz** *(minimal 1-QP stub, no parsers/SDP)* | `Solved (8 it)` · `0.13 / 0.15 ms` | **`Solved (8 it)` · CERTIFIED · `0.70 / 1.00 ms`** |
-| **Maros-Mészáros `QAFIRO`** *(QP, `32×59`)* | Same `511.5 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz; no MPS/QPS parser) | `Solved (14 it)` · `0.18 / 0.18 ms` | **`Solved (14 it)` · CERTIFIED · `0.80 / 0.90 ms`** |
-| **Markowitz Portfolio** *(SOCP, `5` assets)* | Same `511.5 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz) | *(Native QP/SOCP micro-bench: `0.04 ms`)* | **`Solved (11 it)` · CERTIFIED · `1.80 / 1.90 ms`** |
-| **SDPLIB `control1`** *(SDP, `10×10 + 5×5`)* | Same `511.5 KB` Wasm (pure-MoonBit Jacobi/SVD/Chordal); `wasm-gc` verified | **Fails (`exit 101`) with `features = ["sdp"]`**: `lapack-sys v0.14.0` `error[E0432]: unresolved imports libc::c_char, libc::c_int, libc::size_t` *(requires external C/Fortran cross-toolchain)* | `Solved* (26 it, chordal=false)` · `3.38 / 3.50 ms` | **`Solved (26 it)` · CERTIFIED · `7.40 / 7.80 ms`** |
-| **Hard `gp500_112`** *(GenPow, `d1=10, d2=14`)* | Same `511.5 KB` Wasm (`Norm+PD+3rd` live-toggleable); `wasm-gc` verified | Compiles without `sdp`, but upstream `v0.11.1` lacks `GenPowerCone` PD scaling & 3rd-order correction | `InsufficientProgress (128 it)` · **`FAIL`** · `2.97 / 3.06 ms` | **`Solved (16 it)` · CERTIFIED · `2.10 / 2.20 ms`** |
+| **Netlib `afiro`** *(LP, `32×59`)* | Single **`513.4 KB`** raw (`227.8 KB` gz / `177.2 KB` Br) all-7-cone Wasm; `wasm-gc` verified | Compiles without `sdp` (`opt-level="s", lto=true`): `713.1 KB` raw / `189.4 KB` gz *(minimal 1-QP stub, no parsers/SDP)* | `Solved (8 it)` · `0.13 / 0.15 ms` | **`Solved (8 it)` · CERTIFIED · `0.70 / 1.00 ms`** |
+| **Maros-Mészáros `QAFIRO`** *(QP, `32×59`)* | Same `513.4 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz; no MPS/QPS parser) | `Solved (14 it)` · `0.18 / 0.18 ms` | **`Solved (14 it)` · CERTIFIED · `0.80 / 0.90 ms`** |
+| **Markowitz Portfolio** *(SOCP, `5` assets)* | Same `513.4 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz) | *(Native QP/SOCP micro-bench: `0.04 ms`)* | **`Solved (11 it)` · CERTIFIED · `1.80 / 1.90 ms`** |
+| **SDPLIB `control1`** *(SDP, `10×10 + 5×5`)* | Same `513.4 KB` Wasm (pure-MoonBit Jacobi/SVD/Chordal); `wasm-gc` verified | **Fails (`exit 101`) with `features = ["sdp"]` in this build config**: `lapack-sys v0.14.0` `error[E0432]: unresolved imports libc::c_char, libc::c_int, libc::size_t` *(requires external C/Fortran cross-toolchain)* | `Solved* (26 it, chordal=false)` · `3.38 / 3.50 ms` | **`Solved (26 it)` · CERTIFIED · `7.40 / 7.80 ms`** |
+| **Hard `gp500_112`** *(GenPow, `d1=10, d2=14`)* | Same `513.4 KB` Wasm (`Norm+PD+3rd` live-toggleable); `wasm-gc` verified | Compiles without `sdp`, but upstream `v0.11.1` lacks `GenPowerCone` PD scaling & 3rd-order correction | `InsufficientProgress (128 it)` · **`FAIL`** · `2.97 / 3.06 ms` | **`Solved (16 it)` · CERTIFIED · `2.10 / 2.20 ms`** |
 
 > **Reproducible Browser & Rust Wasm32 Evidence**:
-> - Browser measurements come from headless Chromium (`1280×800` & `390×844`, `0` console/page errors, cold TTI `578.9 ms`, `WebAssembly.instantiate` `1.90 ms`, `clarabel_demo.wasm = 523,824` bytes = `511.5 KB` raw / `226.9 KB` gzip / `176.5 KB` Brotli).
-> - Upstream Rust `wasm32-unknown-unknown` measurements were executed on GitHub Actions `ubuntu-latest` via [`.github/workflows/rust_wasm32_probe.yml`](./.github/workflows/rust_wasm32_probe.yml) (run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752)): default features (no `sdp`, single-QP `cdylib` with `opt-level="s", lto=true`) produced `730,177` bytes (`713.1 KB` raw / `189.4 KB` gzip); enabling `features = ["sdp"]` exited with code `101` inside `lapack-sys-0.14.0/src/lib.rs:13` (`error[E0432]: unresolved imports libc::c_char, libc::c_int, libc::size_t`).
+> - Browser measurements come from headless Chromium (`1280×800` & `390×844`, `0` console/page errors, cold TTI `578.9 ms`, `WebAssembly.instantiate` `1.90 ms`, `clarabel_demo.wasm = 525,705` bytes = `513.4 KB` raw / `227.8 KB` gzip / `177.2 KB` Brotli). Note that Chromium E2E and Rust Native execute in different runtimes and are shown for deployment context rather than same-runtime speed comparison.
+> - Upstream Rust `wasm32-unknown-unknown` measurements were executed on GitHub Actions `ubuntu-latest` via [`.github/workflows/rust_wasm32_probe.yml`](./.github/workflows/rust_wasm32_probe.yml) (run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752)).
 
 ---
 
 ## 3. Accuracy & Iteration Parity vs Upstream `Clarabel.rs v0.11.1` (20 / 20 Cases)
 
-Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`)** inside `oracle_golden_test.mbt` and audited by `verify_solution` (unscaled primal/dual KKT residuals, duality gap, complementarity, and strict primal/dual membership across every cone).
+Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) × 4 backends (`wasm`, `wasm-gc`, `js`, `native`)** inside `oracle_golden_test.mbt` and audited by `verify_solution`.
 
 | # | Benchmark Problem | Conic Class | Size `(n, m)` | `Clarabel.rs` Iters | `clarabel.mbt` Iters | `Clarabel.rs v0.11.1` Objective | Objective Parity `\|Δobj\|` | KKT Audit |
 | :-: | :--- | :--- | :---: | :---: | :---: | ---: | :---: | :---: |
@@ -69,8 +69,6 @@ Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) �
 
 ## 4. Micro-Kernel Performance (`clarabel.mbt` Native / Wasm / JS vs `Clarabel.rs v0.11.1`)
 
-All timings report mean ± σ from `moon bench --release` (10 batches) and Python `perf_counter` around Rust `clarabel==0.11.1` (30–300 runs after warmup).
-
 | Benchmark Problem | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt` **Native** (`--release`) | Native / Rust | `clarabel.mbt` **Wasm** (`--release`) | `clarabel.mbt` **JS** (`--release`) |
 | :--- | ---: | ---: | :---: | ---: | ---: |
 | `bench_sparse_lp_n200` | `1.05 ms ± 35.6 µs` | **`1.08 ms ± 7.09 µs`** | **1.03×** | `2.58 ms ± 9.51 µs` | `3.10 ms ± 41.6 µs` |
@@ -98,15 +96,15 @@ All timings report mean ± σ from `moon bench --release` (10 batches) and Pytho
 
 ---
 
-## 5. Five-Pass Hot-Kernel Optimization Summary (`v0.1.0` → `v0.9.0`)
+## 5. Five-Pass Hot-Kernel Optimization Summary (`v0.1.0` → `v0.9.1`)
 
 - **Pass 1 (`v0.1.0`)**: Split symbolic/numeric QDLDL (`qdldl_factor_numeric`), register-accumulated `CscMatrix::symv`, direct KKT regularization on `triua.nzval`, specialized 4-way `DenseMat::mul`.
 - **Pass 2 (`v0.2.0`)**: Zero-allocation 3D Exp/Power cones (`DenseSym3` in-place + unboxed tuple gradients), pre-allocated `DenseSVD` & stride-1 `DenseCholesky`, fused 1-pass `NonnegativeCone::combined_ds_shift`, `QDLDLFactorisation::solve_into`.
 - **Pass 3 (`v0.3.0`)**: Precomputed `GenPowerCone` constants & closure-free Newton (`+16.5%` Native, `+19.1%` Wasm on `bench_genpowercone_pnorm_8`).
 - **Pass 4 (`v0.4.0`–`v0.6.0`)**: Zero-traversal CSR QDLDL (`qdldl_build_l_row_pattern`), identity-factor cache for parametric solves, non-expansive chordal gate (`chordal.mbt`).
-- **Pass 5 (`v0.7.0`–`v0.9.0`)**: Contiguous supernode tail SAXPY in `qdldl.mbt` (`-21%` to `-29%` on dense/high-treewidth SDPs), zero-allocation sparse Rank-(3,3) Dahl-Andersen Primal-Dual + $O(d)$ 3rd-order `GenPowerCone` (`-41.6%` total wall-clock across the 500-case hard `GenPowerCone` suite vs `A_orig_dual_only`).
+- **Pass 5 (`v0.7.0`–`v0.9.1`)**: Contiguous supernode tail SAXPY in `qdldl.mbt` (`-21%` to `-29%` on dense/high-treewidth SDPs), zero-allocation sparse Rank-(3,3) Dahl-Andersen Primal-Dual + $O(d)$ 3rd-order `GenPowerCone` (exact 500-case wall-clock reductions: **`A → E = -41.6%`**, **`B → E = -32.3%`**, **`C → E = -29.7%`**).
 
-| Benchmark Problem | Native (`v0.1.0`) | Native (`v0.9.0`) | Total Native Speedup | Wasm (`v0.1.0`) | Wasm (`v0.9.0`) | Total Wasm Speedup |
+| Benchmark Problem | Native (`v0.1.0`) | Native (`v0.9.1`) | Total Native Speedup | Wasm (`v0.1.0`) | Wasm (`v0.9.1`) | Total Wasm Speedup |
 | :--- | ---: | ---: | :---: | ---: | ---: | :---: |
 | `bench_sparse_lp_n200` | `1.50 ms` | **`1.08 ms`** | **1.39× (+38.9%)** | `4.16 ms` | **`2.58 ms`** | **1.61× (+61.2%)** |
 | `bench_qp_3x3_full_solve` | `29.32 µs` | **`24.09 µs`** | **1.22× (+21.7%)** | `97.91 µs` | **`71.05 µs`** | **1.38× (+37.8%)** |

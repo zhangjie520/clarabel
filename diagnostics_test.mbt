@@ -446,4 +446,81 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
     )
     assert_true(cert_ok.is_certified)
   }
+
+  // Data-scale Farkas attacks (v0.9.1 hardening):
+  // 1) Feasible 1D LP: 0*x + s = 1e8, s >= 0; fake ray z = -1e-8 gives delta = -b^T z = 1.0,
+  //    so z_hat == -1e-8 slips past unit-margin check alone, but ray-relative d(z, R+)/||z||_inf = 1.0 rejects it!
+  let fake_bigb = @clarabel.DefaultSolution::new(1, 1)
+  fake_bigb.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_bigb.z[0] = -1.0e-8
+  let cert_bigb = @clarabel.verify_solution(
+    p,
+    q[:],
+    a,
+    [1.0e8][:],
+    cones[:],
+    fake_bigb,
+  )
+  assert_false(cert_bigb.is_certified)
+
+  // 2) Feasible 1D equality LP: 1*x + s = 1e8, s in {0}; fake ray z = -1e-8 gives delta = 1.0,
+  //    dual cone is R (0 violation), ||A^T z_hat|| = 1e-8 <= 1e-6, but ||A^T z|| / (||A||_max ||z||) = 1.0 rejects it!
+  let a_one = @clarabel.CscMatrix::new(1, 1, [0, 1], [0], [1.0])
+  let fake_eq_bigb = @clarabel.DefaultSolution::new(1, 1)
+  fake_eq_bigb.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_eq_bigb.z[0] = -1.0e-8
+  let cert_eq_bigb = @clarabel.verify_solution(
+    p,
+    q[:],
+    a_one,
+    [1.0e8][:],
+    [@clarabel.ZeroConeT(1)][:],
+    fake_eq_bigb,
+  )
+  assert_false(cert_eq_bigb.is_certified)
+
+  // 3) Data-scale DualInfeasible attack on bounded LP: min 1e8 x s.t. x >= 0; fake ray x=-1e-8, s=-1e-8
+  let fake_di_bigq = @clarabel.DefaultSolution::new(1, 1)
+  fake_di_bigq.status = @clarabel.SolverStatus::DualInfeasible
+  fake_di_bigq.x[0] = -1.0e-8
+  fake_di_bigq.s[0] = -1.0e-8
+  let cert_di_bigq = @clarabel.verify_solution(
+    p,
+    [1.0e8][:],
+    a_ge,
+    [0.0][:],
+    cones[:],
+    fake_di_bigq,
+  )
+  assert_false(cert_di_bigq.is_certified)
+
+  // 4) Data-scale DualInfeasible attack on strongly convex QP: min 0.5 x^2 + 1e8 x; fake ray x=-1e-8
+  let p_one = @clarabel.CscMatrix::new(1, 1, [0, 1], [0], [1.0])
+  let a_empty = @clarabel.CscMatrix::zeros(0, 1)
+  let fake_di_qp = @clarabel.DefaultSolution::new(1, 0)
+  fake_di_qp.status = @clarabel.SolverStatus::DualInfeasible
+  fake_di_qp.x[0] = -1.0e-8
+  let cert_di_qp = @clarabel.verify_solution(
+    p_one,
+    [1.0e8][:],
+    a_empty,
+    [][:],
+    [][:],
+    fake_di_qp,
+  )
+  assert_false(cert_di_qp.is_certified)
+
+  // 5) Genuine large-b PrimalInfeasible LP: 0*x + s = -1e8, s >= 0 with valid ray z = 1e-8 MUST PASS
+  let ok_bigb = @clarabel.DefaultSolution::new(1, 1)
+  ok_bigb.status = @clarabel.SolverStatus::PrimalInfeasible
+  ok_bigb.z[0] = 1.0e-8
+  let cert_ok_bigb = @clarabel.verify_solution(
+    p,
+    q[:],
+    a,
+    [-1.0e8][:],
+    cones[:],
+    ok_bigb,
+  )
+  assert_true(cert_ok_bigb.is_certified)
 }

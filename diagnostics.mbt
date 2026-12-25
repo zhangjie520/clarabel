@@ -396,12 +396,32 @@ pub fn verify_solution(
     row_ptr += nv
   }
 
-  // Handle infeasibility statuses via scale-normalized Farkas certificate checks.
-  // Normalizing by delta = -b^T z (or -q^T x) prevents tiny-scale fake certificates
-  // (e.g. z = -1e-8 on a feasible LP) from slipping under an unscaled cone tolerance.
+  // Handle infeasibility statuses via dual-check Farkas numerical verification:
+  // (1) Unit-negative-margin normalization z_hat = z / (-b^T z) (or (x_hat, s_hat) / (-q^T x))
+  //     blocks tiny-ray attacks when ||b|| = O(1).
+  // (2) Ray-relative scale checks (d(z, K*) / ||z||_inf <= tol and
+  //     ||A^T z||_inf / (||A||_max * ||z||_inf) <= tol) block data-scale attacks such as
+  //     A=[0], b=[1e8], K=R+, z=-1e-8 and A=[1], b=[1e8], K={0}, z=-1e-8.
+  // Note: finite-precision numerical verification (NUMERICALLY_VERIFIED), not an
+  // unconditional exact-arithmetic formal proof.
+  let mut a_max_abs = 0.0
+  for v in a.nzval {
+    let av = v.abs()
+    if av > a_max_abs {
+      a_max_abs = av
+    }
+  }
+  let mut p_max_abs = 0.0
+  for v in p_triu.nzval {
+    let pv = v.abs()
+    if pv > p_max_abs {
+      p_max_abs = pv
+    }
+  }
   match sol.status {
     PrimalInfeasible | AlmostPrimalInfeasible => {
-      // Certificate: z_hat = z / (-b^T z) satisfies b^T z_hat == -1, A^T z_hat == 0, z_hat in K*
+      // Certificate: z_hat = z / (-b^T z) satisfies b^T z_hat == -1, A^T z_hat == 0, z_hat in K*,
+      // AND ray-relative residuals d(z, K*)/||z||_inf <= tol, ||A^T z||_inf/(||A||_max ||z||_inf) <= tol.
       let mut bz = 0.0
       for i in 0..<m {
         if !(eliminated[i] && sol.z[i] == 0.0) {
@@ -409,8 +429,11 @@ pub fn verify_solution(
         }
       }
       let delta = -bz
+      let z_inf_raw = vec_norm_inf(sol.z[:])
       let can_norm = delta.is_finite() &&
         delta >= 1.0e-300 &&
+        z_inf_raw.is_finite() &&
+        z_inf_raw >= 1.0e-300 &&
         vec_all_finite(sol.z[:])
       if !can_norm {
         return {
@@ -454,7 +477,15 @@ pub fn verify_solution(
       }
       let atz_hat = Array::make(n, 0.0)
       a.gemv_t(atz_hat, z_hat[:], 1.0, 0.0)
-      let infeas_res = vec_norm_inf(atz_hat[:])
+      let infeas_res_hat = vec_norm_inf(atz_hat[:])
+      let atz_raw = Array::make(n, 0.0)
+      a.gemv_t(atz_raw, sol.z[:], 1.0, 0.0)
+      let atz_raw_inf = vec_norm_inf(atz_raw[:])
+      let atz_ray_rel = if a_max_abs > 0.0 {
+        atz_raw_inf / @cmp.maximum(1.0e-300, a_max_abs * z_inf_raw)
+      } else {
+        0.0
+      }
       let mut max_d_viol_hat = 0.0
       let mut rptr = 0
       for cone in cones {
@@ -465,10 +496,13 @@ pub fn verify_solution(
         }
         rptr += nv
       }
+      let cone_d_ray_rel = max_d_viol / @cmp.maximum(1.0e-300, z_inf_raw)
+      let infeas_res = @cmp.maximum(infeas_res_hat, atz_ray_rel)
+      let worst_cone_d = @cmp.maximum(max_d_viol_hat, cone_d_ray_rel)
       let certified = infeas_res.is_finite() &&
-        max_d_viol_hat.is_finite() &&
+        worst_cone_d.is_finite() &&
         infeas_res <= tol &&
-        max_d_viol_hat <= tol
+        worst_cone_d <= tol
       return {
         status: sol.status,
         primal_obj: @double.not_a_number,
@@ -481,19 +515,24 @@ pub fn verify_solution(
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
         max_primal_cone_violation: 0.0,
-        max_dual_cone_violation: max_d_viol_hat,
-        infeasibility_residual: infeas_res,
+        max_dual_cone_violation: worst_cone_d,
+        infeasibility_residual: @cmp.maximum(infeas_res, worst_cone_d),
         cone_reports,
         is_certified: certified,
       }
     }
     DualInfeasible | AlmostDualInfeasible => {
       // Certificate: (x_hat, s_hat) = (x, s) / (-q^T x) satisfies
-      // q^T x_hat == -1, P x_hat == 0, A x_hat + s_hat == 0, s_hat in K
+      // q^T x_hat == -1, P x_hat == 0, A x_hat + s_hat == 0, s_hat in K,
+      // AND ray-relative residuals for P x, A x + s, and d(s, K).
       let qx = vec_dot(q, sol.x[:])
       let delta = -qx
+      let x_inf_raw = vec_norm_inf(sol.x[:])
+      let s_inf_raw = vec_norm_inf(sol.s[:])
       let can_norm = delta.is_finite() &&
         delta >= 1.0e-300 &&
+        x_inf_raw.is_finite() &&
+        x_inf_raw >= 1.0e-300 &&
         vec_all_finite(sol.x[:]) &&
         vec_all_finite(sol.s[:])
       if !can_norm {
@@ -551,7 +590,40 @@ pub fn verify_solution(
         }
       }
       let px_inf = vec_norm_inf(px_hat[:])
-      let infeas_res = @cmp.maximum(px_inf, ax_s_inf)
+      // Ray-relative checks on unnormalized (x, s)
+      let px_raw = Array::make(n, 0.0)
+      p_triu.symv(px_raw, sol.x[:], 1.0, 0.0)
+      let px_ray_rel = if p_max_abs > 0.0 {
+        vec_norm_inf(px_raw[:]) / @cmp.maximum(1.0e-300, p_max_abs * x_inf_raw)
+      } else {
+        0.0
+      }
+      let ax_raw = Array::make(m, 0.0)
+      a.gemv(ax_raw, sol.x[:], 1.0, 0.0)
+      let mut axs_raw_inf = 0.0
+      for i in 0..<m {
+        if !eliminated[i] {
+          let r = (ax_raw[i] + sol.s[i]).abs()
+          if r > axs_raw_inf {
+            axs_raw_inf = r
+          }
+        }
+      }
+      let ax_scale = @cmp.maximum(a_max_abs * x_inf_raw, s_inf_raw)
+      let axs_ray_rel = if ax_scale > 0.0 {
+        axs_raw_inf / @cmp.maximum(1.0e-300, ax_scale)
+      } else {
+        0.0
+      }
+      let cone_p_ray_rel = if s_inf_raw > 0.0 {
+        max_p_viol / @cmp.maximum(1.0e-300, s_inf_raw)
+      } else {
+        max_p_viol
+      }
+      let infeas_res = @cmp.maximum(
+        @cmp.maximum(px_inf, ax_s_inf),
+        @cmp.maximum(px_ray_rel, axs_ray_rel),
+      )
       let mut max_p_viol_hat = 0.0
       let mut rptr = 0
       for cone in cones {
@@ -562,24 +634,25 @@ pub fn verify_solution(
         }
         rptr += nv
       }
+      let worst_cone_p = @cmp.maximum(max_p_viol_hat, cone_p_ray_rel)
       let certified = infeas_res.is_finite() &&
-        max_p_viol_hat.is_finite() &&
+        worst_cone_p.is_finite() &&
         infeas_res <= tol &&
-        max_p_viol_hat <= tol
+        worst_cone_p <= tol
       return {
         status: sol.status,
         primal_obj: @double.not_a_number,
         dual_obj: @double.not_a_number,
-        primal_residual_inf: ax_s_inf,
-        dual_residual_inf: px_inf,
+        primal_residual_inf: @cmp.maximum(ax_s_inf, axs_ray_rel),
+        dual_residual_inf: @cmp.maximum(px_inf, px_ray_rel),
         primal_residual_rel: infeas_res,
         dual_residual_rel: infeas_res,
         complementarity_abs: 0.0,
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
-        max_primal_cone_violation: max_p_viol_hat,
+        max_primal_cone_violation: worst_cone_p,
         max_dual_cone_violation: 0.0,
-        infeasibility_residual: infeas_res,
+        infeasibility_residual: @cmp.maximum(infeas_res, worst_cone_p),
         cone_reports,
         is_certified: certified,
       }
