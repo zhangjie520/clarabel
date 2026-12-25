@@ -33,6 +33,7 @@ pub fn get_infinity() -> Double {
 }
 
 ///|
+/// Terminal or intermediate solve status returned in `DefaultSolution::status`.
 #derive(Eq, Debug)
 pub(all) enum SolverStatus {
   Unsolved
@@ -151,6 +152,9 @@ pub fn MatrixShape::t(self : MatrixShape) -> MatrixShape {
 }
 
 ///|
+/// Convex cone specification for each block of the slack vector `s` in `A x + s = b, s in K`.
+/// Supports all 7 Clarabel conic families: `ZeroConeT`, `NonnegativeConeT`,
+/// `SecondOrderConeT`, `ExponentialConeT`, `PowerConeT`, `GenPowerConeT`, and `PSDTriangleConeT`.
 #derive(Eq, Debug)
 pub(all) enum SupportedConeT {
   ZeroConeT(Int32)
@@ -183,6 +187,8 @@ pub fn SupportedConeT::to_string(self : SupportedConeT) -> String {
 }
 
 ///|
+/// Return the flat vector dimension consumed by this cone in `A` and `b`.
+/// For `PSDTriangleConeT(d)`, returns the scaled upper-triangular dimension `d * (d + 1) / 2`.
 pub fn SupportedConeT::nvars(self : SupportedConeT) -> Int32 {
   match self {
     ZeroConeT(dim) => dim
@@ -196,6 +202,7 @@ pub fn SupportedConeT::nvars(self : SupportedConeT) -> Int32 {
 }
 
 ///|
+/// Errors raised during problem construction, input validation, settings validation, or JSON I/O.
 #derive(Eq, Debug)
 pub suberror SolverError {
   BadInputData(String)
@@ -228,6 +235,8 @@ pub suberror SparseFormatError {
 }
 
 ///|
+/// Errors raised when an in-place parametric update (`update_P`, `update_A`, `update_q`, `update_b`)
+/// cannot preserve the compiled KKT sparsity pattern (e.g. when presolve or chordal decomposition is active).
 #derive(Eq, Debug)
 pub suberror DataUpdateError {
   PresolveIsActive
@@ -247,6 +256,8 @@ pub suberror QDLDLError {
 }
 
 ///|
+/// Solver tolerances, equilibration, regularization, presolve, and chordal SDP decomposition settings.
+/// Mirrors upstream `Clarabel.rs v0.11.1` `DefaultSettings`.
 #derive(Eq, Debug)
 pub(all) struct DefaultSettings {
   mut max_iter : Int32
@@ -294,6 +305,7 @@ pub(all) struct DefaultSettings {
 }
 
 ///|
+/// Construct the default solver settings matching upstream `Clarabel.rs v0.11.1`.
 pub fn DefaultSettings::default() -> DefaultSettings {
   {
     max_iter: 200,
@@ -498,6 +510,7 @@ pub(all) struct ChordalSummary {
 }
 
 ///|
+/// Per-iteration solver telemetry snapshot exposed to termination callbacks and `TelemetryCollector`.
 #derive(Debug)
 pub(all) struct DefaultInfo {
   mut mu : Double
@@ -559,6 +572,7 @@ pub fn DefaultInfo::new() -> DefaultInfo {
 }
 
 ///|
+/// Unscaled primal (`x`), dual (`z`), and slack (`s`) solution produced by `DefaultSolver::solve`.
 #derive(Debug)
 pub(all) struct DefaultSolution {
   x : Array[Double]

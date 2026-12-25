@@ -15,6 +15,7 @@
 ///   `NonnegativeConeT(|d|)` (for diagonal linear block size `d < 0`).
 
 ///|
+/// Parsed sparse SDPA `.dat-s` semidefinite program in Clarabel standard conic form produced by `parse_sdpa`.
 #derive(Debug)
 pub(all) struct SdpaProblem {
   m_dim : Int32
