@@ -1,0 +1,45 @@
+name: Pre-Registered Blind 100 vs Rust Clarabel.rs v0.11.1
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: prereg-rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blind-100-vs-rust:
+    name: Run Blind 100 (seed=20270601) MoonBit vs Rust Clarabel.rs v0.11.1 (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Install Python scientific stack + upstream Rust clarabel==0.11.1
+        run: python3 -m pip install --quiet numpy scipy clarabel==0.11.1
+
+      - name: Run 158-case adversarial external verifier self-test
+        run: python3 scripts/test_verifier_adversarial.py
+
+      - name: Execute Pre-Registered Blind 100 (single-threaded) & verify with v0.9.1 verifier
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          RAYON_NUM_THREADS: "1"
+        run: |
+          python3 scripts/run_prereg_blind_100.py --seed 20270601 --out blind100_ci_results.json
+
+      - name: Upload raw MoonBit + Rust per-instance JSON artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blind100-moonbit-vs-rust-v0.11.1-json
+          path: blind100_ci_results.json
+          retention-days: 90
