@@ -5,6 +5,7 @@
 /// conic form (`ZeroConeT` + `NonnegativeConeT`).
 
 ///|
+/// Parsed LP / QP problem in Clarabel standard conic form produced by `parse_mps`.
 #derive(Debug)
 pub(all) struct MpsProblem {
   name : String

@@ -1,6 +1,7 @@
 # clarabel.mbt — Pure-MoonBit Conic Interior-Point Solver
 
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-zhangjie520%2Fclarabel-38bdf8.svg)](https://mooncakes.io/docs/zhangjie520/clarabel)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#verification--benchmarks)
 [![Coverage: 92.0% (Core 93.7%)](https://img.shields.io/badge/Coverage-92.0%25%20(Core%2093.7%25)-brightgreen.svg)](#verification--benchmarks)
@@ -87,20 +88,23 @@ import {
 
 ## Quick Start & Builder API
 
-### 1. Run Verification, Real-World Showcase & 64-Problem Industrial Suite
+### 1. Run Verification, Real-World Showcase, JS/Wasm Example & 64-Problem Industrial Suite
 
 ```bash
-# Strict 0-warning check and all 120 tests across wasm, wasm-gc, js, native (--release)
+# Strict 0-warning check and all 125 tests across wasm, wasm-gc, js, native (--release)
 moon check --deny-warn --target all
 moon test --target all --release
 
 # Run the real-world conic optimization scenarios with live certificate auditing
 moon run cmd/main
 
+# Run the zero-dependency Node.js / ESM WebAssembly example (QP, QPS, >1,200 Hz Drone MPC, 100x100 Chordal SDP)
+node examples/js-esm/solve_qp_and_sdp.mjs
+
 # Run the 64-problem industrial sparse benchmark & KKT audit suite (up to n=2,000 / m=6,048)
 moon run --target native --release cmd/industrial_bench
 
-# Run all 18 release performance benchmarks
+# Run all 22 release performance benchmarks
 moon bench --target native --release
 ```
 
@@ -305,13 +309,16 @@ Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 
   - **6** MPS/QPS & SDPA `.dat-s` parser end-to-end & diagnostic tests (`mps_sdpa_test.mbt`)
   - **16** hard numerical boundary, simultaneous 7-cone, rank-deficient equality, Farkas & coverage hardening tests (`stress_test.mbt` + `coverage_hardening_test.mbt`)
   - **2** executable package verification tests (`cmd/wasm_demo/wasm_demo_test.mbt`, `cmd/industrial_bench/industrial_bench_wbtest.mbt`) + automated Node.js E2E test (`docs/demo/verify_wasm_demo.mjs`)
-- **Pure-Wasm Interactive Browser Workbench ([`docs/demo/`](./docs/demo/))**: Zero-dependency `444.7 KB` pure-MoonBit WebAssembly binary (now with full Chordal Decomposition & CSR QDLDL) solving Portfolio SOCP (+ 12-pt frontier), Max-Cut SDP, Max-Entropy ExpCone, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-click Live Wasm Benchmark Suite** with live $\log_{10}$ convergence curves and independent KKT certificate audits (`bash scripts/build_wasm_demo.sh`).
+- **Flagship Pure-Wasm Interactive Browser Workbench v3 ([`docs/demo/`](./docs/demo/) · [Live Demo](https://zhangjie520.github.io/clarabel/demo/))**: Zero-dependency **`466.3 KB`** pure-MoonBit WebAssembly binary (with TypeScript definitions in [`docs/demo/clarabel.d.ts`](./docs/demo/clarabel.d.ts) and runnable Node.js ESM demo in [`examples/js-esm/`](./examples/js-esm/)) featuring:
+  1. **60fps Mouse-Draggable 2D Quadrotor MPC Control**: Solves an 89-variable, 243-constraint receding-horizon QP with thrust/velocity box bounds and a dynamic separating obstacle hyperplane on every animation frame (**`0.83 ms / frame = >1,200 Hz`** inside pure Wasm via persistent `ParametricSolver`!);
+  2. **Live Sparse SDP Chordal Decomposition Lab**: Interactive `20×20` to **`100×100` PSD** solver (`5,050 → 588` svec compression, **`~12 ms`** live in Wasm, **`56×`** live browser speedup vs dense on `30×30`);
+  3. **Real-Time Markowitz Efficient Frontier SOCP**, **Max-Cut SDP**, **Max-Entropy ExpCone**, **Custom Studio (JSON · MPS/QPS · SDPA `.dat-s`)**, and a **1-Click Live 12-Case Wasm Benchmark Suite** with $\log_{10}$ convergence curves and independent KKT audits (`bash scripts/build_wasm_demo.sh`).
 
 ### Release Benchmarks (`moon bench --release` vs upstream `Clarabel.rs v0.11.1`)
 
 Selected highlights from [`BENCHMARKS.md`](./BENCHMARKS.md) & [`INDUSTRIAL_BENCHMARKS.md`](./INDUSTRIAL_BENCHMARKS.md):
 
-| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.4.0` Native | Native / Rust | `clarabel.mbt v0.4.0` Wasm |
+| Benchmark Case | `Clarabel.rs v0.11.1` (Rust) | `clarabel.mbt v0.5.0` Native | Native / Rust | `clarabel.mbt v0.5.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs` | **`24.09 µs`** | **0.94×** *(faster!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4` *(PSD 4×4)* | `74.25 µs` | **`66.78 µs`** | **0.90×** *(faster!)* | `142.18 µs` |

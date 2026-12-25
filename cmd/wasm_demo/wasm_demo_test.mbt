@@ -29,8 +29,51 @@ fn call_bridge(req : String) -> String {
 
 ///|
 test "wasm_demo_bridge_all_scenarios" {
-  assert_eq(@wasm_demo.wasm_version(), 2)
+  assert_eq(@wasm_demo.wasm_version(), 3)
   assert_eq(@wasm_demo.output_byte_at(-1), 0)
+
+  // 2D Drone MPC closed-loop step (first init + fast parametric reuse + telemetry)
+  let r_mpc1 = call_bridge(
+    "{\"scenario\":\"mpc_2d_drone\",\"px\":-3.0,\"py\":-1.5,\"vx\":0.0,\"vy\":0.0,\"target_x\":2.8,\"target_y\":1.6,\"obs_x\":0.0,\"obs_y\":0.0,\"obs_r\":0.9,\"obstacle_enabled\":true,\"include_telemetry\":true}",
+  )
+  assert_true(r_mpc1.contains("\"ok\":true"))
+  assert_true(r_mpc1.contains("\"status\":\"Solved\""))
+  assert_true(r_mpc1.contains("\"traj_x\":["))
+  assert_true(r_mpc1.contains("\"telemetry\":["))
+
+  let r_mpc2 = call_bridge(
+    "{\"scenario\":\"mpc_2d_drone\",\"px\":-2.8,\"py\":-1.4,\"vx\":0.4,\"vy\":0.3,\"target_x\":-2.5,\"target_y\":2.0,\"obstacle_enabled\":false}",
+  )
+  assert_true(r_mpc2.contains("\"ok\":true"))
+  assert_true(r_mpc2.contains("\"status\":\"Solved\""))
+
+  // Sparse SDP Chordal Decomposition Lab (20x20 with dense comparison + 60x60 ladder + ring + arrow)
+  let r_ch20 = call_bridge(
+    "{\"scenario\":\"chordal_sdp\",\"graph\":\"chain\",\"size\":20,\"merge_method\":\"clique_graph\",\"compact\":true,\"compare_dense\":true}",
+  )
+  assert_true(r_ch20.contains("\"ok\":true"))
+  assert_true(r_ch20.contains("\"status\":\"Solved\""))
+  assert_true(r_ch20.contains("\"is_decomposed\":true"))
+  assert_true(r_ch20.contains("\"dense_speedup\":"))
+  assert_true(r_ch20.contains("\"is_certified\":true"))
+
+  for g in ["ladder", "ring", "arrow"] {
+    let r_chg = call_bridge(
+      "{\"scenario\":\"chordal_sdp\",\"graph\":\"" +
+      g +
+      "\",\"size\":24,\"merge_method\":\"parent_child\",\"compact\":false}",
+    )
+    assert_true(r_chg.contains("\"ok\":true"))
+    assert_true(r_chg.contains("\"status\":\"Solved\""))
+    assert_true(r_chg.contains("\"is_decomposed\":true"))
+  }
+
+  let r_ch60 = call_bridge(
+    "{\"scenario\":\"chordal_sdp\",\"graph\":\"chain\",\"size\":60,\"merge_method\":\"clique_graph\",\"compact\":true}",
+  )
+  assert_true(r_ch60.contains("\"ok\":true"))
+  assert_true(r_ch60.contains("\"status\":\"Solved\""))
+  assert_true(r_ch60.contains("\"is_decomposed\":true"))
 
   let r_port = call_bridge(
     "{\"scenario\":\"portfolio\",\"risk_aversion\":0.25,\"max_volatility\":0.12,\"max_weight\":0.45,\"returns\":[0.11,0.13,0.06,0.035,0.075]}",
@@ -78,11 +121,11 @@ test "wasm_demo_bridge_all_scenarios" {
   assert_true(r_sdpa.contains("\"is_certified\":true"))
   assert_true(r_sdpa.contains("\"slack_blocks\":["))
 
-  // Live Wasm benchmark cases (all 10)
+  // Live Wasm benchmark cases (all 12)
   let bench_ids = [
     "qp_3x3", "sparse_lp_n200", "socp_portfolio_10d", "expcone_maxent_5", "powercone_pnorm_10",
     "genpower_pnorm_8", "sdp_maxcut_6x6", "sdp_mobius_8x8", "parametric_frontier_10pt",
-    "mpc_12step",
+    "mpc_12step", "sdp_chordal_chain_30", "sdp_chordal_ladder_60",
   ]
   for cid in bench_ids {
     let rb = call_bridge(

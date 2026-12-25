@@ -44,10 +44,11 @@ jobs:
       - name: Verify real-world CLI showcase
         run: moon run cmd/main
 
-      - name: Build and verify pure-Wasm browser demo artifact
+      - name: Build and verify pure-Wasm browser demo & JS/ESM example
         run: |
           moon build --target wasm --release cmd/wasm_demo
           node docs/demo/verify_wasm_demo.mjs
+          node examples/js-esm/solve_qp_and_sdp.mjs
 
       - name: Verify Mooncakes package manifest
         run: moon package --list

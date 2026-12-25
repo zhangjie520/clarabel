@@ -3,6 +3,7 @@
 /// convergence checkpointing, callbacks, and hot data updating.
 
 ///|
+/// Specification for hot-updating sparse matrix `P` or `A` without symbolic refactorization.
 pub(all) enum MatrixUpdate {
   Mat(CscMatrix)
   Vec(Array[Double])
@@ -11,6 +12,7 @@ pub(all) enum MatrixUpdate {
 }
 
 ///|
+/// Specification for hot-updating dense vector `q` or `b` in place.
 pub(all) enum VectorUpdate {
   Full(Array[Double])
   Partial(Array[Int32], Array[Double])
@@ -18,6 +20,8 @@ pub(all) enum VectorUpdate {
 }
 
 ///|
+/// Main homogeneous self-dual primal-dual interior-point solver for convex conic
+/// quadratic programs: `min 0.5 x^T P x + q^T x  s.t.  A x + s = b, s in K`.
 pub struct DefaultSolver {
   data : DefaultProblemData
   variables : DefaultVariables
@@ -108,6 +112,9 @@ fn check_dimensions(
 }
 
 ///|
+/// Construct a `DefaultSolver` for `min 0.5 x^T P x + q^T x  s.t.  A x + s = b, s in K`.
+/// Runs dimension validation, optional presolve and chordal SDP decomposition, Ruiz
+/// equilibration, and one-time AMD + symbolic QDLDL KKT factorization.
 pub fn DefaultSolver::new(
   p : CscMatrix,
   q : ArrayView[Double],
@@ -311,6 +318,7 @@ fn DefaultSolver::strategy_checkpoint_is_scaling_success(
 }
 
 ///|
+/// Execute the homogeneous self-dual interior-point algorithm and populate `self.solution`.
 pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
   let mut iter = 0
   let mut sigma = 1.0
@@ -525,6 +533,9 @@ fn DefaultSolver::check_data_update_allowed(
 }
 
 ///|
+/// Return `true` if in-place parametric data updates (`update_P`, `update_A`, `update_q`, `update_b`)
+/// are supported on this solver instance (requires presolve, structural zero-dropping, and chordal
+/// decomposition to be inactive).
 pub fn DefaultSolver::is_data_update_allowed(self : DefaultSolver) -> Bool {
   !self.data.is_presolved() &&
   !self.data.is_chordal_decomposed() &&
@@ -762,6 +773,7 @@ pub fn DefaultSolver::update_b_partial(
 }
 
 ///|
+/// Apply simultaneous in-place updates to `(P, q, A, b)` without rebuilding the KKT sparsity structure.
 pub fn DefaultSolver::update_data(
   self : DefaultSolver,
   p : MatrixUpdate,

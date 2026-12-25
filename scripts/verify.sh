@@ -14,11 +14,12 @@ moon check --deny-warn --target all
 echo "==> [3/6] Running full test suite across all 4 targets (--release)"
 moon test --target all --release
 
-echo "==> [4/6] Running CLI showcase and pure-Wasm browser demo E2E check"
+echo "==> [4/6] Running CLI showcase, pure-Wasm browser demo E2E, and JS/ESM example"
 moon run cmd/main
 moon build --target wasm --release cmd/wasm_demo
 if command -v node >/dev/null 2>&1; then
   node docs/demo/verify_wasm_demo.mjs
+  node examples/js-esm/solve_qp_and_sdp.mjs
 fi
 
 echo "==> [5/6] Running coverage analysis"

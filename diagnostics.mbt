@@ -15,6 +15,8 @@ pub(all) struct ConeMembershipReport {
 }
 
 ///|
+/// Independent KKT optimality, duality-gap, cone-membership, and Farkas infeasibility audit report
+/// returned by `verify_solution`.
 #derive(Debug)
 pub(all) struct CertificateReport {
   status : SolverStatus
@@ -35,6 +37,7 @@ pub(all) struct CertificateReport {
 }
 
 ///|
+/// Format a compact single-line summary of the KKT / cone certification audit.
 pub fn CertificateReport::summary(self : CertificateReport) -> String {
   let cert_tag = if self.is_certified { "CERTIFIED" } else { "UNVERIFIED" }
   "[" +

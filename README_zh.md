@@ -1,6 +1,7 @@
 # clarabel.mbt — 纯 MoonBit 高性能多锥凸优化内点法求解器
 
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-zhangjie520%2Fclarabel-38bdf8.svg)](https://mooncakes.io/docs/zhangjie520/clarabel)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![CI Matrix: 3 OS x 4 Targets](https://img.shields.io/badge/Matrix-Linux%20%7C%20macOS%20%7C%20Windows%20%C3%97%204%20Targets-success.svg)](#多后端验证与实测基准)
 [![Coverage: 92.0% (Core 93.7%)](https://img.shields.io/badge/Coverage-92.0%25%20(Core%2093.7%25)-brightgreen.svg)](#多后端验证与实测基准)
@@ -169,10 +170,11 @@ let cert = @clarabel.verify_solution(p, q[:], a, b[:], cones[:], solver.solution
 ## 快速体验命令
 
 ```bash
-# 全量四后端零警告检查 + 120 组测试（--release）+ 真实场景 CLI + 64 题工业稀疏基准套件
+# 全量四后端零警告检查 + 125 组测试（--release）+ 真实场景 CLI + JS/ESM 示例 + 64 题工业稀疏基准套件
 moon check --deny-warn --target all
 moon test --target all --release
 moon run cmd/main
+node examples/js-esm/solve_qp_and_sdp.mjs
 moon run --target native --release cmd/industrial_bench
 moon bench --target native --release
 ```
@@ -187,10 +189,10 @@ moon bench --target native --release
 - [**已知数值边界与工程局限 (`LIMITATIONS.md`)**](./LIMITATIONS.md)：坦诚量化汇报稀疏弦图分解 vs 不可分解稠密 SDP $O(n^4)$ 墙、单线程纯 MoonBit QDLDL 适用边界、IEEE-754 $\kappa > 10^{12}$ 精度极限与跨平台超越函数 1-ULP 漂移。
 
 1. **全后端通过率与覆盖率**：四大后端下 **`125 / 125` 测试全绿**（0 警告 0 错误），整体行覆盖率达 **`92.0%`**（核心求解库 **`93.7%`**，`chordal.mbt` 达 `91.8%`），涵盖上游 `Clarabel.rs` 官方全量套件、稀疏 SDP 弦图分解全策略对拍（最高 `100×100` PSD）、`GenPowerCone (dim2=1..4)` 专项对拍、64 题工业稀疏回归套件、参数化流式热更新与高强度数值压力测试。
-2. **零依赖纯 Wasm 浏览器交互工作台（[`docs/demo/`](./docs/demo/)）**：`444.7 KB` 零外部依赖纯 MoonBit WebAssembly 产物（已集成弦图分解与 CSR QDLDL），内置 Markowitz 组合优化、Max-Cut SDP 割图可视化、Max-Entropy 指数锥、自定义工作台（JSON · MPS/QPS · SDPA `.dat-s`）及一键浏览器实测多锥 Wasm 基准面板。
-3. **四轮热点优化 + 弦图分解后 Release 性能对比（`clarabel.mbt v0.4.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
+2. **旗舰 60fps 零依赖纯 Wasm 浏览器交互展台 v3（[`docs/demo/`](./docs/demo/) · [在线体验](https://zhangjie520.github.io/clarabel/demo/)）**：`466.3 KB` 零外部依赖纯 MoonBit WebAssembly 产物（附完整 TypeScript 声明 [`docs/demo/clarabel.d.ts`](./docs/demo/clarabel.d.ts) 与 Node.js ESM 示例 [`examples/js-esm/`](./examples/js-esm/)），首屏提供 **鼠标实时拖拽目标点与禁飞障碍物的 60fps 2D 无人机 MPC 轨迹规划（89 变量 / 243 约束，纯 Wasm 实测 `0.83 ms/帧 > 1,200 Hz`！）**、**在线稀疏 SDP 弦图分解实验室（最高 `100×100` PSD 约 `12 ms`、30×30 实时对比稠密加速 `56×`）**、实时滑块 Markowitz 有效前沿 SOCP、Max-Cut SDP、Max-Entropy、JSON/MPS/SDPA 自定义工作室及一键浏览器 12 题实时 Wasm 基准面板。
+3. **四轮热点优化 + 弦图分解后 Release 性能对比（`clarabel.mbt v0.5.0` vs 上游 Rust `Clarabel.rs v0.11.1`）**：
 
-| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.4.0` Native | Native / Rust | `clarabel.mbt v0.4.0` Wasm |
+| 基准问题 | 上游 Rust (`Clarabel.rs v0.11.1`) | `clarabel.mbt v0.5.0` Native | Native / Rust | `clarabel.mbt v0.5.0` Wasm |
 | :--- | ---: | ---: | :---: | ---: |
 | `bench_qp_3x3_full_solve`（建图+求解） | `25.68 µs` | **`24.09 µs`** | **0.94×** *(超越 Rust!)* | `71.05 µs` |
 | `bench_sdp_maxcut_4x4`（SDP 4×4） | `74.25 µs` | **`66.78 µs`** | **0.90×** *(超越 Rust!)* | `142.18 µs` |

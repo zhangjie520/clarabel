@@ -171,6 +171,7 @@ pub fn DefaultSolver::solve_with_telemetry(
 // =========================================================================
 
 ///|
+/// Parameter update bundle applied to a `ParametricSolver` via `solve_one`, `solve_one_inplace`, or `solve_batch`.
 pub(all) struct ParametricUpdate {
   label : String
   param_value : Double
@@ -368,6 +369,7 @@ pub fn ParametricSolver::new(
 }
 
 ///|
+/// Borrow the underlying `DefaultSolver` (for inspecting `solution`, `info`, or direct `update_data`).
 pub fn ParametricSolver::solver(self : ParametricSolver) -> DefaultSolver {
   self.inner
 }
@@ -385,6 +387,7 @@ pub fn ParametricSolver::solve_one_inplace(
 }
 
 ///|
+/// Apply a single `ParametricUpdate`, solve in place, and return a cloned `ParametricPointResult`.
 pub fn ParametricSolver::solve_one(
   self : ParametricSolver,
   update : ParametricUpdate,
@@ -414,6 +417,7 @@ pub fn ParametricSolver::solve_one(
 }
 
 ///|
+/// Sequentially solve an array of `ParametricUpdate` instances reusing the cached KKT factorization structure.
 pub fn ParametricSolver::solve_batch(
   self : ParametricSolver,
   updates : ArrayView[ParametricUpdate],

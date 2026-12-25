@@ -321,6 +321,7 @@ fn parse_settings_json(j : Json) -> DefaultSettings raise SolverError {
 }
 
 ///|
+/// Deserialize a Clarabel.rs-compatible JSON problem string into a ready-to-solve `DefaultSolver`.
 pub fn DefaultSolver::from_json_str(
   json_str : String,
   settings? : DefaultSettings,
@@ -517,6 +518,7 @@ fn settings_to_json(settings : DefaultSettings) -> Json {
 }
 
 ///|
+/// Serialize the unscaled problem `(P, q, A, b, cones, settings)` into Clarabel.rs-compatible JSON.
 pub fn DefaultSolver::to_json_str(self : DefaultSolver) -> String {
   let p = self.data.p.copy()
   let q = self.data.q.copy()
