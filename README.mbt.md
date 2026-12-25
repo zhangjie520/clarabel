@@ -72,7 +72,7 @@ $$
 
 ## Benchmark & Verification Highlights (`v0.9.0`)
 
-Verified across **3 OS (`ubuntu-latest`, `macos-15`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green**, **`135 / 135` tests passed**, **`91.9%` overall line coverage (`93.0%` core)**, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
+Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green**, **`135 / 135` tests passed**, **`91.9%` overall line coverage (`93.0%` core)**, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
 
 | Verification Suite | Scope & Auditor | `clarabel.mbt v0.9.0` | Upstream `Clarabel.rs v0.11.1` | Report |
 | :--- | :--- | :---: | :---: | :--- |
