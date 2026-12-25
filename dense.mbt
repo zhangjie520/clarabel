@@ -478,14 +478,12 @@ fn DenseEig::eigvals(self : DenseEig, a : DenseMat) -> Unit {
     return
   }
   let w = self.work.data
-  // Copy symmetric matrix (using upper triangle) into work
+  // Copy symmetric matrix upper triangle into work (only upper triangle i <= j is read/written)
   for j in 0..<n {
     let jcol = j * n
     w[jcol + j] = adata[jcol + j]
     for i in 0..<j {
-      let v = 0.5 * (adata[jcol + i] + adata[i * n + j])
-      w[jcol + i] = v
-      w[i * n + j] = v
+      w[jcol + i] = 0.5 * (adata[jcol + i] + adata[i * n + j])
     }
   }
   let inv_n2 = 0.2 / (n * n).to_double()
@@ -518,7 +516,6 @@ fn DenseEig::eigvals(self : DenseEig, a : DenseMat) -> Unit {
         let aqq = w[qcol + q]
         if sweep > 4 && app.abs() + g == app.abs() && aqq.abs() + g == aqq.abs() {
           w[qcol + p] = 0.0
-          w[pcol + q] = 0.0
         } else if abs_apq > thresh {
           let h = aqq - app
           let t = if h.abs() + g == h.abs() {
@@ -539,38 +536,26 @@ fn DenseEig::eigvals(self : DenseEig, a : DenseMat) -> Unit {
           w[pcol + p] = app - h_delta
           w[qcol + q] = aqq + h_delta
           w[qcol + p] = 0.0
-          w[pcol + q] = 0.0
+          // Upper-triangle only updates (cuts Jacobi memory writes in half!)
           for r in 0..<p {
             let grp = w[pcol + r]
             let grq = w[qcol + r]
-            let np = grp - s * (grq + grp * tau)
-            let nq = grq + s * (grp - grq * tau)
-            w[pcol + r] = np
-            w[r * n + p] = np
-            w[qcol + r] = nq
-            w[r * n + q] = nq
+            w[pcol + r] = grp - s * (grq + grp * tau)
+            w[qcol + r] = grq + s * (grp - grq * tau)
           }
           for r in (p + 1)..<q {
             let rcol = r * n
             let gpr = w[rcol + p]
             let grq = w[qcol + r]
-            let np = gpr - s * (grq + gpr * tau)
-            let nq = grq + s * (gpr - grq * tau)
-            w[rcol + p] = np
-            w[pcol + r] = np
-            w[qcol + r] = nq
-            w[rcol + q] = nq
+            w[rcol + p] = gpr - s * (grq + gpr * tau)
+            w[qcol + r] = grq + s * (gpr - grq * tau)
           }
           for r in (q + 1)..<n {
             let rcol = r * n
             let gpr = w[rcol + p]
             let gqr = w[rcol + q]
-            let np = gpr - s * (gqr + gpr * tau)
-            let nq = gqr + s * (gpr - gqr * tau)
-            w[rcol + p] = np
-            w[pcol + r] = np
-            w[rcol + q] = nq
-            w[qcol + r] = nq
+            w[rcol + p] = gpr - s * (gqr + gpr * tau)
+            w[rcol + q] = gqr + s * (gpr - gqr * tau)
           }
         }
       }
@@ -639,22 +624,35 @@ fn DenseSVD::factor(self : DenseSVD, a : DenseMat) -> Unit {
     self.vt.data[0] = 1.0
     return
   }
+  let col_norms = self.col_norms
+  // Precompute exact column squared norms (reused across all pairs; refreshed on rotation)
+  for j in 0..<n {
+    let jcol = j * n
+    let mut sq = 0.0
+    for r in 0..<n {
+      let val = udata[jcol + r]
+      sq += val * val
+    }
+    col_norms[j] = sq
+  }
   let max_sweeps = 60
   for _ in 0..<max_sweeps {
     let mut converged = true
     for p in 0..<(n - 1) {
       let pcol = p * n
+      let mut app = col_norms[p]
+      if app == 0.0 {
+        continue
+      }
       for q in (p + 1)..<n {
+        let aqq = col_norms[q]
+        if aqq == 0.0 {
+          continue
+        }
         let qcol = q * n
-        let mut app = 0.0
-        let mut aqq = 0.0
         let mut apq = 0.0
         for r in 0..<n {
-          let up = udata[pcol + r]
-          let uq = udata[qcol + r]
-          app += up * up
-          aqq += uq * uq
-          apq += up * uq
+          apq += udata[pcol + r] * udata[qcol + r]
         }
         let scale = (app * aqq).sqrt()
         if scale > 0.0 && apq.abs() > 1.0e-15 * scale {
@@ -667,13 +665,26 @@ fn DenseSVD::factor(self : DenseSVD, a : DenseMat) -> Unit {
           }
           let c = 1.0 / (1.0 + t * t).sqrt()
           let s = t * c
+          let mut new_app = 0.0
+          let mut new_aqq = 0.0
           for r in 0..<n {
             let pi = pcol + r
             let qi = qcol + r
             let up = udata[pi]
             let uq = udata[qi]
-            udata[pi] = c * up - s * uq
-            udata[qi] = s * up + c * uq
+            let nup = c * up - s * uq
+            let nuq = s * up + c * uq
+            udata[pi] = nup
+            udata[qi] = nuq
+            new_app += nup * nup
+            new_aqq += nuq * nuq
+          }
+          app = new_app
+          col_norms[p] = new_app
+          col_norms[q] = new_aqq
+          for r in 0..<n {
+            let pi = pcol + r
+            let qi = qcol + r
             let vp = vdata[pi]
             let vq = vdata[qi]
             vdata[pi] = c * vp - s * vq
@@ -686,16 +697,9 @@ fn DenseSVD::factor(self : DenseSVD, a : DenseMat) -> Unit {
       break
     }
   }
-  let col_norms = self.col_norms
   let order = self.order
   for j in 0..<n {
-    let jcol = j * n
-    let mut sq = 0.0
-    for r in 0..<n {
-      let val = udata[jcol + r]
-      sq += val * val
-    }
-    col_norms[j] = sq.sqrt()
+    col_norms[j] = col_norms[j].sqrt()
     order[j] = j
   }
   // Sort singular values descending (insertion sort avoids closure overhead for small n)
@@ -861,37 +865,44 @@ fn skron_triu(out : DenseMat, a : DenseMat) -> Unit {
       let out_col = col * out_nrows
       let mut row = 0
       if k == l {
-        for j in 0..<n {
+        // j < l: every (i <= j) has row < col (zero branches!)
+        for j in 0..<l {
           let ajl = adata[lcol + j]
           let s2_ajl = SQRT_2 * ajl
           for i in 0..<j {
-            if row > col {
-              break
-            }
             outdata[out_col + row] = s2_ajl * adata[lcol + i]
             row += 1
           }
-          if row <= col {
-            outdata[out_col + row] = ajl * ajl
-            row += 1
-          }
+          outdata[out_col + row] = ajl * ajl
+          row += 1
         }
+        // j == l: i runs 0..<=l
+        let all = adata[lcol + l]
+        let s2_all = SQRT_2 * all
+        for i in 0..<l {
+          outdata[out_col + row] = s2_all * adata[lcol + i]
+          row += 1
+        }
+        outdata[out_col + row] = all * all
       } else {
-        for j in 0..<n {
+        // j < l: every (i <= j) has row < col (zero branches!)
+        for j in 0..<l {
           let ajl = adata[lcol + j]
           let ajk = adata[kcol + j]
           for i in 0..<j {
-            if row > col {
-              break
-            }
             outdata[out_col + row] = adata[kcol + i] * ajl +
               adata[lcol + i] * ajk
             row += 1
           }
-          if row <= col {
-            outdata[out_col + row] = SQRT_2 * ajl * ajk
-            row += 1
-          }
+          outdata[out_col + row] = SQRT_2 * ajl * ajk
+          row += 1
+        }
+        // j == l: i runs 0..<=k (since k < l, i < j always holds!)
+        let all = adata[lcol + l]
+        let alk = adata[kcol + l]
+        for i in 0..<=k {
+          outdata[out_col + row] = adata[kcol + i] * all + adata[lcol + i] * alk
+          row += 1
         }
       }
       col += 1

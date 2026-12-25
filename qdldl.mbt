@@ -20,6 +20,7 @@ priv struct QDLDLSettings {
 priv struct QDLDLWorkspace {
   l_row_ptr : Array[Int32]
   l_row_col : Array[Int32]
+  l_tail_start : Array[Int32]
   next_col : Array[Int32]
   fwork : Array[Double] // size n: y_vals / temp rhs
   triua : CscMatrix
@@ -193,6 +194,33 @@ fn qdldl_build_l_row_pattern(
 }
 
 ///|
+/// Precompute for each column c the starting index `t` in `li[lp[c]..<lp[c+1]]`
+/// from which row indices are strictly contiguous (`li[p] == li[t] + (p - t)`).
+/// Unlocks branchless unrolled stride-1 SAXPY/dot kernels on dense supernode tails
+/// inside both `qdldl_factor_numeric` and `qdldl_solve_permuted`.
+fn qdldl_build_l_tail_start(
+  n : Int32,
+  lp : Array[Int32],
+  li : Array[Int32],
+) -> Array[Int32] {
+  let tail = Array::make(n, 0)
+  for c in 0..<n {
+    let start = lp[c]
+    let stop = lp[c + 1]
+    if stop <= start {
+      tail[c] = stop
+    } else {
+      let mut t = stop - 1
+      while t > start && li[t] == li[t - 1] + 1 {
+        t -= 1
+      }
+      tail[c] = t
+    }
+  }
+  tail
+}
+
+///|
 fn qdldl_factor_numeric(
   n : Int32,
   ap : Array[Int32],
@@ -203,6 +231,7 @@ fn qdldl_factor_numeric(
   lx : Array[Double],
   l_row_ptr : Array[Int32],
   l_row_col : Array[Int32],
+  l_tail_start : Array[Int32],
   d : Array[Double],
   dinv : Array[Double],
   next_col : Array[Int32],
@@ -251,15 +280,39 @@ fn qdldl_factor_numeric(
       let cidx = l_row_col[r]
       let tmp_idx = next_col[cidx]
       let y_vals_cidx = fwork[cidx]
-      let f = lp[cidx]
-      for p in f..<tmp_idx {
-        fwork[li[p]] -= lx[p] * y_vals_cidx
+      if y_vals_cidx != 0.0 {
+        let f = lp[cidx]
+        let t = l_tail_start[cidx]
+        let split = if tmp_idx < t { tmp_idx } else { t }
+        for p in f..<split {
+          fwork[li[p]] -= lx[p] * y_vals_cidx
+        }
+        if split < tmp_idx {
+          let mut p = split
+          let mut q = li[split]
+          let stop_4 = split + ((tmp_idx - split) & -4)
+          while p < stop_4 {
+            fwork[q] -= lx[p] * y_vals_cidx
+            fwork[q + 1] -= lx[p + 1] * y_vals_cidx
+            fwork[q + 2] -= lx[p + 2] * y_vals_cidx
+            fwork[q + 3] -= lx[p + 3] * y_vals_cidx
+            p += 4
+            q += 4
+          }
+          while p < tmp_idx {
+            fwork[q] -= lx[p] * y_vals_cidx
+            p += 1
+            q += 1
+          }
+        }
+        let lx_tmp = y_vals_cidx * dinv[cidx]
+        lx[tmp_idx] = lx_tmp
+        dk -= y_vals_cidx * lx_tmp
+        fwork[cidx] = 0.0
+      } else {
+        lx[tmp_idx] = 0.0
       }
-      let lx_tmp = y_vals_cidx * dinv[cidx]
-      lx[tmp_idx] = lx_tmp
-      dk -= y_vals_cidx * lx_tmp
       next_col[cidx] = tmp_idx + 1
-      fwork[cidx] = 0.0
     }
     if regularize_enable {
       let sign = dsigns_f[k]
@@ -327,9 +380,11 @@ fn QDLDLFactorisation::new(
     next_col,
   )
   let (l_row_ptr, l_row_col) = qdldl_build_l_row_pattern(n, l.colptr, l.rowval)
+  let l_tail_start = qdldl_build_l_tail_start(n, l.colptr, l.rowval)
   let workspace : QDLDLWorkspace = {
     l_row_ptr,
     l_row_col,
+    l_tail_start,
     next_col,
     fwork,
     triua: a,
@@ -354,6 +409,7 @@ fn QDLDLFactorisation::new(
       l.nzval,
       l_row_ptr,
       l_row_col,
+      l_tail_start,
       d,
       dinv,
       next_col,
@@ -373,6 +429,7 @@ fn qdldl_solve_permuted(
   lp : Array[Int32],
   li : Array[Int32],
   lx : Array[Double],
+  l_tail_start : Array[Int32],
   dinv : Array[Double],
   b : Array[Double],
 ) -> Unit {
@@ -382,8 +439,27 @@ fn qdldl_solve_permuted(
     if xi != 0.0 {
       let start = lp[i]
       let stop = lp[i + 1]
-      for p in start..<stop {
+      let t = l_tail_start[i]
+      for p in start..<t {
         b[li[p]] -= lx[p] * xi
+      }
+      if t < stop {
+        let mut p = t
+        let mut q = li[t]
+        let stop_4 = t + ((stop - t) & -4)
+        while p < stop_4 {
+          b[q] -= lx[p] * xi
+          b[q + 1] -= lx[p + 1] * xi
+          b[q + 2] -= lx[p + 2] * xi
+          b[q + 3] -= lx[p + 3] * xi
+          p += 4
+          q += 4
+        }
+        while p < stop {
+          b[q] -= lx[p] * xi
+          p += 1
+          q += 1
+        }
       }
     }
   }
@@ -393,8 +469,27 @@ fn qdldl_solve_permuted(
     let mut s = b[i] * dinv[i]
     let start = lp[i]
     let stop = lp[i + 1]
-    for p in start..<stop {
+    let t = l_tail_start[i]
+    for p in start..<t {
       s -= lx[p] * b[li[p]]
+    }
+    if t < stop {
+      let mut p = t
+      let mut q = li[t]
+      let stop_4 = t + ((stop - t) & -4)
+      while p < stop_4 {
+        s -= lx[p] * b[q] +
+          lx[p + 1] * b[q + 1] +
+          lx[p + 2] * b[q + 2] +
+          lx[p + 3] * b[q + 3]
+        p += 4
+        q += 4
+      }
+      while p < stop {
+        s -= lx[p] * b[q]
+        p += 1
+        q += 1
+      }
     }
     b[i] = s
     i -= 1
@@ -421,6 +516,7 @@ fn QDLDLFactorisation::solve_into(
     self.l.colptr,
     self.l.rowval,
     self.l.nzval,
+    self.workspace.l_tail_start,
     self.dinv,
     tmp,
   )
@@ -450,6 +546,7 @@ fn QDLDLFactorisation::solve_add_into(
     self.l.colptr,
     self.l.rowval,
     self.l.nzval,
+    self.workspace.l_tail_start,
     self.dinv,
     tmp,
   )
@@ -489,6 +586,7 @@ fn QDLDLFactorisation::refactor(
     self.l.nzval,
     ws.l_row_ptr,
     ws.l_row_col,
+    ws.l_tail_start,
     self.d,
     self.dinv,
     ws.next_col,
