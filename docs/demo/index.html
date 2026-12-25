@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>clarabel.mbt v0.2.0 — Pure-MoonBit WebAssembly Conic Optimization Workbench</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>clarabel.mbt v0.5.0 — Live 60fps Pure-MoonBit WebAssembly Conic Solver</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -15,24 +15,24 @@
       --cyan: #38bdf8;
       --emerald: #34d399;
       --amber: #fbbf24;
-      --violet: #a78bfa;
       --rose: #fb7185;
+      --violet: #a78bfa;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: var(--sans);
-      background: radial-gradient(circle at top right, #13213c 0%, var(--bg) 55%);
+      background: radial-gradient(circle at 12% 0%, #15223d 0%, var(--bg) 52%);
       color: var(--text);
+      font-family: var(--sans);
       line-height: 1.5;
       min-height: 100vh;
     }
     .container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 20px 18px 48px;
+      padding: 20px 20px 44px;
     }
     header {
       display: flex;
@@ -40,14 +40,13 @@
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      padding-bottom: 18px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .brand h1 {
       margin: 0;
       font-size: 1.5rem;
-      font-weight: 700;
       letter-spacing: -0.02em;
       display: flex;
       align-items: center;
@@ -55,94 +54,85 @@
       flex-wrap: wrap;
     }
     .brand p {
-      margin: 4px 0 0;
+      margin: 5px 0 0;
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     .pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.76rem;
-      font-family: var(--mono);
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--cyan);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-    }
-    .pill.ok {
-      background: rgba(52, 211, 153, 0.12);
-      color: var(--emerald);
-      border-color: rgba(52, 211, 153, 0.3);
-    }
-    .pill.warn {
-      background: rgba(251, 191, 36, 0.12);
-      color: var(--amber);
-      border-color: rgba(251, 191, 36, 0.32);
-    }
-    .pill.err {
-      background: rgba(251, 113, 133, 0.14);
-      color: var(--rose);
-      border-color: rgba(251, 113, 133, 0.35);
-    }
-    .header-links {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .btn-link {
-      color: var(--text);
-      text-decoration: none;
-      font-size: 0.84rem;
-      padding: 6px 12px;
-      border-radius: 8px;
-      background: var(--panel);
       border: 1px solid var(--border);
-      transition: border-color 0.15s;
+      background: var(--panel-2);
+      color: var(--cyan);
+      font-family: var(--mono);
     }
-    .btn-link:hover { border-color: var(--cyan); }
+    .pill.ok { color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
+    .pill.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.1); }
+    .pill.err { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.1); }
+
+    .header-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-link {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 550;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-link:hover { border-color: var(--cyan); background: #1c2842; }
 
     .tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
+      gap: 7px;
+      margin-bottom: 16px;
     }
     .tab {
       cursor: pointer;
-      padding: 9px 15px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
       background: var(--panel);
       color: var(--muted);
-      font-size: 0.87rem;
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.86rem;
       font-weight: 600;
       transition: all 0.15s;
     }
-    .tab:hover { color: var(--text); border-color: #3b4f73; }
+    .tab:hover { color: var(--text); border-color: #364769; }
     .tab.active {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(52, 211, 153, 0.12));
-      color: var(--text);
-      border-color: var(--cyan);
+      color: #071221;
+      background: linear-gradient(135deg, var(--cyan), #60a5fa);
+      border-color: transparent;
     }
+    .tab.hero-tab:not(.active) {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
     .subtabs {
       display: flex;
       gap: 6px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
     .subtab {
       cursor: pointer;
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--muted);
-      font-size: 0.8rem;
-      font-family: var(--mono);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 0.78rem;
       font-weight: 600;
+      font-family: var(--mono);
     }
     .subtab.active {
       color: var(--cyan);
@@ -152,12 +142,18 @@
 
     .grid {
       display: grid;
-      grid-template-columns: minmax(340px, 460px) 1fr;
-      gap: 18px;
+      grid-template-columns: 420px 1fr;
+      gap: 16px;
       align-items: start;
     }
-    @media (max-width: 980px) {
-      .grid { grid-template-columns: 1fr; }
+    .grid-mpc {
+      display: grid;
+      grid-template-columns: 1.28fr 0.92fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1000px) {
+      .grid, .grid-mpc { grid-template-columns: 1fr; }
     }
     .card {
       background: var(--panel);
@@ -167,7 +163,7 @@
     }
     .card + .card { margin-top: 16px; }
     .card h2 {
-      margin: 0 0 12px;
+      margin: 0 0 11px;
       font-size: 0.98rem;
       font-weight: 650;
       display: flex;
@@ -179,14 +175,14 @@
     .subtext {
       color: var(--muted);
       font-size: 0.83rem;
-      margin: -6px 0 12px;
+      margin: -5px 0 12px;
     }
 
-    .control { margin-bottom: 13px; }
+    .control { margin-bottom: 12px; }
     .control-head {
       display: flex;
       justify-content: space-between;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       margin-bottom: 4px;
     }
     .control-val {
@@ -210,7 +206,7 @@
       font-size: 0.8rem;
     }
     textarea {
-      min-height: 235px;
+      min-height: 225px;
       resize: vertical;
       line-height: 1.45;
     }
@@ -219,19 +215,25 @@
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 10px;
+      align-items: center;
     }
     .btn {
       cursor: pointer;
       border: 1px solid var(--cyan);
       background: rgba(56, 189, 248, 0.16);
       color: var(--text);
-      padding: 8px 14px;
+      padding: 7px 13px;
       border-radius: 8px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 600;
-      transition: background 0.15s;
+      transition: background 0.15s, border-color 0.15s;
     }
     .btn:hover { background: rgba(56, 189, 248, 0.28); }
+    .btn.active-toggle {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: var(--emerald);
+      color: #a7f3d0;
+    }
     .btn:disabled { opacity: 0.55; cursor: wait; }
     .btn.secondary {
       border-color: var(--border);
@@ -239,39 +241,104 @@
       color: var(--muted);
     }
     .btn.secondary:hover { color: var(--text); border-color: #475569; }
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .kpi {
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
     }
     .kpi-label {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .kpi-value {
       font-family: var(--mono);
-      font-size: 1.05rem;
+      font-size: 1.04rem;
       font-weight: 700;
-      margin-top: 3px;
+      margin-top: 2px;
       color: var(--text);
     }
     .kpi-value.accent { color: var(--emerald); }
     .kpi-value.cyan { color: var(--cyan); }
+    .kpi-value.amber { color: var(--amber); }
 
-    .chart-wrap {
+    .arena-wrap {
+      position: relative;
       width: 100%;
-      overflow-x: auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #263554;
+      background: #080e1b;
     }
+    canvas#mpcCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .arena-hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .gauge-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .gauge-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .gauge-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-bottom: 5px;
+    }
+    .gauge-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: #0b1222;
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.05s linear;
+    }
+
+    .chart-wrap { width: 100%; overflow-x: auto; }
     svg.chart {
       width: 100%;
       height: auto;
@@ -284,7 +351,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 14px;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--muted);
       margin-top: 8px;
     }
@@ -293,10 +360,10 @@
 
     .audit-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
       gap: 8px;
       font-family: var(--mono);
-      font-size: 0.78rem;
+      font-size: 0.77rem;
     }
     .audit-item {
       background: var(--panel-2);
@@ -304,13 +371,13 @@
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .audit-item span { display: block; color: var(--muted); font-size: 0.7rem; }
+    .audit-item span { display: block; color: var(--muted); font-size: 0.69rem; }
 
     table.telemetry {
       width: 100%;
       border-collapse: collapse;
       font-family: var(--mono);
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       margin-top: 8px;
     }
     table.telemetry th, table.telemetry td {
@@ -329,14 +396,14 @@
     table.telemetry tr.clickable { cursor: pointer; }
     table.telemetry tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
     .table-scroll {
-      max-height: 240px;
+      max-height: 225px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
       margin-top: 10px;
     }
     .bench-table-scroll {
-      max-height: 410px;
+      max-height: 460px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -346,7 +413,7 @@
       display: inline-grid;
       gap: 4px;
       font-family: var(--mono);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       background: #0c1324;
       padding: 10px;
       border-radius: 8px;
@@ -358,22 +425,32 @@
       text-align: right;
       background: var(--panel-2);
     }
+    .speedup-banner {
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #a7f3d0;
+    }
     .hidden { display: none !important; }
     .banner-err {
       background: rgba(251, 113, 133, 0.14);
       border: 1px solid rgba(251, 113, 133, 0.4);
       color: #fecdd3;
-      padding: 12px 14px;
+      padding: 11px 14px;
       border-radius: 10px;
-      margin-bottom: 16px;
-      font-size: 0.88rem;
+      margin-bottom: 14px;
+      font-size: 0.87rem;
     }
     footer {
-      margin-top: 28px;
-      padding-top: 16px;
+      margin-top: 26px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -388,34 +465,152 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.2.0 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.5.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
-        <p>Zero-FFI, zero-dependency 7-cone interior-point solver (LP · QP · SOCP · ExpCone · PowerCone · GenPower · SDP) + MPS/QPS &amp; SDPA parsers running live in your browser.</p>
+        <p>Zero-FFI, 7-cone industrial interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) + MPS/QPS &amp; SDPA parsers running live at &gt;1,000 Hz in WebAssembly.</p>
       </div>
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/BENCHMARKS.md" target="_blank" rel="noreferrer">20-Case Benchmarks vs Clarabel.rs</a>
+        <a class="btn-link" href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io Docs</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/INDUSTRIAL_BENCHMARKS.md" target="_blank" rel="noreferrer">64-Problem Rust Parity</a>
       </div>
     </header>
 
     <div id="errorBanner" class="banner-err hidden"></div>
 
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="portfolio">1. Portfolio (SOCP)</button>
-      <button class="tab" data-tab="maxcut">2. Max-Cut (SDP)</button>
-      <button class="tab" data-tab="maxent">3. Max-Entropy (ExpCone)</button>
-      <button class="tab" data-tab="custom">4. Custom Studio (JSON · MPS/QPS · SDPA)</button>
-      <button class="tab" data-tab="benchmarks">5. Live Wasm Benchmark Suite</button>
+      <button class="tab hero-tab active" data-tab="mpc">1. Live 60fps Drone MPC (QP)</button>
+      <button class="tab" data-tab="chordal">2. Chordal SDP Lab (100×100)</button>
+      <button class="tab" data-tab="portfolio">3. Markowitz Frontier (SOCP)</button>
+      <button class="tab" data-tab="maxcut">4. Max-Cut (SDP)</button>
+      <button class="tab" data-tab="maxent">5. Max-Entropy (ExpCone)</button>
+      <button class="tab" data-tab="custom">6. Custom Studio (JSON · MPS · SDPA)</button>
+      <button class="tab" data-tab="benchmarks">7. Live 12-Case Wasm Benchmarks</button>
     </div>
 
-    <!-- Standard 2-column Interactive Workbench View -->
-    <div id="workbenchView" class="grid">
+    <!-- TAB 1: FLAGSHIP 60FPS 2D DRONE MPC REAL-TIME CONTROL -->
+    <div id="mpcView" class="grid-mpc">
       <div>
+        <div class="card">
+          <h2>
+            <span>2D Quadrotor Receding-Horizon MPC Arena</span>
+            <span id="mpcRatePill" class="pill ok">Live 60fps · ParametricSolver</span>
+          </h2>
+          <p class="subtext">Every animation frame solves an <strong>89-variable, 243-constraint QP</strong> (14-step horizon, thrust/velocity box bounds &amp; dynamic separating obstacle hyperplane) inside pure MoonBit Wasm with <strong>zero symbolic refactorization</strong>.</p>
+          <div class="arena-wrap">
+            <canvas id="mpcCanvas" width="720" height="500"></canvas>
+          </div>
+          <div class="arena-hint">
+            <span><strong>Drag cyan target</strong> or click anywhere to steer · <strong>Drag red obstacle</strong> to test collision avoidance</span>
+            <span id="mpcCoordReadout" style="font-family:var(--mono);color:var(--cyan)">—</span>
+          </div>
+          <div class="btn-row">
+            <button id="btn-mpc-orbit" class="btn active-toggle">Auto Figure-8: ON</button>
+            <button id="btn-mpc-gust" class="btn">Wind Gust Impulse</button>
+            <button id="btn-mpc-pause" class="btn secondary">Pause Sim</button>
+            <button id="btn-mpc-reset" class="btn secondary">Reset Drone</button>
+            <button id="btn-mpc-inspect" class="btn secondary">Inspect QP Frame</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div id="mpcKpiGrid" class="kpi-grid"></div>
+
+        <div class="card">
+          <h2>Live Controller Parameters <span class="pill">89 vars · 243 constr</span></h2>
+          <div class="control">
+            <div class="control-head"><span>Max Thrust Acceleration (u_max)</span><span id="val-umax" class="control-val">4.5 m/s²</span></div>
+            <input id="ctrl-umax" type="range" min="1.8" max="9.5" step="0.1" value="4.5" />
+          </div>
+          <div class="control">
+            <div class="control-head"><span>Max Speed Limit (v_max)</span><span id="val-vmax" class="control-val">3.2 m/s</span></div>
+            <input id="ctrl-vmax" type="range" min="1.2" max="6.0" step="0.1" value="3.2" />
+          </div>
+          <div class="control">
+            <div class="control-head"><span>Keep-Out Obstacle Radius</span><span id="val-obsr" class="control-val">0.95 m</span></div>
+            <input id="ctrl-obsr" type="range" min="0.45" max="1.65" step="0.05" value="0.95" />
+          </div>
+          <div class="btn-row" style="margin-top:6px;">
+            <label class="chk-label"><input id="ctrl-obs-on" type="checkbox" checked /> Enable Keep-Out Obstacle</label>
+            <label class="chk-label"><input id="ctrl-plane-on" type="checkbox" checked /> Show Separating Hyperplane</label>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-box">
+              <div class="gauge-head"><span>Thrust ‖u₀‖</span><span id="gauge-u-val">0.00</span></div>
+              <div class="gauge-track"><div id="gauge-u-bar" class="gauge-fill" style="width:0%;background:var(--amber)"></div></div>
+            </div>
+            <div class="gauge-box">
+              <div class="gauge-head"><span>Velocity ‖v‖</span><span id="gauge-v-val">0.00</span></div>
+              <div class="gauge-track"><div id="gauge-v-bar" class="gauge-fill" style="width:0%;background:var(--cyan)"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Latest QP Frame Convergence (log₁₀)</span>
+            <span id="mpcConvBadge" class="pill ok">—</span>
+          </h2>
+          <div id="mpcConvChartWrap" class="chart-wrap"></div>
+          <div class="legend">
+            <span><i class="dot" style="background: var(--cyan)"></i>Barrier &mu;</span>
+            <span><i class="dot" style="background: var(--amber)"></i>r_prim</span>
+            <span><i class="dot" style="background: var(--violet)"></i>r_dual</span>
+            <span><i class="dot" style="background: var(--emerald)"></i>gap_rel</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STANDARD 2-COLUMN WORKBENCH VIEW (Tabs 2–6) -->
+    <div id="workbenchView" class="grid hidden">
+      <div>
+        <!-- Controls: Chordal SDP Lab -->
+        <div id="panel-chordal" class="card hidden">
+          <h2>Sparse SDP Chordal Decomposition Lab <span class="pill">chordal.mbt</span></h2>
+          <p class="subtext">AMD ordering + logical QDLDL + clique tree merging + Vandenberghe-Andersen exact dual PSD completion — solves up to <strong>100×100 PSD</strong> live in browser Wasm.</p>
+          <div class="control">
+            <div class="control-head"><span>Sparse Graph Topology</span></div>
+            <select id="ctrl-ch-graph">
+              <option value="chain" selected>Banded Chain (bandwidth 2 · 3×3 cliques)</option>
+              <option value="ladder">Power-Grid 2-Row Ladder (OPF-like)</option>
+              <option value="ring">Banded Ring Cycle (fill-in + merging)</option>
+              <option value="arrow">Hub-and-Spoke Arrow (shared hub triangles)</option>
+            </select>
+          </div>
+          <div class="control">
+            <div class="control-head"><span>Matrix Dimension (N × N PSD)</span><span id="val-ch-size" class="control-val">30×30 (465 svec)</span></div>
+            <div class="subtabs" id="chSizeBtns" style="margin-bottom:6px;">
+              <button class="subtab" data-chsize="20">20×20</button>
+              <button class="subtab active" data-chsize="30">30×30</button>
+              <button class="subtab" data-chsize="60">60×60</button>
+              <button class="subtab" data-chsize="100">100×100</button>
+            </div>
+          </div>
+          <div class="control">
+            <div class="control-head"><span>Clique Merge Strategy</span></div>
+            <select id="ctrl-ch-merge">
+              <option value="clique_graph" selected>clique_graph (Habib-Stacho + Kruskal MST)</option>
+              <option value="parent_child">parent_child (Pothen-Sun Tree)</option>
+              <option value="none">none (Unmerged Maximal Cliques)</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <label class="chk-label"><input id="ctrl-ch-compact" type="checkbox" checked /> Compact Augmentation</label>
+          </div>
+          <div class="btn-row">
+            <button id="btn-ch-solve" class="btn">Solve Chordal SDP</button>
+            <button id="btn-ch-compare" class="btn secondary">Compare vs Dense (&le;30×30)</button>
+          </div>
+          <div id="chordalSpeedupBox" class="speedup-banner hidden"></div>
+        </div>
+
         <!-- Controls: Portfolio SOCP -->
-        <div id="panel-portfolio" class="card">
+        <div id="panel-portfolio" class="card hidden">
           <h2>Markowitz Mean-Variance SOCP <span class="pill">SecondOrderConeT(7)</span></h2>
-          <p class="subtext">Maximize <code>&mu;&supT;w &minus; &gamma;t</code> subject to <code>&sum;w = 1</code>, <code>0 &le; w &le; w_max</code>, <code>&Vert;Gw&Vert;&sub2; &le; t &le; &sigma;_max</code>.</p>
+          <p class="subtext">Drag any slider to re-solve the live SOCP + 12-point <code>ParametricSolver</code> efficient frontier smoothly in WebAssembly.</p>
           <div class="control">
             <div class="control-head"><span>Risk Aversion (&gamma;)</span><span id="val-gamma" class="control-val">0.25</span></div>
             <input id="ctrl-gamma" type="range" min="0.05" max="4.0" step="0.05" value="0.25" />
@@ -539,22 +734,22 @@
       </div>
     </div>
 
-    <!-- Dedicated Tab 5: Live Browser Wasm Benchmark Suite -->
+    <!-- TAB 7: LIVE 12-CASE BROWSER WASM BENCHMARK SUITE -->
     <div id="benchView" class="hidden">
       <div class="card">
         <h2>
-          <span>Live Browser WebAssembly Benchmark Suite (All 7 Cones + Parametric MPC)</span>
-          <span id="benchProgressPill" class="pill">Ready · 10 problems</span>
+          <span>Live Browser WebAssembly Benchmark Suite (All 7 Cones + Chordal SDP + Parametric MPC)</span>
+          <span id="benchProgressPill" class="pill">Ready · 12 problems</span>
         </h2>
         <p class="subtext">
-          Runs all 10 multi-cone benchmarks directly inside your browser's WebAssembly VM (1 warmup + repeated timed solves), checks exact objective parity against upstream Rust <code>Clarabel.rs v0.11.1</code>, and runs independent KKT certification on every problem. Click any completed row to inspect its convergence curve below.
+          Runs all 12 multi-cone benchmarks directly inside your browser's WebAssembly VM (1 warmup + repeated timed solves), checks exact objective parity against upstream Rust <code>Clarabel.rs v0.11.1</code>, and runs independent KKT certification on every problem. Click any completed row to inspect its convergence curve below.
         </p>
         <div class="btn-row" style="margin-bottom: 14px;">
-          <button id="btn-run-bench" class="btn">▶ Run All 10 Live Wasm Benchmarks</button>
+          <button id="btn-run-bench" class="btn">▶ Run All 12 Live Wasm Benchmarks</button>
           <select id="ctrl-bench-repeats" style="width: auto;">
             <option value="5">5 runs / problem (fast)</option>
             <option value="12" selected>12 runs / problem (balanced)</option>
-            <option value="25">25 runs / problem (tight σ)</option>
+            <option value="25">25 runs / problem (tight &sigma;)</option>
           </select>
         </div>
 
@@ -574,7 +769,7 @@
                 <th>Iters</th>
                 <th>Browser Wasm</th>
                 <th>Rust 0.11.1 Ref</th>
-                <th>|Δobj| vs Rust</th>
+                <th>|&Delta;obj| vs Rust</th>
                 <th>KKT Audit</th>
               </tr>
             </thead>
@@ -593,8 +788,8 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.2.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
-      <span><a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">Source on GitHub</a></span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.5.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a></span>
     </footer>
   </div>
 
@@ -806,11 +1001,14 @@
       "sdp_mobius_8x8",
       "parametric_frontier_10pt",
       "mpc_12step",
+      "sdp_chordal_chain_30",
+      "sdp_chordal_ladder_60",
     ];
 
     let wasmSolver = null;
-    let activeTab = "portfolio";
+    let activeTab = "mpc";
     let customFmt = "json";
+    let chordalSize = 30;
     let benchResults = [];
 
     const $ = (id) => document.getElementById(id);
@@ -830,8 +1028,8 @@
       }
     }
 
-    function renderKpis(items) {
-      $("kpiGrid").innerHTML = items
+    function renderKpis(items, targetId = "kpiGrid") {
+      $(targetId).innerHTML = items
         .map(
           (k) => `
           <div class="kpi">
@@ -842,8 +1040,8 @@
         .join("");
     }
 
-    function buildConvergenceSvg(trace) {
-      const W = 680, H = 250, padL = 52, padR = 16, padT = 16, padB = 30;
+    function buildConvergenceSvg(trace, H = 240) {
+      const W = 680, padL = 52, padR = 16, padT = 16, padB = 30;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       if (!trace || trace.length === 0) return "";
@@ -935,6 +1133,534 @@
         .join("");
     }
 
+    // =========================================================================
+    // TAB 1: LIVE 60FPS 2D DRONE MPC ENGINE & CANVAS RENDERER
+    // =========================================================================
+    const mpcState = {
+      px: -3.2,
+      py: -1.5,
+      vx: 0.0,
+      vy: 0.0,
+      tx: 2.8,
+      ty: 1.5,
+      obsX: 0.0,
+      obsY: 0.1,
+      obsR: 0.95,
+      obsOn: true,
+      showPlane: true,
+      uMax: 4.5,
+      vMax: 3.2,
+      autoOrbit: true,
+      paused: false,
+      orbitT: 0.0,
+      windX: 0.0,
+      windY: 0.0,
+      windFrames: 0,
+      trail: [],
+      lastRes: null,
+      emaSolveUs: 600,
+      frameCount: 0,
+      dragging: null, // "target" | "obstacle" | null
+      rafId: null,
+      lastTs: 0,
+    };
+
+    const WORLD_BOUND = 5.0; // [-5, 5] x [-5, 5] mapped to canvas
+
+    function worldToCanvas(wx, wy, cw, ch) {
+      const pad = 26;
+      const sx = (cw - 2 * pad) / (2 * WORLD_BOUND);
+      const sy = (ch - 2 * pad) / (2 * WORLD_BOUND);
+      const scale = Math.min(sx, sy);
+      const cx = cw / 2 + wx * scale;
+      const cy = ch / 2 - wy * scale;
+      return { x: cx, y: cy, scale };
+    }
+
+    function canvasToWorld(cx, cy, cw, ch) {
+      const pad = 26;
+      const scale = Math.min((cw - 2 * pad) / (2 * WORLD_BOUND), (ch - 2 * pad) / (2 * WORLD_BOUND));
+      return {
+        x: Math.max(-4.55, Math.min(4.55, (cx - cw / 2) / scale)),
+        y: Math.max(-4.55, Math.min(4.55, (ch / 2 - cy) / scale)),
+      };
+    }
+
+    function drawMpcArena() {
+      const canvas = $("mpcCanvas");
+      const ctx = canvas.getContext("2d");
+      const cw = canvas.width, ch = canvas.height;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const { scale } = worldToCanvas(0, 0, cw, ch);
+      const ox0 = cw / 2, oy0 = ch / 2;
+
+      // Subtle arena background grid
+      ctx.fillStyle = "#080e1b";
+      ctx.fillRect(0, 0, cw, ch);
+
+      const boxTL = worldToCanvas(-4.8, 4.8, cw, ch);
+      const boxBR = worldToCanvas(4.8, -4.8, cw, ch);
+      ctx.fillStyle = "#0c1426";
+      ctx.fillRect(boxTL.x, boxTL.y, boxBR.x - boxTL.x, boxBR.y - boxTL.y);
+
+      ctx.strokeStyle = "#18243c";
+      ctx.lineWidth = 1;
+      for (let g = -4; g <= 4; g++) {
+        const p1 = worldToCanvas(g, -4.8, cw, ch);
+        const p2 = worldToCanvas(g, 4.8, cw, ch);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        const q1 = worldToCanvas(-4.8, g, cw, ch);
+        const q2 = worldToCanvas(4.8, g, cw, ch);
+        ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+      }
+
+      // Arena safety border
+      ctx.strokeStyle = "#2b3d63";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boxTL.x, boxTL.y, boxBR.x - boxTL.x, boxBR.y - boxTL.y);
+
+      const res = mpcState.lastRes;
+
+      // Convex separating tangent hyperplane (if obstacle enabled)
+      if (mpcState.obsOn && mpcState.showPlane && res && (Math.abs(res.plane_nx) > 1e-6 || Math.abs(res.plane_ny) > 1e-6)) {
+        const nx = res.plane_nx, ny = res.plane_ny;
+        // Line: nx*x + ny*y = -plane_rhs
+        const d = -res.plane_rhs;
+        const px = nx * d, py = ny * d;
+        const tx = -ny, ty = nx;
+        const L = 12.0;
+        const a = worldToCanvas(px - tx * L, py - ty * L, cw, ch);
+        const b = worldToCanvas(px + tx * L, py + ty * L, cw, ch);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(boxTL.x, boxTL.y, boxBR.x - boxTL.x, boxBR.y - boxTL.y);
+        ctx.clip();
+
+        // Shade forbidden side softly
+        const fnx = -nx * 14, fny = -ny * 14;
+        const a2 = worldToCanvas(px - tx * L + fnx, py - ty * L + fny, cw, ch);
+        const b2 = worldToCanvas(px + tx * L + fnx, py + ty * L + fny, cw, ch);
+        ctx.fillStyle = "rgba(251, 113, 133, 0.07)";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Keep-out circular obstacle + safety halo
+      if (mpcState.obsOn) {
+        const oc = worldToCanvas(mpcState.obsX, mpcState.obsY, cw, ch);
+        const rPx = mpcState.obsR * scale;
+        const rSafePx = (mpcState.obsR + 0.24) * scale;
+        ctx.beginPath();
+        ctx.arc(oc.x, oc.y, rSafePx, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const grad = ctx.createRadialGradient(oc.x - rPx * 0.25, oc.y - rPx * 0.25, rPx * 0.1, oc.x, oc.y, rPx);
+        grad.addColorStop(0, "rgba(251, 113, 133, 0.42)");
+        grad.addColorStop(1, "rgba(190, 18, 60, 0.24)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(oc.x, oc.y, rPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fecdd3";
+        ctx.font = "600 11px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("NO-FLY", oc.x, oc.y + 4);
+      }
+
+      // Fading history trail
+      if (mpcState.trail.length > 1) {
+        for (let i = 1; i < mpcState.trail.length; i++) {
+          const alpha = (i / mpcState.trail.length) * 0.6;
+          const p0 = worldToCanvas(mpcState.trail[i - 1][0], mpcState.trail[i - 1][1], cw, ch);
+          const p1 = worldToCanvas(mpcState.trail[i][0], mpcState.trail[i][1], cw, ch);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      // Predicted 14-step MPC horizon curve
+      if (res && res.traj_x && res.traj_x.length > 1) {
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i < res.traj_x.length; i++) {
+          const pt = worldToCanvas(res.traj_x[i], res.traj_y[i], cw, ch);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+        for (let i = 1; i < res.traj_x.length; i++) {
+          const pt = worldToCanvas(res.traj_x[i], res.traj_y[i], cw, ch);
+          ctx.fillStyle = i === res.traj_x.length - 1 ? "#34d399" : "rgba(52, 211, 153, 0.85)";
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, i === res.traj_x.length - 1 ? 4.2 : 2.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Draggable Target Waypoint
+      const tc = worldToCanvas(mpcState.tx, mpcState.ty, cw, ch);
+      ctx.beginPath();
+      ctx.arc(tc.x, tc.y, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tc.x - 9, tc.y); ctx.lineTo(tc.x + 9, tc.y);
+      ctx.moveTo(tc.x, tc.y - 9); ctx.lineTo(tc.x, tc.y + 9);
+      ctx.stroke();
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("TARGET", tc.x, tc.y - 21);
+
+      // Drone body + thrust vector arrow
+      const dc = worldToCanvas(mpcState.px, mpcState.py, cw, ch);
+      if (res && res.u0) {
+        const uScale = 0.24;
+        const ue = worldToCanvas(mpcState.px + res.u0[0] * uScale, mpcState.py + res.u0[1] * uScale, cw, ch);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(dc.x, dc.y);
+        ctx.lineTo(ue.x, ue.y);
+        ctx.stroke();
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(ue.x, ue.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Quadrotor arms & rotors
+      const rArm = 11;
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(dc.x - rArm, dc.y - rArm); ctx.lineTo(dc.x + rArm, dc.y + rArm);
+      ctx.moveTo(dc.x - rArm, dc.y + rArm); ctx.lineTo(dc.x + rArm, dc.y - rArm);
+      ctx.stroke();
+      for (const [dx, dy] of [[-rArm, -rArm], [rArm, -rArm], [-rArm, rArm], [rArm, rArm]]) {
+        ctx.beginPath();
+        ctx.arc(dc.x + dx, dc.y + dy, 4.6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(dc.x, dc.y, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fill();
+
+      // Wind gust visual flash
+      if (mpcState.windFrames > 0) {
+        ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`WIND GUST (${mpcState.windX.toFixed(1)}, ${mpcState.windY.toFixed(1)}) m/s²`, boxTL.x + 10, boxTL.y + 20);
+      }
+
+      // Live corner watermark
+      ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText("clarabel.mbt · pure Wasm QP", boxBR.x - 10, boxBR.y - 10);
+    }
+
+    function stepMpcFrame(dtSec, forceTelemetry = false) {
+      if (!wasmSolver) return;
+      if (mpcState.autoOrbit && mpcState.dragging !== "target" && !mpcState.paused) {
+        mpcState.orbitT += dtSec * 0.55;
+        mpcState.tx = 3.15 * Math.sin(mpcState.orbitT);
+        mpcState.ty = 2.15 * Math.sin(2.0 * mpcState.orbitT);
+      }
+      const wantTrace = forceTelemetry || mpcState.frameCount === 0 || mpcState.frameCount % 30 === 0;
+      const wx = mpcState.windFrames > 0 ? mpcState.windX : 0.0;
+      const wy = mpcState.windFrames > 0 ? mpcState.windY : 0.0;
+
+      const res = wasmSolver.solve({
+        scenario: "mpc_2d_drone",
+        px: mpcState.px,
+        py: mpcState.py,
+        vx: mpcState.vx,
+        vy: mpcState.vy,
+        target_x: mpcState.tx,
+        target_y: mpcState.ty,
+        obs_x: mpcState.obsX,
+        obs_y: mpcState.obsY,
+        obs_r: mpcState.obsR,
+        obstacle_enabled: mpcState.obsOn,
+        u_max: mpcState.uMax,
+        v_max: mpcState.vMax,
+        sim_dt: mpcState.paused ? 0.005 : Math.min(0.055, Math.max(0.016, dtSec)),
+        wind_x: wx,
+        wind_y: wy,
+        include_telemetry: wantTrace,
+      });
+
+      if (!res.ok) {
+        showError(res.error || "MPC solve error");
+        return;
+      }
+      mpcState.lastRes = res;
+      if (!mpcState.paused) {
+        if (mpcState.windFrames > 0) mpcState.windFrames--;
+        mpcState.px = res.next_state[0];
+        mpcState.py = res.next_state[1];
+        mpcState.vx = res.next_state[2];
+        mpcState.vy = res.next_state[3];
+        mpcState.trail.push([mpcState.px, mpcState.py]);
+        if (mpcState.trail.length > 90) mpcState.trail.shift();
+      }
+
+      const rawUs = res.solve_us > 1 ? res.solve_us : res.wall_ms * 1000.0;
+      mpcState.emaSolveUs = mpcState.frameCount === 0 ? rawUs : 0.85 * mpcState.emaSolveUs + 0.15 * rawUs;
+      const ctrlHz = Math.round(1e6 / Math.max(20, mpcState.emaSolveUs));
+      mpcState.frameCount++;
+
+      // Update live HUD every 4 frames or when forced
+      if (forceTelemetry || mpcState.frameCount % 4 === 1) {
+        const distTarget = Math.hypot(mpcState.px - mpcState.tx, mpcState.py - mpcState.ty);
+        const obsClear = mpcState.obsOn
+          ? Math.hypot(mpcState.px - mpcState.obsX, mpcState.py - mpcState.obsY) - mpcState.obsR
+          : Infinity;
+        const uNorm = Math.hypot(res.u0[0], res.u0[1]);
+        const vNorm = Math.hypot(mpcState.vx, mpcState.vy);
+        const maxUBox = mpcState.uMax * Math.SQRT2;
+        const maxVBox = mpcState.vMax * Math.SQRT2;
+
+        $("mpcRatePill").textContent = `${ctrlHz.toLocaleString()} Hz Wasm · ${fmtUs(mpcState.emaSolveUs)}`;
+        $("mpcCoordReadout").textContent = `drone=(${mpcState.px.toFixed(2)}, ${mpcState.py.toFixed(2)})  target=(${mpcState.tx.toFixed(2)}, ${mpcState.ty.toFixed(2)})`;
+        $("gauge-u-val").textContent = `${uNorm.toFixed(2)} / ${mpcState.uMax.toFixed(1)} m/s²`;
+        $("gauge-u-bar").style.width = `${Math.min(100, (uNorm / maxUBox) * 100).toFixed(1)}%`;
+        $("gauge-v-val").textContent = `${vNorm.toFixed(2)} / ${mpcState.vMax.toFixed(1)} m/s`;
+        $("gauge-v-bar").style.width = `${Math.min(100, (vNorm / maxVBox) * 100).toFixed(1)}%`;
+
+        renderKpis(
+          [
+            { label: "Control Rate", value: `${ctrlHz.toLocaleString()} Hz`, cls: "accent" },
+            { label: "Wasm QP Solve", value: fmtUs(mpcState.emaSolveUs), cls: "cyan" },
+            { label: "IPM Iterations", value: `${res.iterations} (${res.status})` },
+            { label: "Target Distance", value: `${distTarget.toFixed(2)} m` },
+            {
+              label: "Obstacle Margin",
+              value: mpcState.obsOn ? `${obsClear.toFixed(2)} m` : "OFF",
+              cls: obsClear < 0.25 ? "amber" : "accent",
+            },
+            { label: "KKT Residual", value: fmtSci(Math.max(res.r_prim || 0, res.r_dual || 0)) },
+          ],
+          "mpcKpiGrid"
+        );
+      }
+
+      if (wantTrace && res.telemetry && res.telemetry.length > 0) {
+        $("mpcConvBadge").textContent = `${res.iterations} iters · ${fmtUs(rawUs)} · slack=${fmtSci(res.slack_eps)}`;
+        $("mpcConvChartWrap").innerHTML = buildConvergenceSvg(res.telemetry, 195);
+      }
+
+      drawMpcArena();
+    }
+
+    function mpcLoop(ts) {
+      if (activeTab !== "mpc") {
+        mpcState.rafId = null;
+        return;
+      }
+      const dt = mpcState.lastTs ? Math.min(0.05, (ts - mpcState.lastTs) / 1000) : 0.033;
+      mpcState.lastTs = ts;
+      stepMpcFrame(dt, false);
+      mpcState.rafId = requestAnimationFrame(mpcLoop);
+    }
+
+    function startMpcLoop() {
+      if (!mpcState.rafId && wasmSolver && activeTab === "mpc") {
+        mpcState.lastTs = 0;
+        mpcState.rafId = requestAnimationFrame(mpcLoop);
+      }
+    }
+
+    function stopMpcLoop() {
+      if (mpcState.rafId) {
+        cancelAnimationFrame(mpcState.rafId);
+        mpcState.rafId = null;
+      }
+    }
+
+    function wireMpcCanvasEvents() {
+      const canvas = $("mpcCanvas");
+      const getEventWorld = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+        const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+        return canvasToWorld(cx, cy, canvas.width, canvas.height);
+      };
+      canvas.addEventListener("pointerdown", (ev) => {
+        canvas.setPointerCapture(ev.pointerId);
+        const w = getEventWorld(ev);
+        const dObs = Math.hypot(w.x - mpcState.obsX, w.y - mpcState.obsY);
+        if (mpcState.obsOn && dObs <= mpcState.obsR + 0.35) {
+          mpcState.dragging = "obstacle";
+          mpcState.obsX = Math.max(-3.6, Math.min(3.6, w.x));
+          mpcState.obsY = Math.max(-3.6, Math.min(3.6, w.y));
+        } else {
+          mpcState.dragging = "target";
+          mpcState.autoOrbit = false;
+          $("btn-mpc-orbit").textContent = "Auto Figure-8: OFF";
+          $("btn-mpc-orbit").classList.remove("active-toggle");
+          mpcState.tx = w.x;
+          mpcState.ty = w.y;
+        }
+        if (mpcState.paused) stepMpcFrame(0.03, true);
+      });
+      canvas.addEventListener("pointermove", (ev) => {
+        if (!mpcState.dragging) return;
+        const w = getEventWorld(ev);
+        if (mpcState.dragging === "obstacle") {
+          mpcState.obsX = Math.max(-3.6, Math.min(3.6, w.x));
+          mpcState.obsY = Math.max(-3.6, Math.min(3.6, w.y));
+        } else {
+          mpcState.tx = w.x;
+          mpcState.ty = w.y;
+        }
+        if (mpcState.paused) stepMpcFrame(0.03, false);
+      });
+      const endDrag = () => { mpcState.dragging = null; };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+    }
+
+    // =========================================================================
+    // TAB 2: SPARSE SDP CHORDAL DECOMPOSITION VISUALS
+    // =========================================================================
+    function renderChordalVisuals(res) {
+      $("domainTitle").textContent = `Sparse Graph (${res.size} nodes · ${res.n_edges} edges) & Clique Compression`;
+
+      // 1. Sparse Graph Topology SVG
+      const W = 400, H = 205;
+      const n = res.size;
+      const pos = [];
+      if (res.graph === "ladder") {
+        const half = Math.floor(n / 2);
+        for (let i = 0; i < n; i++) {
+          const row = i < half ? 0 : 1;
+          const col = i < half ? i : i - half;
+          const x = 24 + (col / Math.max(1, half - 1)) * (W - 48);
+          const y = row === 0 ? 58 : H - 58;
+          pos.push({ x, y });
+        }
+      } else if (res.graph === "ring") {
+        const cx = W / 2, cy = H / 2, rx = 152, ry = 76;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+          pos.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) });
+        }
+      } else if (res.graph === "arrow") {
+        const cx = W / 2, cy = H / 2, rx = 155, ry = 78;
+        pos.push({ x: cx, y: cy });
+        for (let i = 1; i < n; i++) {
+          const a = -Math.PI / 2 + (2 * Math.PI * (i - 1)) / Math.max(1, n - 1);
+          pos.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) });
+        }
+      } else {
+        // Serpentine banded chain
+        const cols = n <= 30 ? 10 : 20;
+        const rows = Math.ceil(n / cols);
+        for (let i = 0; i < n; i++) {
+          const r = Math.floor(i / cols);
+          const cRaw = i % cols;
+          const c = r % 2 === 0 ? cRaw : cols - 1 - cRaw;
+          const x = 24 + (c / Math.max(1, cols - 1)) * (W - 48);
+          const y = rows === 1 ? H / 2 : 30 + (r / Math.max(1, rows - 1)) * (H - 60);
+          pos.push({ x, y });
+        }
+      }
+
+      const edgesSvg = (res.edges || [])
+        .map(([u, v]) => {
+          const a = pos[u], b = pos[v];
+          if (!a || !b) return "";
+          return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="${n > 50 ? 1.0 : 1.5}"/>`;
+        })
+        .join("");
+      const nodeR = n > 60 ? 2.4 : n > 30 ? 3.2 : 4.6;
+      const nodesSvg = pos
+        .map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${nodeR}" fill="${i === 0 && res.graph === "arrow" ? "#fbbf24" : "#34d399"}"/>`)
+        .join("");
+      $("domainChartWrap").innerHTML = `
+        <svg class="chart" viewBox="0 0 ${W} ${H}">
+          ${edgesSvg}
+          ${nodesSvg}
+          <text x="12" y="${H - 8}" fill="#94a3b8" font-size="10" font-family="monospace">${res.size}×${res.size} PSD → ${res.final_psd_cones} merged cliques (max ${res.max_clique_dim}×${res.max_clique_dim})</text>
+        </svg>`;
+
+      // 2. svec Compression + Clique Dimension Histogram SVG
+      const counts = new Map();
+      for (const d of res.clique_dims || []) {
+        counts.set(d, (counts.get(d) || 0) + 1);
+      }
+      const dims = Array.from(counts.keys()).sort((a, b) => a - b);
+      const maxCnt = Math.max(1, ...Array.from(counts.values()));
+      const h2 = 178, padL = 110, padR = 54;
+      const barW = W - padL - padR;
+      const compRatio = Math.min(1, res.decomposed_m / Math.max(1, res.original_m));
+      let secSvg = `
+        <text x="12" y="16" fill="#94a3b8" font-size="10" font-family="monospace">Conic svec Dimension Compression (${res.compression_ratio.toFixed(2)}× smaller)</text>
+        <text x="${padL - 8}" y="38" fill="#cbd5e1" font-size="10" font-family="monospace" text-anchor="end">Original PSD</text>
+        <rect x="${padL}" y="27" width="${barW}" height="14" rx="3" fill="#fb7185" fill-opacity="0.75"/>
+        <text x="${padL + barW + 5}" y="38" fill="#fecdd3" font-size="10" font-family="monospace">${res.original_m}</text>
+        <text x="${padL - 8}" y="58" fill="#cbd5e1" font-size="10" font-family="monospace" text-anchor="end">Chordal Cliques</text>
+        <rect x="${padL}" y="47" width="${Math.max(4, barW * compRatio).toFixed(1)}" height="14" rx="3" fill="#34d399"/>
+        <text x="${(padL + Math.max(4, barW * compRatio) + 5).toFixed(1)}" y="58" fill="#a7f3d0" font-size="10" font-family="monospace">${res.decomposed_m}</text>
+        <line x1="12" y1="74" x2="${W - 12}" y2="74" stroke="#1e293b"/>
+        <text x="12" y="90" fill="#94a3b8" font-size="10" font-family="monospace">Merged Clique Size Histogram (${res.premerge_psd_cones} raw → ${res.final_psd_cones} merged)</text>`;
+      if (dims.length > 0) {
+        const slot = (W - 36) / dims.length;
+        const bw = Math.min(44, Math.max(14, slot * 0.62));
+        dims.forEach((d, idx) => {
+          const cnt = counts.get(d);
+          const bh = Math.max(4, (cnt / maxCnt) * 56);
+          const x = 18 + idx * slot + (slot - bw) / 2;
+          const y = h2 - 22 - bh;
+          secSvg += `
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#38bdf8"/>
+            <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 3).toFixed(1)}" fill="#e5edf8" font-size="9.5" font-family="monospace" text-anchor="middle">${cnt}</text>
+            <text x="${(x + bw / 2).toFixed(1)}" y="${h2 - 8}" fill="#94a3b8" font-size="9.5" font-family="monospace" text-anchor="middle">${d}×${d}</text>`;
+        });
+      }
+      $("domainSecondaryWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${h2}">${secSvg}</svg>`;
+    }
+
+    // =========================================================================
+    // TABS 3–6 VISUALS (Portfolio, Max-Cut, Max-Entropy, Custom Studio)
+    // =========================================================================
     function renderPortfolioVisuals(res) {
       $("domainTitle").textContent = "Optimal Asset Allocation & 12-Point Efficient Frontier";
       const W = 400, H = 185, left = 84, right = 48, barH = 22, gap = 10;
@@ -1066,10 +1792,7 @@
         const blk0 = res.slack_blocks[0];
         const d = blk0.length;
         if (d <= 8) {
-          const cells = blk0
-            .flat()
-            .map((v) => `<div class="mat-cell">${v.toFixed(3)}</div>`)
-            .join("");
+          const cells = blk0.flat().map((v) => `<div class="mat-cell">${v.toFixed(3)}</div>`).join("");
           $("domainSecondaryWrap").innerHTML = `
             <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;">Block 1 Slack Matrix X = &sum;F_k x_k &minus; F_0 &succeq; 0 (${d}×${d})</div>
             <div class="mat-grid" style="grid-template-columns: repeat(${d}, minmax(48px, 1fr));">${cells}</div>`;
@@ -1084,7 +1807,7 @@
       const spec = CUSTOM_PRESETS[fmt];
       $("customFormatPill").textContent = spec.pill;
       $("customHint").textContent = spec.hint;
-      for (const sb of document.querySelectorAll(".subtab")) {
+      for (const sb of document.querySelectorAll("#panel-custom .subtab")) {
         sb.classList.toggle("active", sb.dataset.fmt === fmt);
       }
       $("customPresetRow").innerHTML = spec.presets
@@ -1099,12 +1822,15 @@
       $("ctrl-custom").value = spec.presets[0].content;
     }
 
+    // =========================================================================
+    // TAB 7: LIVE 12-CASE BENCHMARK SUITE
+    // =========================================================================
     function renderBenchChart(rows) {
       if (!rows.length) {
         $("benchChartWrap").innerHTML = "";
         return;
       }
-      const W = 940, left = 225, right = 95, rowH = 34, top = 16, bot = 16;
+      const W = 940, left = 245, right = 95, rowH = 34, top = 16, bot = 16;
       const H = top + rows.length * rowH + bot;
       const maxUs = Math.max(100, ...rows.map((r) => Math.max(r.browserUs, r.rust_ref_us))) * 1.08;
       const barW = W - left - right;
@@ -1114,7 +1840,7 @@
           const bwWasm = Math.max(2, (r.browserUs / maxUs) * barW);
           const bwRust = Math.max(2, (r.rust_ref_us / maxUs) * barW);
           return `
-            <text x="${left - 10}" y="${y + 15}" fill="#e5edf8" font-size="11.5" text-anchor="end">${r.label}</text>
+            <text x="${left - 10}" y="${y + 15}" fill="#e5edf8" font-size="11.2" text-anchor="end">${r.label}</text>
             <rect x="${left}" y="${y + 2}" width="${bwWasm.toFixed(1)}" height="11" rx="3" fill="#38bdf8"/>
             <text x="${(left + bwWasm + 6).toFixed(1)}" y="${y + 11}" fill="#38bdf8" font-size="10" font-family="monospace">${fmtUs(r.browserUs)}</text>
             <rect x="${left}" y="${y + 16}" width="${bwRust.toFixed(1)}" height="9" rx="3" fill="#34d399" fill-opacity="0.85"/>
@@ -1144,7 +1870,6 @@
           showError(`Benchmark ${cid} failed: ${res.error}`);
           break;
         }
-        // Use high-resolution internal Wasm solve_time mean if available, else wall_ms / repeats
         const browserUs =
           res.mean_solve_us && res.mean_solve_us > 0
             ? res.mean_solve_us
@@ -1177,17 +1902,36 @@
       }
       const allCert = benchResults.length === BENCH_CASES.length && benchResults.every((r) => r.is_certified);
       $("benchProgressPill").textContent = allCert
-        ? `Done · 10 / 10 CERTIFIED in Browser Wasm`
+        ? `Done · 12 / 12 CERTIFIED in Browser Wasm`
         : `Completed ${benchResults.length} / ${BENCH_CASES.length}`;
       $("benchProgressPill").className = "pill " + (allCert ? "ok" : "warn");
       btn.disabled = false;
     }
 
-    function runActiveScenario() {
-      if (!wasmSolver || activeTab === "benchmarks") return;
+    // =========================================================================
+    // SCENARIO DISPATCHER (Tabs 2–6)
+    // =========================================================================
+    function runActiveScenario(opts = {}) {
+      if (!wasmSolver || activeTab === "benchmarks" || activeTab === "mpc") return;
       showError("");
       let req;
-      if (activeTab === "portfolio") {
+      if (activeTab === "chordal") {
+        const graph = $("ctrl-ch-graph").value;
+        const merge = $("ctrl-ch-merge").value;
+        const compact = $("ctrl-ch-compact").checked;
+        const compareDense = Boolean(opts.compareDense) && chordalSize <= 30;
+        const svec = (chordalSize * (chordalSize + 1)) / 2;
+        $("val-ch-size").textContent = `${chordalSize}×${chordalSize} (${svec.toLocaleString()} svec)`;
+        $("btn-ch-compare").disabled = chordalSize > 30;
+        req = {
+          scenario: "chordal_sdp",
+          graph,
+          size: chordalSize,
+          merge_method: merge,
+          compact,
+          compare_dense: compareDense,
+        };
+      } else if (activeTab === "portfolio") {
         const gamma = parseFloat($("ctrl-gamma").value);
         const maxVol = parseFloat($("ctrl-vol").value);
         const maxW = parseFloat($("ctrl-wmax").value);
@@ -1239,10 +1983,30 @@
       $("convBadge").textContent = `${res.status} · ${res.iterations} iters · ${res.wall_ms.toFixed(2)} ms Wasm`;
       $("convBadge").className = "pill ok";
 
-      if (activeTab === "portfolio") {
+      if (activeTab === "chordal") {
+        const box = $("chordalSpeedupBox");
+        if (res.dense_speedup != null) {
+          box.classList.remove("hidden");
+          box.textContent =
+            `Dense ${res.size}×${res.size}: ${res.dense_solve_time_ms.toFixed(2)} ms (${res.dense_iterations} iters) vs ` +
+            `Chordal: ${res.solve_time_ms.toFixed(2)} ms (${res.iterations} iters) → ` +
+            `${res.dense_speedup.toFixed(1)}× faster in browser Wasm · |Δobj| = ${fmtSci(res.dense_obj_diff)}`;
+        } else {
+          box.classList.add("hidden");
+        }
         renderKpis([
           { label: "Status", value: res.status, cls: "accent" },
-          { label: "Wasm Time (12-pt frontier)", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
+          { label: "Wasm Solve Time", value: `${res.solve_time_ms.toFixed(2)} ms`, cls: "cyan" },
+          { label: "svec Compression", value: `${res.original_m} → ${res.decomposed_m}`, cls: "accent" },
+          { label: "Cliques (Max Dim)", value: `${res.final_psd_cones} (${res.max_clique_dim}×${res.max_clique_dim})` },
+          { label: "Primal Objective", value: fmtNum(res.obj_val, 5) },
+          { label: "IPM Iterations", value: String(res.iterations) },
+        ]);
+        renderChordalVisuals(res);
+      } else if (activeTab === "portfolio") {
+        renderKpis([
+          { label: "Status", value: res.status, cls: "accent" },
+          { label: "Wasm Time (12-pt)", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
           { label: "Expected Return", value: fmtPct(res.expected_return, 2), cls: "accent" },
           { label: "Portfolio Volatility", value: fmtPct(res.volatility, 2) },
           { label: "Sharpe Ratio", value: fmtNum(res.sharpe_ratio, 3), cls: "cyan" },
@@ -1310,35 +2074,96 @@
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;
         for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b === btn);
+        const isMpc = activeTab === "mpc";
         const isBench = activeTab === "benchmarks";
-        $("workbenchView").classList.toggle("hidden", isBench);
+        $("mpcView").classList.toggle("hidden", !isMpc);
+        $("workbenchView").classList.toggle("hidden", isMpc || isBench);
         $("benchView").classList.toggle("hidden", !isBench);
-        if (!isBench) {
-          for (const id of ["portfolio", "maxcut", "maxent", "custom"]) {
-            $("panel-" + id).classList.toggle("hidden", id !== activeTab);
+        if (isMpc) {
+          startMpcLoop();
+        } else {
+          stopMpcLoop();
+          if (isBench) {
+            if (benchResults.length === 0) runBenchmarkSuite();
+          } else {
+            for (const id of ["chordal", "portfolio", "maxcut", "maxent", "custom"]) {
+              $("panel-" + id).classList.toggle("hidden", id !== activeTab);
+            }
+            runActiveScenario();
           }
-          runActiveScenario();
-        } else if (benchResults.length === 0) {
-          runBenchmarkSuite();
         }
       });
     }
 
+    // Wire MPC controls
+    $("ctrl-umax").addEventListener("input", () => {
+      mpcState.uMax = parseFloat($("ctrl-umax").value);
+      $("val-umax").textContent = mpcState.uMax.toFixed(1) + " m/s²";
+    });
+    $("ctrl-vmax").addEventListener("input", () => {
+      mpcState.vMax = parseFloat($("ctrl-vmax").value);
+      $("val-vmax").textContent = mpcState.vMax.toFixed(1) + " m/s";
+    });
+    $("ctrl-obsr").addEventListener("input", () => {
+      mpcState.obsR = parseFloat($("ctrl-obsr").value);
+      $("val-obsr").textContent = mpcState.obsR.toFixed(2) + " m";
+    });
+    $("ctrl-obs-on").addEventListener("change", () => { mpcState.obsOn = $("ctrl-obs-on").checked; });
+    $("ctrl-plane-on").addEventListener("change", () => { mpcState.showPlane = $("ctrl-plane-on").checked; });
+    $("btn-mpc-orbit").addEventListener("click", () => {
+      mpcState.autoOrbit = !mpcState.autoOrbit;
+      $("btn-mpc-orbit").textContent = `Auto Figure-8: ${mpcState.autoOrbit ? "ON" : "OFF"}`;
+      $("btn-mpc-orbit").classList.toggle("active-toggle", mpcState.autoOrbit);
+    });
+    $("btn-mpc-gust").addEventListener("click", () => {
+      const ang = Math.random() * Math.PI * 2;
+      mpcState.windX = Math.cos(ang) * 6.8;
+      mpcState.windY = Math.sin(ang) * 6.8;
+      mpcState.windFrames = 14;
+    });
+    $("btn-mpc-pause").addEventListener("click", () => {
+      mpcState.paused = !mpcState.paused;
+      $("btn-mpc-pause").textContent = mpcState.paused ? "Resume Sim" : "Pause Sim";
+    });
+    $("btn-mpc-reset").addEventListener("click", () => {
+      mpcState.px = -3.2; mpcState.py = -1.5; mpcState.vx = 0.0; mpcState.vy = 0.0;
+      mpcState.obsX = 0.0; mpcState.obsY = 0.1; mpcState.trail = [];
+      stepMpcFrame(0.03, true);
+    });
+    $("btn-mpc-inspect").addEventListener("click", () => stepMpcFrame(0.03, true));
+    wireMpcCanvasEvents();
+
+    // Wire Chordal controls
+    for (const btn of $("chSizeBtns").querySelectorAll("[data-chsize]")) {
+      btn.addEventListener("click", () => {
+        chordalSize = parseInt(btn.dataset.chsize, 10);
+        for (const b of $("chSizeBtns").querySelectorAll("[data-chsize]")) {
+          b.classList.toggle("active", b === btn);
+        }
+        runActiveScenario();
+      });
+    }
+    $("ctrl-ch-graph").addEventListener("change", () => runActiveScenario());
+    $("ctrl-ch-merge").addEventListener("change", () => runActiveScenario());
+    $("ctrl-ch-compact").addEventListener("change", () => runActiveScenario());
+    $("btn-ch-solve").addEventListener("click", () => runActiveScenario());
+    $("btn-ch-compare").addEventListener("click", () => runActiveScenario({ compareDense: true }));
+
     // Wire Custom Studio format sub-tabs
-    for (const sb of document.querySelectorAll(".subtab")) {
+    for (const sb of document.querySelectorAll("#panel-custom .subtab")) {
       sb.addEventListener("click", () => {
         renderCustomSubtab(sb.dataset.fmt);
         runActiveScenario();
       });
     }
 
-    // Wire interactive sliders & selects
+    // Wire interactive sliders & selects for Tabs 3–5
     for (const id of ["ctrl-gamma", "ctrl-vol", "ctrl-wmax", "ctrl-r1", "ctrl-r4", "ctrl-graph", "ctrl-chord", "ctrl-nstates", "ctrl-mean"]) {
-      $(id).addEventListener("input", runActiveScenario);
-      $(id).addEventListener("change", runActiveScenario);
+      $(id).addEventListener("input", () => runActiveScenario());
+      $(id).addEventListener("change", () => runActiveScenario());
     }
 
-    $("btn-solve-custom").addEventListener("click", runActiveScenario);
+    $("btn-solve-custom").addEventListener("click", () => runActiveScenario());
     $("btn-run-bench").addEventListener("click", runBenchmarkSuite);
     renderCustomSubtab("json");
 
@@ -1348,7 +2173,7 @@
       const kb = (wasmSolver.binaryBytes / 1024).toFixed(1);
       $("wasmStatusPill").textContent = `Wasm v${wasmSolver.wasmVersion} Ready · ${kb} KB (${wasmSolver.loadMs.toFixed(1)} ms)`;
       $("wasmStatusPill").className = "pill ok";
-      runActiveScenario();
+      startMpcLoop();
     } catch (err) {
       $("wasmStatusPill").textContent = "Wasm Load Failed";
       $("wasmStatusPill").className = "pill err";

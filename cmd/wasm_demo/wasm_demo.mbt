@@ -12,7 +12,7 @@ let resp_bytes : Array[Byte] = []
 ///|
 #export_name("wasm_version")
 pub fn wasm_version() -> Int32 {
-  2
+  3
 }
 
 ///|
@@ -185,6 +185,15 @@ fn get_string(
 ) -> String {
   match obj.get(key) {
     Some(String(s)) => s
+    _ => fallback
+  }
+}
+
+///|
+fn get_bool(obj : Map[String, Json], key : String, fallback : Bool) -> Bool {
+  match obj.get(key) {
+    Some(True) => true
+    Some(False) => false
     _ => fallback
   }
 }
@@ -1224,8 +1233,622 @@ fn handle_bench_case(obj : Map[String, Json]) -> String raise {
       out["is_certified"] = Json::boolean(last_rep.solved_count == 10)
       Json::object(out).stringify()
     }
+    "sdp_chordal_chain_30" => {
+      let n = 30
+      let edges = sparse_graph_edges("chain", n)
+      let (p, q, a, bv, cones) = build_sparse_maxcut_dual(n, edges)
+      run_single_bench(
+        case_id, "Sparse Chain SDP (30×30 Chordal)", "Chordal PSD", "(30, 465→84)",
+        p, q, a, bv, cones, 45.896765082618, 1087.71, repeats,
+      )
+    }
+    "sdp_chordal_ladder_60" => {
+      let n = 60
+      let edges = sparse_graph_edges("ladder", n)
+      let (p, q, a, bv, cones) = build_sparse_maxcut_dual(n, edges)
+      run_single_bench(
+        case_id, "Power-Grid Ladder SDP (60×60)", "Chordal PSD", "(60, 1830→274)",
+        p, q, a, bv, cones, 106.627968053264, 1742.54, repeats,
+      )
+    }
     other => error_json("Unknown benchmark case_id: " + other)
   }
+}
+
+///|
+priv struct MpcDroneCache {
+  horizon : Int32
+  wp : Double
+  wp_term : Double
+  ps : @clarabel.ParametricSolver
+  q_idx : Array[Int32]
+  q_vals : Array[Double]
+  b_idx : Array[Int32]
+  b_vals : Array[Double]
+  a_idx : Array[Int32]
+  a_vals : Array[Double]
+}
+
+///|
+let mpc_drone_cache : Ref[MpcDroneCache?] = { val: None, }
+
+///|
+fn find_csc_entry_idx(
+  a : @clarabel.CscMatrix,
+  row : Int32,
+  col : Int32,
+) -> Int32 {
+  let start = a.colptr[col]
+  let stop = a.colptr[col + 1]
+  for k in start..<stop {
+    if a.rowval[k] == row {
+      return k
+    }
+  }
+  -1
+}
+
+///|
+fn get_or_init_mpc_drone() -> MpcDroneCache raise {
+  match mpc_drone_cache.val {
+    Some(cache) => cache
+    None => {
+      let h = 14
+      let dt = 0.12
+      let half_dt2 = 0.5 * dt * dt
+      let drag = 0.35
+      let v_decay = 1.0 - drag * dt
+      let n_states = 4 * (h + 1)
+      let n_vars = n_states + 2 * h + 1
+      let eps_idx = n_vars - 1
+      let wp = 14.0
+      let wv = 1.2
+      let wu = 0.35
+      let wp_term = 36.0
+      let wv_term = 4.0
+
+      let pb = @clarabel.ProblemBuilder::new(n_vars)
+      for t in 0..<h {
+        pb.add_quad_term(4 * t, 4 * t, 2.0 * wp)
+        pb.add_quad_term(4 * t + 1, 4 * t + 1, 2.0 * wp)
+        pb.add_quad_term(4 * t + 2, 4 * t + 2, 2.0 * wv)
+        pb.add_quad_term(4 * t + 3, 4 * t + 3, 2.0 * wv)
+        let u_base = n_states + 2 * t
+        pb.add_quad_term(u_base, u_base, 2.0 * wu)
+        pb.add_quad_term(u_base + 1, u_base + 1, 2.0 * wu)
+      }
+      pb.add_quad_term(4 * h, 4 * h, 2.0 * wp_term)
+      pb.add_quad_term(4 * h + 1, 4 * h + 1, 2.0 * wp_term)
+      pb.add_quad_term(4 * h + 2, 4 * h + 2, 2.0 * wv_term)
+      pb.add_quad_term(4 * h + 3, 4 * h + 3, 2.0 * wv_term)
+      pb.add_quad_term(eps_idx, eps_idx, 2400.0)
+      pb.set_linear_term(eps_idx, 180.0)
+
+      // Rows 0..3: initial state equality constraints
+      pb.add_eq_constraint([(0, 1.0)][:], 0.0)
+      pb.add_eq_constraint([(1, 1.0)][:], 0.0)
+      pb.add_eq_constraint([(2, 1.0)][:], 0.0)
+      pb.add_eq_constraint([(3, 1.0)][:], 0.0)
+
+      // Rows 4..(4 + 4*H - 1): discrete 2D double-integrator dynamics with drag
+      for t in 0..<h {
+        let u_base = n_states + 2 * t
+        pb.add_eq_constraint(
+          [
+            (4 * (t + 1), 1.0),
+            (4 * t, -1.0),
+            (4 * t + 2, -dt),
+            (u_base, -half_dt2),
+          ][:],
+          0.0,
+        )
+        pb.add_eq_constraint(
+          [
+            (4 * (t + 1) + 1, 1.0),
+            (4 * t + 1, -1.0),
+            (4 * t + 3, -dt),
+            (u_base + 1, -half_dt2),
+          ][:],
+          0.0,
+        )
+        pb.add_eq_constraint(
+          [(4 * (t + 1) + 2, 1.0), (4 * t + 2, -v_decay), (u_base, -dt)][:],
+          0.0,
+        )
+        pb.add_eq_constraint(
+          [(4 * (t + 1) + 3, 1.0), (4 * t + 3, -v_decay), (u_base + 1, -dt)][:],
+          0.0,
+        )
+      }
+
+      // Arena box bounds: |px|, |py| <= 4.8 (rows 60..115)
+      for t in 1..<=h {
+        pb.add_le_constraint([(4 * t, 1.0)][:], 4.8)
+        pb.add_le_constraint([(4 * t, -1.0)][:], 4.8)
+        pb.add_le_constraint([(4 * t + 1, 1.0)][:], 4.8)
+        pb.add_le_constraint([(4 * t + 1, -1.0)][:], 4.8)
+      }
+
+      // Velocity bounds: |vx|, |vy| <= v_max (rows 116..171)
+      let row_vel_start = pb.nconstraints()
+      for t in 1..<=h {
+        pb.add_le_constraint([(4 * t + 2, 1.0)][:], 3.2)
+        pb.add_le_constraint([(4 * t + 2, -1.0)][:], 3.2)
+        pb.add_le_constraint([(4 * t + 3, 1.0)][:], 3.2)
+        pb.add_le_constraint([(4 * t + 3, -1.0)][:], 3.2)
+      }
+
+      // Thrust bounds: |ax|, |ay| <= u_max (rows 172..227)
+      let row_u_start = pb.nconstraints()
+      for t in 0..<h {
+        let u_base = n_states + 2 * t
+        pb.add_le_constraint([(u_base, 1.0)][:], 4.5)
+        pb.add_le_constraint([(u_base, -1.0)][:], 4.5)
+        pb.add_le_constraint([(u_base + 1, 1.0)][:], 4.5)
+        pb.add_le_constraint([(u_base + 1, -1.0)][:], 4.5)
+      }
+
+      // Obstacle slack nonnegativity: -eps <= 0 (row 228)
+      pb.add_le_constraint([(eps_idx, -1.0)][:], 0.0)
+
+      // Obstacle separating hyperplane for t=1..H (rows 229..242):
+      // -nx * px_t - ny * py_t - eps <= -(nx * ox + ny * oy + r_safe)
+      let row_obs_start = pb.nconstraints()
+      for t in 1..<=h {
+        pb.add_le_constraint(
+          [(4 * t, -1.0), (4 * t + 1, -1.0), (eps_idx, -1.0)][:],
+          100.0,
+        )
+      }
+
+      let (p, q, a, bv, cones) = pb.build(drop_zeros=false)
+      let settings = @clarabel.DefaultSettings::default()
+      settings.input_sparse_dropzeros = false
+      settings.presolve_enable = false
+      settings.chordal_decomposition_enable = false
+      // Real-time 60fps MPC precision: 1e-6 gives sub-millimeter tracking at maximum speed
+      settings.tol_gap_abs = 1.0e-6
+      settings.tol_gap_rel = 1.0e-6
+      settings.tol_feas = 1.0e-6
+      let ps = @clarabel.ParametricSolver::new(
+        p,
+        q[:],
+        a,
+        bv[:],
+        cones[:],
+        settings~,
+      )
+
+      // Precompute reusable index arrays for zero-allocation updates
+      let q_idx : Array[Int32] = []
+      for t in 0..<=h {
+        q_idx.push(4 * t)
+        q_idx.push(4 * t + 1)
+      }
+      let q_vals = Array::make(q_idx.length(), 0.0)
+
+      let b_idx : Array[Int32] = [0, 1, 2, 3]
+      for k in 0..<(4 * h) {
+        b_idx.push(row_vel_start + k)
+      }
+      for k in 0..<(4 * h) {
+        b_idx.push(row_u_start + k)
+      }
+      for k in 0..<h {
+        b_idx.push(row_obs_start + k)
+      }
+      let b_vals = Array::make(b_idx.length(), 0.0)
+
+      let a_idx : Array[Int32] = []
+      for t in 1..<=h {
+        let row = row_obs_start + (t - 1)
+        let ix = find_csc_entry_idx(a, row, 4 * t)
+        let iy = find_csc_entry_idx(a, row, 4 * t + 1)
+        a_idx.push(ix)
+        a_idx.push(iy)
+      }
+      let a_vals = Array::make(a_idx.length(), 0.0)
+
+      let cache : MpcDroneCache = {
+        horizon: h,
+        wp,
+        wp_term,
+        ps,
+        q_idx,
+        q_vals,
+        b_idx,
+        b_vals,
+        a_idx,
+        a_vals,
+      }
+      mpc_drone_cache.val = Some(cache)
+      cache
+    }
+  }
+}
+
+///|
+fn handle_mpc_2d_drone(obj : Map[String, Json]) -> String raise {
+  let cache = get_or_init_mpc_drone()
+  let h = cache.horizon
+  let n_states = 4 * (h + 1)
+
+  let px0 = @clarabel.clip(get_double(obj, "px", -3.2), -4.75, 4.75)
+  let py0 = @clarabel.clip(get_double(obj, "py", -1.6), -4.75, 4.75)
+  let vx0 = @clarabel.clip(get_double(obj, "vx", 0.0), -6.0, 6.0)
+  let vy0 = @clarabel.clip(get_double(obj, "vy", 0.0), -6.0, 6.0)
+  let tx = @clarabel.clip(get_double(obj, "target_x", 3.0), -4.6, 4.6)
+  let ty = @clarabel.clip(get_double(obj, "target_y", 1.8), -4.6, 4.6)
+  let u_max = @clarabel.clip(get_double(obj, "u_max", 4.5), 1.0, 12.0)
+  let v_max = @clarabel.clip(get_double(obj, "v_max", 3.2), 0.8, 8.0)
+  let sim_dt = @clarabel.clip(get_double(obj, "sim_dt", 0.04), 0.005, 0.15)
+  let wind_x = @clarabel.clip(get_double(obj, "wind_x", 0.0), -8.0, 8.0)
+  let wind_y = @clarabel.clip(get_double(obj, "wind_y", 0.0), -8.0, 8.0)
+  let obs_enabled = get_bool(obj, "obstacle_enabled", true)
+  let obs_x = @clarabel.clip(get_double(obj, "obs_x", 0.0), -4.0, 4.0)
+  let obs_y = @clarabel.clip(get_double(obj, "obs_y", 0.2), -4.0, 4.0)
+  let obs_r = @clarabel.clip(get_double(obj, "obs_r", 0.95), 0.3, 2.2)
+  let include_telemetry = get_bool(obj, "include_telemetry", false)
+
+  // Compute convex separating hyperplane for circular obstacle
+  let r_safe = obs_r + 0.24
+  let mut plane_nx = 0.0
+  let mut plane_ny = 0.0
+  let mut plane_rhs = 100.0
+  if obs_enabled {
+    let seg_x = tx - px0
+    let seg_y = ty - py0
+    let seg_len2 = seg_x * seg_x + seg_y * seg_y
+    let u_proj = if seg_len2 > 1.0e-9 {
+      @clarabel.clip(
+        ((obs_x - px0) * seg_x + (obs_y - py0) * seg_y) / seg_len2,
+        0.0,
+        1.0,
+      )
+    } else {
+      0.0
+    }
+    let cx = px0 + u_proj * seg_x
+    let cy = py0 + u_proj * seg_y
+    let cdx = cx - obs_x
+    let cdy = cy - obs_y
+    let cdist = (cdx * cdx + cdy * cdy).sqrt()
+    let dx0 = px0 - obs_x
+    let dy0 = py0 - obs_y
+    let dist0 = (dx0 * dx0 + dy0 * dy0).sqrt()
+
+    if cdist > r_safe + 0.02 && dist0 > r_safe {
+      // Straight segment clears obstacle: tangent hyperplane separates both p0 and target
+      plane_nx = cdx / cdist
+      plane_ny = cdy / cdist
+    } else {
+      let (rx, ry) = if dist0 > 1.0e-6 {
+        (dx0 / dist0, dy0 / dist0)
+      } else {
+        (-1.0, 0.0)
+      }
+      let t_vec_x = -ry
+      let t_vec_y = rx
+      let tdx = tx - obs_x
+      let tdy = ty - obs_y
+      let dot_r = tdx * rx + tdy * ry
+      if dot_r < 0.35 * r_safe {
+        // Obstacle blocks target: gently tilt tangent normal toward the open shoulder
+        let lat = tdx * t_vec_x +
+          tdy * t_vec_y +
+          0.45 * (vx0 * t_vec_x + vy0 * t_vec_y)
+        let sgn = if lat >= 0.0 { 1.0 } else { -1.0 }
+        let cos_t = 0.9689124217106447 // cos(0.25)
+        let sin_t = 0.24740395925452294 // sin(0.25)
+        plane_nx = cos_t * rx + sgn * sin_t * t_vec_x
+        plane_ny = cos_t * ry + sgn * sin_t * t_vec_y
+      } else {
+        plane_nx = rx
+        plane_ny = ry
+      }
+    }
+    plane_rhs = -(plane_nx * obs_x + plane_ny * obs_y + r_safe)
+  }
+
+  // Fill reusable update buffers in place
+  for t in 0..<h {
+    cache.q_vals[2 * t] = -2.0 * cache.wp * tx
+    cache.q_vals[2 * t + 1] = -2.0 * cache.wp * ty
+  }
+  cache.q_vals[2 * h] = -2.0 * cache.wp_term * tx
+  cache.q_vals[2 * h + 1] = -2.0 * cache.wp_term * ty
+
+  cache.b_vals[0] = px0
+  cache.b_vals[1] = py0
+  cache.b_vals[2] = vx0
+  cache.b_vals[3] = vy0
+  let mut bi = 4
+  for _ in 0..<(4 * h) {
+    cache.b_vals[bi] = v_max
+    bi += 1
+  }
+  for _ in 0..<(4 * h) {
+    cache.b_vals[bi] = u_max
+    bi += 1
+  }
+  for _ in 0..<h {
+    cache.b_vals[bi] = plane_rhs
+    bi += 1
+  }
+
+  for t in 0..<h {
+    cache.a_vals[2 * t] = -plane_nx
+    cache.a_vals[2 * t + 1] = -plane_ny
+  }
+
+  let solver = cache.ps.solver()
+  solver.update_data(
+    @clarabel.MatrixUpdate::NoOp,
+    @clarabel.VectorUpdate::Partial(cache.q_idx, cache.q_vals),
+    @clarabel.MatrixUpdate::Partial(cache.a_idx, cache.a_vals),
+    @clarabel.VectorUpdate::Partial(cache.b_idx, cache.b_vals),
+  )
+
+  let trace = if include_telemetry {
+    solver.solve_with_telemetry()
+  } else {
+    solver.solve()
+    []
+  }
+
+  let sol = solver.solution
+  let traj_x = Array::makei(h + 1, fn(t) { sol.x[4 * t] })
+  let traj_y = Array::makei(h + 1, fn(t) { sol.x[4 * t + 1] })
+  let ax0 = @clarabel.clip(sol.x[n_states], -u_max, u_max)
+  let ay0 = @clarabel.clip(sol.x[n_states + 1], -u_max, u_max)
+
+  // Advance drone physics by sim_dt (with optional external wind disturbance)
+  let eff_ax = ax0 + wind_x
+  let eff_ay = ay0 + wind_y
+  let next_px = @clarabel.clip(
+    px0 + sim_dt * vx0 + 0.5 * sim_dt * sim_dt * eff_ax,
+    -4.8,
+    4.8,
+  )
+  let next_py = @clarabel.clip(
+    py0 + sim_dt * vy0 + 0.5 * sim_dt * sim_dt * eff_ay,
+    -4.8,
+    4.8,
+  )
+  let sim_decay = 1.0 - 0.35 * sim_dt
+  let next_vx = @clarabel.clip(sim_decay * vx0 + sim_dt * eff_ax, -v_max, v_max)
+  let next_vy = @clarabel.clip(sim_decay * vy0 + sim_dt * eff_ay, -v_max, v_max)
+
+  let out : Map[String, Json] = Map([])
+  out["ok"] = Json::boolean(true)
+  out["scenario"] = Json::string("mpc_2d_drone")
+  out["status"] = Json::string(sol.status.to_string())
+  out["iterations"] = jint(sol.iterations)
+  out["solve_us"] = jnum(sol.solve_time * 1.0e6)
+  out["solve_time_ms"] = jnum(sol.solve_time * 1000.0)
+  out["obj_val"] = jnum(sol.obj_val)
+  out["r_prim"] = jnum(sol.r_prim)
+  out["r_dual"] = jnum(sol.r_dual)
+  out["n_vars"] = jint(n_states + 2 * h + 1)
+  out["n_constraints"] = jint(solver.data.m)
+  out["horizon"] = jint(h)
+  out["traj_x"] = jarr_double(traj_x[:])
+  out["traj_y"] = jarr_double(traj_y[:])
+  out["u0"] = jarr_double([ax0, ay0][:])
+  out["next_state"] = jarr_double([next_px, next_py, next_vx, next_vy][:])
+  out["slack_eps"] = jnum(sol.x[n_states + 2 * h])
+  out["obstacle_active"] = Json::boolean(obs_enabled)
+  out["plane_nx"] = jnum(plane_nx)
+  out["plane_ny"] = jnum(plane_ny)
+  out["plane_rhs"] = jnum(plane_rhs)
+  if include_telemetry {
+    out["telemetry"] = telemetry_to_json(trace)
+  }
+  Json::object(out).stringify()
+}
+
+///|
+fn sparse_graph_edges(
+  graph : String,
+  n : Int32,
+) -> Array[(Int32, Int32, Double)] {
+  let edges : Array[(Int32, Int32, Double)] = []
+  match graph {
+    "ladder" => {
+      let half = n / 2
+      for i in 0..<(half - 1) {
+        edges.push((i, i + 1, 1.0 + 0.2 * @math.cos(0.4 * i.to_double())))
+        edges.push(
+          (half + i, half + i + 1, 1.1 + 0.2 * @math.sin(0.3 * i.to_double())),
+        )
+      }
+      for i in 0..<half {
+        edges.push((i, half + i, 1.5))
+      }
+      if half * 2 < n {
+        edges.push((half - 1, n - 1, 1.0))
+      }
+    }
+    "ring" =>
+      for i in 0..<n {
+        let j1 = (i + 1) % n
+        let (u1, v1) = if i < j1 { (i, j1) } else { (j1, i) }
+        edges.push((u1, v1, 1.0 + 0.25 * @math.sin(0.6 * i.to_double())))
+        if i % 2 == 0 {
+          let j2 = (i + 2) % n
+          let (u2, v2) = if i < j2 { (i, j2) } else { (j2, i) }
+          edges.push((u2, v2, 0.85))
+        }
+      }
+    "arrow" => {
+      for i in 1..<n {
+        edges.push((0, i, 1.2 + 0.15 * @math.cos(0.5 * i.to_double())))
+      }
+      for i in 1..<(n - 1) {
+        edges.push((i, i + 1, 1.0))
+      }
+    }
+    _ =>
+      // Default: banded sparse chain (bandwidth 2 -> 3x3 cliques)
+      for i in 0..<n {
+        for k in 1..<=2 {
+          if i + k < n {
+            edges.push(
+              (
+                i,
+                i + k,
+                1.0 + 0.3 * @math.sin(0.5 * i.to_double() + 0.7 * k.to_double()),
+              ),
+            )
+          }
+        }
+      }
+  }
+  edges
+}
+
+///|
+fn build_sparse_maxcut_dual(
+  n : Int32,
+  edges : Array[(Int32, Int32, Double)],
+) -> (
+  @clarabel.CscMatrix,
+  Array[Double],
+  @clarabel.CscMatrix,
+  Array[Double],
+  Array[@clarabel.SupportedConeT],
+) raise {
+  let svec = n * (n + 1) / 2
+  let p = @clarabel.CscMatrix::zeros(n, n)
+  let q = Array::make(n, 1.0)
+  let deg = Array::make(n, 0.0)
+  let bv = Array::make(svec, 0.0)
+  for e in edges {
+    let (u, v, w) = e
+    deg[u] += w
+    deg[v] += w
+    let (r, c) = if u <= v { (u, v) } else { (v, u) }
+    bv[c * (c + 1) / 2 + r] += 0.25 * w * @clarabel.SQRT_2
+  }
+  for i in 0..<n {
+    bv[i * (i + 1) / 2 + i] = -0.25 * deg[i]
+  }
+  let cb = @clarabel.CscBuilder::new(svec, n)
+  for i in 0..<n {
+    cb.push(i * (i + 1) / 2 + i, i, -1.0)
+  }
+  let a = cb.build()
+  (p, q, a, bv, [@clarabel.PSDTriangleConeT(n)])
+}
+
+///|
+fn handle_chordal_sdp(obj : Map[String, Json]) -> String raise {
+  let graph = get_string(obj, "graph", "chain")
+  let size_raw = get_int(obj, "size", 30)
+  let size = if size_raw < 6 {
+    6
+  } else if size_raw > 100 {
+    100
+  } else {
+    size_raw
+  }
+  let merge_method = get_string(obj, "merge_method", "clique_graph")
+  let compact = get_bool(obj, "compact", true)
+  let compare_dense = get_bool(obj, "compare_dense", false) && size <= 30
+
+  let edges = sparse_graph_edges(graph, size)
+  let (p, q, a, bv, cones) = build_sparse_maxcut_dual(size, edges)
+
+  let st = @clarabel.DefaultSettings::default()
+  st.chordal_decomposition_enable = true
+  st.chordal_decomposition_merge_method = merge_method
+  st.chordal_decomposition_compact = compact
+  st.chordal_decomposition_complete_dual = true
+
+  let solver = @clarabel.DefaultSolver::new(p, q[:], a, bv[:], cones[:], st)
+  let summary = solver.chordal_summary()
+  let trace = solver.solve_with_telemetry()
+
+  let clique_dims_json : Array[Json] = []
+  let mut max_clique = 0
+  for d in summary.clique_dims {
+    clique_dims_json.push(jint(d))
+    if d > max_clique {
+      max_clique = d
+    }
+  }
+
+  let edges_json : Array[Json] = []
+  for e in edges {
+    edges_json.push(Json::array([jint(e.0), jint(e.1)]))
+  }
+
+  let out : Map[String, Json] = Map([])
+  out["ok"] = Json::boolean(true)
+  out["scenario"] = Json::string("chordal_sdp")
+  out["graph"] = Json::string(graph)
+  out["size"] = jint(size)
+  out["n_edges"] = jint(edges.length())
+  out["merge_method"] = Json::string(merge_method)
+  out["compact"] = Json::boolean(compact)
+  out["status"] = Json::string(solver.solution.status.to_string())
+  out["iterations"] = jint(solver.solution.iterations)
+  out["solve_time_ms"] = jnum(solver.solution.solve_time * 1000.0)
+  out["obj_val"] = jnum(solver.solution.obj_val)
+  out["obj_val_dual"] = jnum(solver.solution.obj_val_dual)
+  out["r_prim"] = jnum(solver.solution.r_prim)
+  out["r_dual"] = jnum(solver.solution.r_dual)
+  out["is_decomposed"] = Json::boolean(summary.is_decomposed)
+  out["init_psd_cones"] = jint(summary.init_psd_cones)
+  out["premerge_psd_cones"] = jint(summary.premerge_psd_cones)
+  out["final_psd_cones"] = jint(summary.final_psd_cones)
+  out["original_m"] = jint(summary.original_m)
+  out["decomposed_m"] = jint(summary.decomposed_m)
+  out["max_clique_dim"] = jint(max_clique)
+  out["compression_ratio"] = jnum(
+    summary.original_m.to_double() /
+    (if summary.decomposed_m > 1 { summary.decomposed_m } else { 1 }).to_double(),
+  )
+  out["clique_dims"] = Json::array(clique_dims_json)
+  out["edges"] = Json::array(edges_json)
+  out["telemetry"] = telemetry_to_json(trace)
+
+  if size <= 30 {
+    let cert = @clarabel.verify_solution(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      solver.solution,
+    )
+    out["certificate"] = cert_to_json(cert)
+  }
+
+  if compare_dense {
+    let st_dense = @clarabel.DefaultSettings::default()
+    st_dense.chordal_decomposition_enable = false
+    let d_solver = @clarabel.DefaultSolver::new(
+      p,
+      q[:],
+      a,
+      bv[:],
+      cones[:],
+      st_dense,
+    )
+    d_solver.solve()
+    let d_ms = d_solver.solution.solve_time * 1000.0
+    let c_ms = solver.solution.solve_time * 1000.0
+    out["dense_status"] = Json::string(d_solver.solution.status.to_string())
+    out["dense_iterations"] = jint(d_solver.solution.iterations)
+    out["dense_solve_time_ms"] = jnum(d_ms)
+    out["dense_obj_val"] = jnum(d_solver.solution.obj_val)
+    out["dense_obj_diff"] = jnum(
+      (solver.solution.obj_val - d_solver.solution.obj_val).abs(),
+    )
+    out["dense_speedup"] = jnum(if c_ms > 1.0e-6 { d_ms / c_ms } else { 1.0 })
+  }
+  Json::object(out).stringify()
 }
 
 ///|
@@ -1239,6 +1862,8 @@ pub fn solve_request() -> Int32 {
     match parsed {
       Object(obj) =>
         match get_string(obj, "scenario", "") {
+          "mpc_2d_drone" => handle_mpc_2d_drone(obj)
+          "chordal_sdp" => handle_chordal_sdp(obj)
           "portfolio" => handle_portfolio(obj)
           "maxent" => handle_maxent(obj)
           "maxcut" => handle_maxcut(obj)
