@@ -1,6 +1,6 @@
-# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v1.0.0)
+# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v0.11.0)
 
-Final release verification ledger for publishing `zhangjie520/clarabel@1.0.0` (solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
+Final release verification ledger for publishing `zhangjie520/clarabel@0.11.0` (solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
 
 ## 1. Automated Engineering, Mathematical Audit & Verification Gates (Verified)
 
@@ -21,8 +21,8 @@ Final release verification ledger for publishing `zhangjie520/clarabel@1.0.0` (s
   - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings)
   - `moon test --target all --release` (**`137 / 137` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS × 4 Targets = 12 / 12 GREEN**
   - **`91.7%` overall line coverage (`93.1%` core)**
-- [x] **Live Browser Wasm Workbench v5 (`v1.0.0` Componentwise Certs Embedded)**:
-  - `docs/demo/clarabel_demo.wasm`: **`540.5 KB` raw / `240.3 KB` gzip / `185.6 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@1.0.0` consumer verified.
+- [x] **Live Browser Wasm Workbench v5 (`v0.11.0` Componentwise Certs Embedded)**:
+  - `docs/demo/clarabel_demo.wasm`: **`540.5 KB` raw / `240.3 KB` gzip / `185.6 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@0.11.0` consumer verified.
 
 ## 2. Publish Command
 

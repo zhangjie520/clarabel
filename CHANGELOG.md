@@ -4,9 +4,9 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ---
 
-## `v1.0.0` (2026-12-26) — Final Release: Multi-Coordinate Componentwise Verifier, 50-Digit GenPow Audit & Judge CLI
+## `v0.11.0` (2026-12-26) — Final Release: Multi-Coordinate Componentwise Verifier, 50-Digit GenPow Audit & Judge CLI
 
-> **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, and `60` real standard files).
+> **Versioning & Frozen Solver Core**: Published as `v0.11.0` to comply with `mooncakes.io`'s current `0.x.y` registry policy (`Publishing versions with a major version greater than 0 is not enabled`). Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, and `60` real standard files).
 
 - **Multi-Coordinate & Componentwise Verifier Hardening** (`diagnostics.mbt`, `scripts/external_kkt_verifier.py`, `CERT_DEFINITION.md`):
   - Closed multi-coordinate redundant-row Farkas scale-pollution attacks (`A=[[1],[0]], b=[1e8,0], K={0}^2, z=[-1e-8,1]`) via margin-bearing column/row cancellation, active-row ray scale, and per-cone-block ray-relative checks.

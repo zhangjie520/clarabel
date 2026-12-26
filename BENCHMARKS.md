@@ -1,6 +1,6 @@
-# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v1.0.0`)
+# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v0.11.0`)
 
-This report documents **accuracy**, **WebAssembly portability**, **real Chromium end-to-end latency**, and **native/Wasm/JS kernel runtime** for **`clarabel.mbt` `v1.0.0`** (100% pure MoonBit, zero FFI, solver core frozen at `6b54c32`, compiled to `native`, `js`, `wasm`, and `wasm-gc` with `--release`) against upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
+This report documents **accuracy**, **WebAssembly portability**, **real Chromium end-to-end latency**, and **native/Wasm/JS kernel runtime** for **`clarabel.mbt` `v0.11.0`** (100% pure MoonBit, zero FFI, solver core frozen at `6b54c32`, compiled to `native`, `js`, `wasm`, and `wasm-gc` with `--release`) against upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
 
 > **Looking for the timestamped pre-registered Blind 100 (`seed=20270601`, `88/90 = 97.8%` vs Rust BestFixed `59/90 = 65.6%`, $p = 2.98\times 10^{-8}$)?** See [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md) and [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md).
 > **Looking for 60 unmodified real-world third-party standard files (48 Core + 12 Hard / Large Stress files with Raw + Clarabel + DIMACS 2-norm)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) (**`42/48` Core `KKT_PASS`** vs Rust Best-of-Config `44/48`, **`1.36×` Cold / `1.30×` Warm `n=20`** + **`9/12` Hard Stress `PASS`**).

@@ -964,7 +964,7 @@ def verify_external(
         worst_dual_col = -1
         eta_d = 0.0
 
-    # Strict mutually exclusive priority verdict (CERT_DEFINITION.md v1.0.0):
+    # Strict mutually exclusive priority verdict (CERT_DEFINITION.md v0.11.0):
     # Priority 1: Non-finite already returned FAIL; PrimalInfeasible/DualInfeasible already routed above.
     # Priority 2: Variable scale exceeds audit ceiling -> LARGE_SCALE_UNVERIFIED.
     # Priority 3: Solved + max_rel <= tol_pass + raw cone viol <= tol_pass -> PASS.

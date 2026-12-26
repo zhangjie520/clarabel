@@ -309,7 +309,7 @@ def main() -> int:
         assert_verdict(f"valid_data_scale_dual_1e{scale_exp}", rep_vd, "PASS", is_adversarial=False)
 
     # ------------------------------------------------------------------
-    # 10. Multi-Coordinate Scale-Pollution, Redundant-Row, Per-Cone-Block & Componentwise Attacks (v1.0.0)
+    # 10. Multi-Coordinate Scale-Pollution, Redundant-Row, Per-Cone-Block & Componentwise Attacks (v0.11.0)
     # ------------------------------------------------------------------
     # 10a. Counterexample A: Feasible LP A=[[1],[0]], b=[1e8, 0], K={0}^2; fake ray z=[-1e-8, 1]
     #      Global ||A^T z||/(||A||_max ||z||_inf) = 1e-8 <= 1e-6, MUST be rejected by column-wise rho_0 = 1.0!

@@ -5,7 +5,7 @@
 
 [**English README**](./README.mbt.md) | **中文文档** · [**在线离线浏览器工作台 →**](https://zhangjie520.github.io/clarabel/demo/)
 
-**`clarabel.mbt`**（`v1.0.0`，Apache-2.0）是一个 **100% 纯 MoonBit、零 FFI**、公开完整数值能力边界的七类凸锥内点法求解器（`LP · QP · SOCP · Exp · Power · GenPower · 弦分解 SDP`），一套源码编译至 **`wasm` / `wasm-gc` / `js` / `native`**。项目移植自牛津大学 [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs)，并**原创扩展了上游缺失的任意维 `GenPowerCone` Rank-(3,3) 原对偶缩放 + 精确 $O(d)$ 三阶校正算法**。
+**`clarabel.mbt`**（`v0.11.0`，Apache-2.0）是一个 **100% 纯 MoonBit、零 FFI**、公开完整数值能力边界的七类凸锥内点法求解器（`LP · QP · SOCP · Exp · Power · GenPower · 弦分解 SDP`），一套源码编译至 **`wasm` / `wasm-gc` / `js` / `native`**。项目移植自牛津大学 [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs)，并**原创扩展了上游缺失的任意维 `GenPowerCone` Rank-(3,3) 原对偶缩放 + 精确 $O(d)$ 三阶校正算法**。
 
 ### 30 秒速览：核心能力、原创突破与坦诚边界
 
@@ -43,15 +43,15 @@ test "quickstart_qp" {
 }
 ```
 
-**完整文档导航**：[**时间戳预注册盲测 100**](./PREREGISTRATION_BLIND_100.md) · [**60 题真实第三方基准**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow 消融与 Fuzz 审计**](./FUZZ_VERIFICATION.md) · [**认证规范 (`v1.0.0`)**](./CERT_DEFINITION.md) · [**Wasm 4 列对照与多后端基准**](./BENCHMARKS.md) · [**66 题合成压力套件**](./INDUSTRIAL_BENCHMARKS.md) · [**版本演进日志**](./CHANGELOG.md) · [**发包清单**](./RELEASE_CHECKLIST.md)
+**完整文档导航**：[**时间戳预注册盲测 100**](./PREREGISTRATION_BLIND_100.md) · [**60 题真实第三方基准**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow 消融与 Fuzz 审计**](./FUZZ_VERIFICATION.md) · [**认证规范 (`v0.11.0`)**](./CERT_DEFINITION.md) · [**Wasm 4 列对照与多后端基准**](./BENCHMARKS.md) · [**66 题合成压力套件**](./INDUSTRIAL_BENCHMARKS.md) · [**版本演进日志**](./CHANGELOG.md) · [**发包清单**](./RELEASE_CHECKLIST.md)
 
 ---
 
-## 核心验证总览（`v1.0.0`）
+## 核心验证总览（`v0.11.0`）
 
 通过 **3 操作系统 × 4 后端 = 12/12 CI 全绿** + Linux CI 自动 Rust 对照 Artifact，**`137 / 137` 测试全过**（含编译运行的 `README.mbt.md` doctest 与 1,000 步变参数 `ParametricSolver` 稳定性测试），**行覆盖率 `91.7%`（核心库 `93.1%`）**，求解核心严格冻结于 `6b54c32`，全量对比强制单线程：
 
-| 验证套件 | 规模与校验方式 | `clarabel.mbt v1.0.0` | 上游 Rust `Clarabel.rs v0.11.1` | 详细报告 |
+| 验证套件 | 规模与校验方式 | `clarabel.mbt v0.11.0` | 上游 Rust `Clarabel.rs v0.11.1` | 详细报告 |
 | :--- | :--- | :---: | :---: | :--- |
 | **4 项真实数据 `GenPow` 应用** | 50 部门 BEA / 40 维 GP / 60 资产 CRRA / 组 $L_{1.15}$ | **`4/4` `STRICT_PASS`（`4/4` `1e-8`）** | `1/4` 默认 · `2/4` BestFixed | [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) |
 | **时间戳预注册盲测 `GenPow` (100)** | 先推 `0b8d623` 后执行 `seed=20270601`，`d2 ∩ dev = ∅` | **`88/90` `BOTH_1E6`（`82/90` `1e-8`）** + `8/10` 严格 `PRIMAL_RAY` (`96/100`) | `52/90` 默认 · **`59/90`** BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |

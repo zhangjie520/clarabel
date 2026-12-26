@@ -5,7 +5,7 @@
 
 **English** | [**中文文档 (Chinese)**](./README_zh.md) · [**Live Browser Wasm Studio →**](https://zhangjie520.github.io/clarabel/demo/)
 
-**`clarabel.mbt`** (`v1.0.0`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP`) with publicly documented numerical boundaries, compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with arbitrary-dimensional **`GenPowerCone` Rank-(3,3) primal-dual scaling + exact $O(d)$ 3rd-order correction** and ships all 7 cones offline in WebAssembly.
+**`clarabel.mbt`** (`v0.11.0`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP`) with publicly documented numerical boundaries, compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with arbitrary-dimensional **`GenPowerCone` Rank-(3,3) primal-dual scaling + exact $O(d)$ 3rd-order correction** and ships all 7 cones offline in WebAssembly.
 
 ### 30-Second Overview: Capabilities, Algorithmic Contribution & Honest Boundaries
 
@@ -66,7 +66,7 @@ python3 scripts/judge_audit.py --file examples/genpow_reversals/gp500_112_high_d
 python3 scripts/judge_audit.py --verify-only path/to/problem.mps path/to/solution.json
 ```
 
-**Deep-Dive Docs**: [**Pre-Registered Blind 100**](./PREREGISTRATION_BLIND_100.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v1.0.0`)**](./CERT_DEFINITION.md) · [**Wasm 4-Column Portability**](./BENCHMARKS.md) · [**66 Synthetic Scale**](./INDUSTRIAL_BENCHMARKS.md) · [**Changelog**](./CHANGELOG.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
+**Deep-Dive Docs**: [**Pre-Registered Blind 100**](./PREREGISTRATION_BLIND_100.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v0.11.0`)**](./CERT_DEFINITION.md) · [**Wasm 4-Column Portability**](./BENCHMARKS.md) · [**66 Synthetic Scale**](./INDUSTRIAL_BENCHMARKS.md) · [**Changelog**](./CHANGELOG.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
 
 ---
 
@@ -88,11 +88,11 @@ $$
 
 ---
 
-## Verification & Benchmark Summary (`v1.0.0`)
+## Verification & Benchmark Summary (`v0.11.0`)
 
 Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green** + automated Linux CI Rust comparison artifact, **`137 / 137` tests passed** (incl. 1,000-step changing-parameter `ParametricSolver` stability check), **`91.7%` overall line coverage (`93.1%` core)**, solver core frozen at `6b54c32`, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
 
-| Verification Suite | Scope & Auditor | `clarabel.mbt v1.0.0` | Upstream `Clarabel.rs v0.11.1` | Report |
+| Verification Suite | Scope & Auditor | `clarabel.mbt v0.11.0` | Upstream `Clarabel.rs v0.11.1` | Report |
 | :--- | :--- | :---: | :---: | :--- |
 | **4 Real-Data `GenPow` Apps** | 50-sector BEA, 40-var GP, 60-asset CRRA, Group $L_{1.15}$ | **`4/4` `STRICT_PASS` (`4/4` `1e-8`)** | `1/4` Def · `2/4` BestFixed | [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) |
 | **Pre-Registered Blind `GenPow` (100)** | Commit `0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`, CI artifact | **`88/90` `BOTH_1E6` (`82/90` `1e-8`)** + `8/10` strict `PRIMAL_RAY` (`96/100`) | `52/90` Def · **`59/90`** BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |
