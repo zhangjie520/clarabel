@@ -26,6 +26,10 @@ pub(all) struct CertificateReport {
   dual_residual_inf : Double
   primal_residual_rel : Double
   dual_residual_rel : Double
+  componentwise_primal_err : Double
+  componentwise_dual_err : Double
+  worst_primal_row : Int32
+  worst_dual_col : Int32
   complementarity_abs : Double
   duality_gap_abs : Double
   duality_gap_rel : Double
@@ -34,6 +38,7 @@ pub(all) struct CertificateReport {
   infeasibility_residual : Double
   cone_reports : Array[ConeMembershipReport]
   is_certified : Bool
+  is_strict_certified : Bool
 }
 
 ///|
@@ -444,6 +449,10 @@ pub fn verify_solution(
           dual_residual_inf: @double.infinity,
           primal_residual_rel: @double.not_a_number,
           dual_residual_rel: @double.infinity,
+          componentwise_primal_err: @double.not_a_number,
+          componentwise_dual_err: @double.infinity,
+          worst_primal_row: -1,
+          worst_dual_col: -1,
           complementarity_abs: 0.0,
           duality_gap_abs: @double.not_a_number,
           duality_gap_rel: @double.not_a_number,
@@ -452,6 +461,7 @@ pub fn verify_solution(
           infeasibility_residual: @double.infinity,
           cone_reports,
           is_certified: false,
+          is_strict_certified: false,
         }
       }
       let inv_delta = 1.0 / delta
@@ -465,6 +475,10 @@ pub fn verify_solution(
           dual_residual_inf: @double.infinity,
           primal_residual_rel: @double.not_a_number,
           dual_residual_rel: @double.infinity,
+          componentwise_primal_err: @double.not_a_number,
+          componentwise_dual_err: @double.infinity,
+          worst_primal_row: -1,
+          worst_dual_col: -1,
           complementarity_abs: 0.0,
           duality_gap_abs: @double.not_a_number,
           duality_gap_rel: @double.not_a_number,
@@ -473,6 +487,7 @@ pub fn verify_solution(
           infeasibility_residual: @double.infinity,
           cone_reports,
           is_certified: false,
+          is_strict_certified: false,
         }
       }
       let atz_hat = Array::make(n, 0.0)
@@ -481,12 +496,64 @@ pub fn verify_solution(
       let atz_raw = Array::make(n, 0.0)
       a.gemv_t(atz_raw, sol.z[:], 1.0, 0.0)
       let atz_raw_inf = vec_norm_inf(atz_raw[:])
+      // Support-restricted active-row ray scale & column-wise relative cancellation
+      // (defeats redundant-row multi-coordinate attacks like A=[[1],[0]], b=[1e8,0], z=[-1e-8,1])
+      let row_has_a = Array::make(m, false)
+      let col_abs_scale = Array::make(n, 0.0)
+      let col_margin = Array::make(n, 0.0)
+      let row_margin = Array::makei(m, fn(i) {
+        if eliminated[i] && sol.z[i] == 0.0 {
+          0.0
+        } else {
+          (b[i] * sol.z[i]).abs()
+        }
+      })
+      for j in 0..<n {
+        let mut cs = 0.0
+        let mut cm = 0.0
+        for p in a.colptr[j]..<a.colptr[j + 1] {
+          let r = a.rowval[p]
+          let av = a.nzval[p].abs()
+          if av > 0.0 {
+            row_has_a[r] = true
+            cs += av * sol.z[r].abs()
+            cm += row_margin[r]
+          }
+        }
+        col_abs_scale[j] = cs
+        col_margin[j] = cm
+      }
+      let mut z_active_inf = 0.0
+      for i in 0..<m {
+        if row_has_a[i] || b[i].abs() > 0.0 {
+          let zi = sol.z[i].abs()
+          if zi > z_active_inf {
+            z_active_inf = zi
+          }
+        }
+      }
+      if z_active_inf == 0.0 {
+        z_active_inf = z_inf_raw
+      }
       let atz_ray_rel = if a_max_abs > 0.0 {
-        atz_raw_inf / @cmp.maximum(1.0e-300, a_max_abs * z_inf_raw)
+        atz_raw_inf / @cmp.maximum(1.0e-300, a_max_abs * z_active_inf)
       } else {
         0.0
       }
+      let mut atz_colwise_rel = 0.0
+      let mut worst_col = -1
+      for j in 0..<n {
+        let cj = col_abs_scale[j]
+        if cj > 0.0 && col_margin[j] > tol * delta {
+          let rj = atz_raw[j].abs() / cj
+          if rj > atz_colwise_rel {
+            atz_colwise_rel = rj
+            worst_col = j
+          }
+        }
+      }
       let mut max_d_viol_hat = 0.0
+      let mut max_d_blk_rel = 0.0
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -494,11 +561,30 @@ pub fn verify_solution(
         if dv_hat > max_d_viol_hat {
           max_d_viol_hat = dv_hat
         }
+        let blk_inf = vec_norm_inf(sol.z[rptr:rptr + nv])
+        let mut blk_margin = 0.0
+        for i in rptr..<(rptr + nv) {
+          blk_margin += row_margin[i]
+        }
+        if blk_inf > 0.0 &&
+          (blk_margin > tol * delta || blk_inf > 1.0e-10 * z_inf_raw) {
+          let dv_blk = cone_dual_violation(cone, sol.z[rptr:rptr + nv])
+          let br = dv_blk / blk_inf
+          if br > max_d_blk_rel {
+            max_d_blk_rel = br
+          }
+        }
         rptr += nv
       }
       let cone_d_ray_rel = max_d_viol / @cmp.maximum(1.0e-300, z_inf_raw)
-      let infeas_res = @cmp.maximum(infeas_res_hat, atz_ray_rel)
-      let worst_cone_d = @cmp.maximum(max_d_viol_hat, cone_d_ray_rel)
+      let infeas_res = @cmp.maximum(
+        @cmp.maximum(infeas_res_hat, atz_ray_rel),
+        atz_colwise_rel,
+      )
+      let worst_cone_d = @cmp.maximum(
+        @cmp.maximum(max_d_viol_hat, cone_d_ray_rel),
+        max_d_blk_rel,
+      )
       let certified = infeas_res.is_finite() &&
         worst_cone_d.is_finite() &&
         infeas_res <= tol &&
@@ -511,6 +597,10 @@ pub fn verify_solution(
         dual_residual_inf: infeas_res,
         primal_residual_rel: @double.not_a_number,
         dual_residual_rel: infeas_res,
+        componentwise_primal_err: @double.not_a_number,
+        componentwise_dual_err: atz_colwise_rel,
+        worst_primal_row: -1,
+        worst_dual_col: worst_col,
         complementarity_abs: 0.0,
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
@@ -519,12 +609,13 @@ pub fn verify_solution(
         infeasibility_residual: @cmp.maximum(infeas_res, worst_cone_d),
         cone_reports,
         is_certified: certified,
+        is_strict_certified: certified,
       }
     }
     DualInfeasible | AlmostDualInfeasible => {
       // Certificate: (x_hat, s_hat) = (x, s) / (-q^T x) satisfies
       // q^T x_hat == -1, P x_hat == 0, A x_hat + s_hat == 0, s_hat in K,
-      // AND ray-relative residuals for P x, A x + s, and d(s, K).
+      // AND ray-relative & row-wise cancellation checks.
       let qx = vec_dot(q, sol.x[:])
       let delta = -qx
       let x_inf_raw = vec_norm_inf(sol.x[:])
@@ -544,6 +635,10 @@ pub fn verify_solution(
           dual_residual_inf: @double.infinity,
           primal_residual_rel: @double.infinity,
           dual_residual_rel: @double.infinity,
+          componentwise_primal_err: @double.infinity,
+          componentwise_dual_err: @double.infinity,
+          worst_primal_row: -1,
+          worst_dual_col: -1,
           complementarity_abs: 0.0,
           duality_gap_abs: @double.not_a_number,
           duality_gap_rel: @double.not_a_number,
@@ -552,6 +647,7 @@ pub fn verify_solution(
           infeasibility_residual: @double.infinity,
           cone_reports,
           is_certified: false,
+          is_strict_certified: false,
         }
       }
       let inv_delta = 1.0 / delta
@@ -566,6 +662,10 @@ pub fn verify_solution(
           dual_residual_inf: @double.infinity,
           primal_residual_rel: @double.infinity,
           dual_residual_rel: @double.infinity,
+          componentwise_primal_err: @double.infinity,
+          componentwise_dual_err: @double.infinity,
+          worst_primal_row: -1,
+          worst_dual_col: -1,
           complementarity_abs: 0.0,
           duality_gap_abs: @double.not_a_number,
           duality_gap_rel: @double.not_a_number,
@@ -574,6 +674,7 @@ pub fn verify_solution(
           infeasibility_residual: @double.infinity,
           cone_reports,
           is_certified: false,
+          is_strict_certified: false,
         }
       }
       let px_hat = Array::make(n, 0.0)
@@ -590,7 +691,7 @@ pub fn verify_solution(
         }
       }
       let px_inf = vec_norm_inf(px_hat[:])
-      // Ray-relative checks on unnormalized (x, s)
+      // Ray-relative & row-wise cancellation checks on unnormalized (x, s)
       let px_raw = Array::make(n, 0.0)
       p_triu.symv(px_raw, sol.x[:], 1.0, 0.0)
       let px_ray_rel = if p_max_abs > 0.0 {
@@ -615,16 +716,71 @@ pub fn verify_solution(
       } else {
         0.0
       }
+      let var_margin = Array::makei(n, fn(i) { (q[i] * sol.x[i]).abs() })
+      let px_abs_scale = Array::make(n, 0.0)
+      for col in 0..<n {
+        let xc = sol.x[col].abs()
+        for k in p_triu.colptr[col]..<p_triu.colptr[col + 1] {
+          let r = p_triu.rowval[k]
+          let pv = p_triu.nzval[k].abs()
+          px_abs_scale[r] += pv * xc
+          if r != col {
+            px_abs_scale[col] += pv * sol.x[r].abs()
+          }
+        }
+      }
+      let mut px_rowwise_rel = 0.0
+      for i in 0..<n {
+        let ci = px_abs_scale[i]
+        if ci > 0.0 && var_margin[i] > tol * delta {
+          let ri = px_raw[i].abs() / ci
+          if ri > px_rowwise_rel {
+            px_rowwise_rel = ri
+          }
+        }
+      }
+      let axs_abs_scale = Array::makei(m, fn(i) { sol.s[i].abs() })
+      let row_var_margin = Array::make(m, 0.0)
+      for j in 0..<n {
+        let xj = sol.x[j].abs()
+        let vm = var_margin[j]
+        for k in a.colptr[j]..<a.colptr[j + 1] {
+          let r = a.rowval[k]
+          let av = a.nzval[k].abs()
+          if av > 0.0 {
+            axs_abs_scale[r] += av * xj
+            row_var_margin[r] += vm
+          }
+        }
+      }
+      let mut axs_rowwise_rel = 0.0
+      let mut worst_row = -1
+      for i in 0..<m {
+        if !eliminated[i] {
+          let ci = axs_abs_scale[i]
+          if ci > 0.0 && row_var_margin[i] > tol * delta {
+            let ri = (ax_raw[i] + sol.s[i]).abs() / ci
+            if ri > axs_rowwise_rel {
+              axs_rowwise_rel = ri
+              worst_row = i
+            }
+          }
+        }
+      }
       let cone_p_ray_rel = if s_inf_raw > 0.0 {
         max_p_viol / @cmp.maximum(1.0e-300, s_inf_raw)
       } else {
         max_p_viol
       }
       let infeas_res = @cmp.maximum(
-        @cmp.maximum(px_inf, ax_s_inf),
-        @cmp.maximum(px_ray_rel, axs_ray_rel),
+        @cmp.maximum(
+          @cmp.maximum(px_inf, ax_s_inf),
+          @cmp.maximum(px_ray_rel, axs_ray_rel),
+        ),
+        @cmp.maximum(px_rowwise_rel, axs_rowwise_rel),
       )
       let mut max_p_viol_hat = 0.0
+      let mut max_p_blk_rel = 0.0
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -632,9 +788,28 @@ pub fn verify_solution(
         if pv_hat > max_p_viol_hat {
           max_p_viol_hat = pv_hat
         }
+        let blk_inf = vec_norm_inf(sol.s[rptr:rptr + nv])
+        let mut blk_margin = 0.0
+        for i in rptr..<(rptr + nv) {
+          blk_margin += row_var_margin[i]
+        }
+        if blk_inf > 0.0 &&
+          (
+            blk_margin > tol * delta ||
+            blk_inf > 1.0e-10 * @cmp.maximum(1.0e-300, s_inf_raw)
+          ) {
+          let pv_blk = cone_primal_violation(cone, sol.s[rptr:rptr + nv])
+          let br = pv_blk / blk_inf
+          if br > max_p_blk_rel {
+            max_p_blk_rel = br
+          }
+        }
         rptr += nv
       }
-      let worst_cone_p = @cmp.maximum(max_p_viol_hat, cone_p_ray_rel)
+      let worst_cone_p = @cmp.maximum(
+        @cmp.maximum(max_p_viol_hat, cone_p_ray_rel),
+        max_p_blk_rel,
+      )
       let certified = infeas_res.is_finite() &&
         worst_cone_p.is_finite() &&
         infeas_res <= tol &&
@@ -643,10 +818,20 @@ pub fn verify_solution(
         status: sol.status,
         primal_obj: @double.not_a_number,
         dual_obj: @double.not_a_number,
-        primal_residual_inf: @cmp.maximum(ax_s_inf, axs_ray_rel),
-        dual_residual_inf: @cmp.maximum(px_inf, px_ray_rel),
+        primal_residual_inf: @cmp.maximum(
+          @cmp.maximum(ax_s_inf, axs_ray_rel),
+          axs_rowwise_rel,
+        ),
+        dual_residual_inf: @cmp.maximum(
+          @cmp.maximum(px_inf, px_ray_rel),
+          px_rowwise_rel,
+        ),
         primal_residual_rel: infeas_res,
         dual_residual_rel: infeas_res,
+        componentwise_primal_err: axs_rowwise_rel,
+        componentwise_dual_err: px_rowwise_rel,
+        worst_primal_row: worst_row,
+        worst_dual_col: -1,
         complementarity_abs: 0.0,
         duality_gap_abs: @double.not_a_number,
         duality_gap_rel: @double.not_a_number,
@@ -655,6 +840,7 @@ pub fn verify_solution(
         infeasibility_residual: @cmp.maximum(infeas_res, worst_cone_p),
         cone_reports,
         is_certified: certified,
+        is_strict_certified: certified,
       }
     }
     _ => ()
@@ -743,6 +929,60 @@ pub fn verify_solution(
     gap_scale,
     @cmp.maximum(norm_s, vec_norm_inf(sol.z[:])),
   )
+  // Componentwise backward error (catches cross-coordinate scale masking)
+  let abs_ax = Array::make(m, 0.0)
+  for j in 0..<n {
+    let xj = sol.x[j].abs()
+    for k in a.colptr[j]..<a.colptr[j + 1] {
+      abs_ax[a.rowval[k]] += a.nzval[k].abs() * xj
+    }
+  }
+  let mut eta_p = 0.0
+  let mut worst_p_row = -1
+  for i in 0..<m {
+    if eliminated[i] && sol.z[i] == 0.0 && sol.s[i] >= 0.0 {
+      continue
+    }
+    let ri = (ax[i] + sol.s[i] - b[i]).abs()
+    let di = @cmp.maximum(1.0, abs_ax[i] + sol.s[i].abs() + b[i].abs())
+    let ei = ri / di
+    if ei > eta_p || worst_p_row < 0 {
+      eta_p = ei
+      worst_p_row = i
+    }
+  }
+  let abs_px = Array::make(n, 0.0)
+  for col in 0..<n {
+    let xc = sol.x[col].abs()
+    for k in p_triu.colptr[col]..<p_triu.colptr[col + 1] {
+      let r = p_triu.rowval[k]
+      let pv = p_triu.nzval[k].abs()
+      abs_px[r] += pv * xc
+      if r != col {
+        abs_px[col] += pv * sol.x[r].abs()
+      }
+    }
+  }
+  let abs_atz = Array::make(n, 0.0)
+  for j in 0..<n {
+    let mut sabs = 0.0
+    for k in a.colptr[j]..<a.colptr[j + 1] {
+      sabs += a.nzval[k].abs() * sol.z[a.rowval[k]].abs()
+    }
+    abs_atz[j] = sabs
+  }
+  let mut eta_d = 0.0
+  let mut worst_d_col = -1
+  for j in 0..<n {
+    let rj = (px[j] + q[j] + atz[j]).abs()
+    let dj = @cmp.maximum(1.0, abs_px[j] + q[j].abs() + abs_atz[j])
+    let ej = rj / dj
+    if ej > eta_d || worst_d_col < 0 {
+      eta_d = ej
+      worst_d_col = j
+    }
+  }
+
   let status_ok = sol.status == Solved || sol.status == AlmostSolved
   let is_certified = status_ok &&
     vec_all_finite(sol.x[:]) &&
@@ -754,6 +994,12 @@ pub fn verify_solution(
     comp_abs / comp_scale <= tol &&
     max_p_viol <= tol &&
     max_d_viol <= tol
+  let is_strict_certified = is_certified &&
+    sol.status == Solved &&
+    eta_p.is_finite() &&
+    eta_d.is_finite() &&
+    eta_p <= tol &&
+    eta_d <= tol
 
   {
     status: sol.status,
@@ -763,6 +1009,10 @@ pub fn verify_solution(
     dual_residual_inf: r_dual_inf,
     primal_residual_rel: r_prim_rel,
     dual_residual_rel: r_dual_rel,
+    componentwise_primal_err: eta_p,
+    componentwise_dual_err: eta_d,
+    worst_primal_row: worst_p_row,
+    worst_dual_col: worst_d_col,
     complementarity_abs: comp_abs,
     duality_gap_abs: gap_abs,
     duality_gap_rel: gap_rel,
@@ -771,5 +1021,6 @@ pub fn verify_solution(
     infeasibility_residual: 0.0,
     cone_reports,
     is_certified,
+    is_strict_certified,
   }
 }

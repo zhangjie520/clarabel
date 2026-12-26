@@ -131,6 +131,10 @@ pub(all) struct CertificateReport {
   dual_residual_inf : Double
   primal_residual_rel : Double
   dual_residual_rel : Double
+  componentwise_primal_err : Double
+  componentwise_dual_err : Double
+  worst_primal_row : Int32
+  worst_dual_col : Int32
   complementarity_abs : Double
   duality_gap_abs : Double
   duality_gap_rel : Double
@@ -139,6 +143,7 @@ pub(all) struct CertificateReport {
   infeasibility_residual : Double
   cone_reports : Array[ConeMembershipReport]
   is_certified : Bool
+  is_strict_certified : Bool
 }
 pub fn CertificateReport::summary(Self) -> String
 

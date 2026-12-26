@@ -523,4 +523,45 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
     ok_bigb,
   )
   assert_true(cert_ok_bigb.is_certified)
+
+  // 6) Multi-coordinate redundant-row Farkas attack (v1.0.0 hardening):
+  //    Feasible LP: A = [[1], [0]], b = [1e8, 0], K = {0}^2 (x = 1e8, s = 0 is feasible!).
+  //    Fake ray z = [-1e-8, 1]: delta = 1, ||A^T z||/(||A||_max ||z||_inf) = 1e-8 <= 1e-6,
+  //    BUT column-wise cancellation rho_0 = |(A^T z)_0| / (|A|^T |z|)_0 = 1.0 rejects it!
+  let a_red = @clarabel.CscMatrix::new(2, 1, [0, 1], [0], [1.0])
+  let fake_red = @clarabel.DefaultSolution::new(1, 2)
+  fake_red.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_red.z[0] = -1.0e-8
+  fake_red.z[1] = 1.0
+  let cert_red = @clarabel.verify_solution(
+    p,
+    q[:],
+    a_red,
+    [1.0e8, 0.0][:],
+    [@clarabel.ZeroConeT(2)][:],
+    fake_red,
+  )
+  assert_false(cert_red.is_certified)
+  assert_false(cert_red.is_strict_certified)
+
+  // 7) Cross-coordinate scale masking on Solved solution (v1.0.0 componentwise backward error):
+  //    A = I_2, b = [1e8, 1], K = {0}^2; candidate x = [1e8, 0] violates row 1 by 100%,
+  //    so global r_prim_rel = 1e-8 <= 1e-6, BUT eta_p = 1.0 at row 1 -> is_strict_certified = false!
+  let p2 = @clarabel.CscMatrix::zeros(2, 2)
+  let a_i2 = @clarabel.CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [1.0, 1.0])
+  let bad_comp = @clarabel.DefaultSolution::new(2, 2)
+  bad_comp.status = @clarabel.SolverStatus::Solved
+  bad_comp.x[0] = 1.0e8
+  bad_comp.x[1] = 0.0
+  let cert_comp = @clarabel.verify_solution(
+    p2,
+    [0.0, 0.0][:],
+    a_i2,
+    [1.0e8, 1.0][:],
+    [@clarabel.ZeroConeT(2)][:],
+    bad_comp,
+  )
+  assert_true(cert_comp.componentwise_primal_err >= 0.99)
+  assert_eq(cert_comp.worst_primal_row, 1)
+  assert_false(cert_comp.is_strict_certified)
 }

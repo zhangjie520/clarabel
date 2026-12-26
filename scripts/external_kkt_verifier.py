@@ -561,7 +561,10 @@ def verify_external(
             "reason": "Non-finite iterate",
             "kkt_pass": False,
             "dimacs_1e6_pass": False,
+            "dimacs_1e8_pass": False,
             "both_pass": False,
+            "componentwise_1e6_pass": False,
+            "strict_pass": False,
             "x_inf": float("inf"),
             "r_p_raw": float("inf"),
             "r_d_raw": float("inf"),
@@ -573,6 +576,10 @@ def verify_external(
             "r_d_rel": float("inf"),
             "gap_rel": float("inf"),
             "comp_rel": float("inf"),
+            "eta_p": float("inf"),
+            "eta_d": float("inf"),
+            "worst_primal_row": -1,
+            "worst_dual_col": -1,
             "max_rel": float("inf"),
             "dimacs_rel": float("inf"),
         }
@@ -652,16 +659,53 @@ def verify_external(
         infeas_hat = float(np.max(np.abs(atz_hat))) if len(atz_hat) else 0.0
         atz_raw = A.T @ z
         atz_raw_inf = float(np.max(np.abs(atz_raw))) if len(atz_raw) else 0.0
-        atz_ray_rel = (atz_raw_inf / max(1e-300, a_max_abs * z_inf)) if a_max_abs > 0.0 else 0.0
+        # Support-restricted ray scale (drops completely zero rows 0*x + s_i = 0)
+        A_abs = A.copy()
+        A_abs.data = np.abs(A_abs.data)
+        row_a_inf = np.asarray(A_abs.max(axis=1).toarray()).ravel() if A.shape[0] > 0 else np.zeros(0)
+        active_row_mask = (np.abs(b) > 0.0) | (row_a_inf > 0.0)
+        z_active_inf = float(np.max(np.abs(z[active_row_mask]))) if np.any(active_row_mask) else z_inf
+        atz_ray_rel = (
+            (atz_raw_inf / max(1e-300, a_max_abs * max(1e-300, z_active_inf)))
+            if a_max_abs > 0.0
+            else 0.0
+        )
+        # Column-wise relative cancellation check: rejects redundant-row scale pollution
+        # (e.g., A=[[1],[0]], b=[1e8,0], K={0}^2, z=[-1e-8, 1] -> col 0 has rho_0 = 1.0!)
+        abs_z = np.abs(z)
+        col_abs_scale = np.asarray(A_abs.T @ abs_z).ravel() if A.shape[1] > 0 else np.zeros(0)
+        row_margin = np.abs(b * z)
+        A_pattern = A_abs.copy()
+        A_pattern.data = np.ones_like(A_pattern.data)
+        col_margin = np.asarray(A_pattern.T @ row_margin).ravel() if A.shape[1] > 0 else np.zeros(0)
+        atz_colwise_rel = 0.0
+        worst_dual_col = -1
+        for j in range(len(atz_raw)):
+            cj = float(col_abs_scale[j])
+            if cj > 0.0 and float(col_margin[j]) > tol_pass * delta:
+                rj = abs(float(atz_raw[j])) / cj
+                if rj > atz_colwise_rel:
+                    atz_colwise_rel = rj
+                    worst_dual_col = j
+
+        # Per-cone-block ray-relative violation check (prevents one huge block masking another)
         cone_d_hat = 0.0
+        cone_d_block_rel = 0.0
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
-            cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat[off_f : off_f + cdim], True))
+            z_blk = z[off_f : off_f + cdim]
+            z_hat_blk = z_hat[off_f : off_f + cdim]
+            cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat_blk, True))
+            blk_inf = float(np.max(np.abs(z_blk))) if cdim > 0 else 0.0
+            blk_margin = float(np.sum(row_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
+            if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * z_inf):
+                v_blk = cone_violation_external(ctype, param, z_blk, True)
+                cone_d_block_rel = max(cone_d_block_rel, v_blk / blk_inf)
             off_f += cdim
         cone_d_ray_rel = cone_d_raw / max(1e-300, z_inf)
-        infeas_rel = max(infeas_hat, atz_ray_rel)
-        worst_cone_d = max(cone_d_hat, cone_d_ray_rel)
+        infeas_rel = max(infeas_hat, atz_ray_rel, atz_colwise_rel)
+        worst_cone_d = max(cone_d_hat, cone_d_ray_rel, cone_d_block_rel)
         max_rel = max(infeas_rel, worst_cone_d)
         if not math.isfinite(max_rel):
             verdict, reason = "FAIL", "farkas_nonfinite"
@@ -677,7 +721,10 @@ def verify_external(
             "reason": reason,
             "kkt_pass": is_p,
             "dimacs_1e6_pass": is_p,
+            "dimacs_1e8_pass": bool(status == "PrimalInfeasible" and math.isfinite(max_rel) and max_rel <= 1e-8),
             "both_pass": is_p,
+            "componentwise_1e6_pass": is_p,
+            "strict_pass": is_p,
             "ray_pass": is_p,
             "task_pass": is_p,
             "x_inf": x_inf,
@@ -691,6 +738,10 @@ def verify_external(
             "r_d_rel": infeas_rel,
             "gap_rel": float("nan"),
             "comp_rel": 0.0,
+            "eta_p": float("nan"),
+            "eta_d": atz_colwise_rel,
+            "worst_primal_row": -1,
+            "worst_dual_col": worst_dual_col,
             "max_rel": max_rel,
             "dimacs_rel": max_rel,
         }
@@ -756,15 +807,51 @@ def verify_external(
         axs_raw = A @ x + s
         ax_scale = max(a_max_abs * x_inf, s_inf)
         axs_ray_rel = (float(np.max(np.abs(axs_raw))) / max(1e-300, ax_scale)) if (len(axs_raw) and ax_scale > 0.0) else 0.0
+        # Row-wise relative cancellation checks for P x == 0 and A x + s == 0
+        abs_x = np.abs(x)
+        abs_s = np.abs(s)
+        P_abs = P_sym.copy()
+        P_abs.data = np.abs(P_abs.data)
+        A_abs = A.copy()
+        A_abs.data = np.abs(A_abs.data)
+        var_margin = np.abs(q * x)
+        px_row_scale = np.asarray(P_abs @ abs_x).ravel() if len(px_raw) else np.zeros(0)
+        px_rowwise_rel = 0.0
+        for i in range(len(px_raw)):
+            ci = float(px_row_scale[i])
+            if ci > 0.0 and float(var_margin[i]) > tol_pass * delta:
+                px_rowwise_rel = max(px_rowwise_rel, abs(float(px_raw[i])) / ci)
+        A_pattern = A_abs.copy()
+        A_pattern.data = np.ones_like(A_pattern.data)
+        row_var_margin = np.asarray(A_pattern @ var_margin).ravel() if len(axs_raw) else np.zeros(0)
+        axs_row_scale = (np.asarray(A_abs @ abs_x).ravel() + abs_s) if len(axs_raw) else np.zeros(0)
+        axs_rowwise_rel = 0.0
+        worst_primal_row = -1
+        for i in range(len(axs_raw)):
+            ci = float(axs_row_scale[i])
+            if ci > 0.0 and float(row_var_margin[i]) > tol_pass * delta:
+                ri = abs(float(axs_raw[i])) / ci
+                if ri > axs_rowwise_rel:
+                    axs_rowwise_rel = ri
+                    worst_primal_row = i
+
         cone_p_ray_rel = (cone_p_raw / max(1e-300, s_inf)) if s_inf > 0.0 else cone_p_raw
-        infeas_rel = max(px_inf, axs_inf, px_ray_rel, axs_ray_rel)
         cone_p_hat = 0.0
+        cone_p_block_rel = 0.0
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
-            cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat[off_f : off_f + cdim], False))
+            s_blk = s[off_f : off_f + cdim]
+            s_hat_blk = s_hat[off_f : off_f + cdim]
+            cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat_blk, False))
+            blk_inf = float(np.max(np.abs(s_blk))) if cdim > 0 else 0.0
+            blk_margin = float(np.sum(row_var_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
+            if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * max(1e-300, s_inf)):
+                v_blk = cone_violation_external(ctype, param, s_blk, False)
+                cone_p_block_rel = max(cone_p_block_rel, v_blk / blk_inf)
             off_f += cdim
-        worst_cone_p = max(cone_p_hat, cone_p_ray_rel)
+        infeas_rel = max(px_inf, axs_inf, px_ray_rel, axs_ray_rel, px_rowwise_rel, axs_rowwise_rel)
+        worst_cone_p = max(cone_p_hat, cone_p_ray_rel, cone_p_block_rel)
         max_rel = max(infeas_rel, worst_cone_p)
         if not math.isfinite(max_rel):
             verdict, reason = "FAIL", "farkas_nonfinite"
@@ -780,12 +867,15 @@ def verify_external(
             "reason": reason,
             "kkt_pass": is_p,
             "dimacs_1e6_pass": is_p,
+            "dimacs_1e8_pass": bool(status == "DualInfeasible" and math.isfinite(max_rel) and max_rel <= 1e-8),
             "both_pass": is_p,
+            "componentwise_1e6_pass": is_p,
+            "strict_pass": is_p,
             "ray_pass": is_p,
             "task_pass": is_p,
             "x_inf": x_inf,
-            "r_p_raw": max(axs_inf, axs_ray_rel),
-            "r_d_raw": max(px_inf, px_ray_rel),
+            "r_p_raw": max(axs_inf, axs_ray_rel, axs_rowwise_rel),
+            "r_d_raw": max(px_inf, px_ray_rel, px_rowwise_rel),
             "gap_raw": float("nan"),
             "comp_raw": 0.0,
             "cone_p_raw": worst_cone_p,
@@ -794,6 +884,10 @@ def verify_external(
             "r_d_rel": infeas_rel,
             "gap_rel": float("nan"),
             "comp_rel": 0.0,
+            "eta_p": axs_rowwise_rel,
+            "eta_d": px_rowwise_rel,
+            "worst_primal_row": worst_primal_row,
+            "worst_dual_col": -1,
             "max_rel": max_rel,
             "dimacs_rel": max_rel,
         }
@@ -843,10 +937,36 @@ def verify_external(
     dimacs_cone = max(cone_p_raw / (1.0 + b_l2), cone_d_raw / (1.0 + q_l2))
     dimacs_rel = max(dimacs_p, dimacs_d, dimacs_g, dimacs_c, dimacs_cone)
 
-    # Strict mutually exclusive priority verdict (CERT_DEFINITION.md v0.9.0):
-    # Priority 1: Non-finite already returned FAIL above.
-    # Priority 2: Variable scale exceeds audit ceiling -> LARGE_SCALE_UNVERIFIED
-    #             (audit boundary, NOT a universal claim of mathematical unattained infimum).
+    # Componentwise backward error (catches cross-coordinate scale masking e.g. A=I_2, b=[1e8,1], x=[1e8,0])
+    A_abs = A.copy()
+    A_abs.data = np.abs(A_abs.data)
+    P_abs = P_sym.copy()
+    P_abs.data = np.abs(P_abs.data)
+    abs_x = np.abs(x)
+    abs_z = np.abs(z)
+    if len(r_p_vec) > 0:
+        p_comp_denom = np.maximum(1.0, np.asarray(A_abs @ abs_x).ravel() + np.abs(s) + np.abs(b))
+        eta_p_vec = np.abs(r_p_vec) / p_comp_denom
+        worst_primal_row = int(np.argmax(eta_p_vec))
+        eta_p = float(eta_p_vec[worst_primal_row])
+    else:
+        worst_primal_row = -1
+        eta_p = 0.0
+    if len(r_d_vec) > 0:
+        d_comp_denom = np.maximum(
+            1.0,
+            np.asarray(P_abs @ abs_x).ravel() + np.abs(q) + np.asarray(A_abs.T @ abs_z).ravel(),
+        )
+        eta_d_vec = np.abs(r_d_vec) / d_comp_denom
+        worst_dual_col = int(np.argmax(eta_d_vec))
+        eta_d = float(eta_d_vec[worst_dual_col])
+    else:
+        worst_dual_col = -1
+        eta_d = 0.0
+
+    # Strict mutually exclusive priority verdict (CERT_DEFINITION.md v1.0.0):
+    # Priority 1: Non-finite already returned FAIL; PrimalInfeasible/DualInfeasible already routed above.
+    # Priority 2: Variable scale exceeds audit ceiling -> LARGE_SCALE_UNVERIFIED.
     # Priority 3: Solved + max_rel <= tol_pass + raw cone viol <= tol_pass -> PASS.
     # Priority 4: Solved/AlmostSolved + reduced residual & raw cone viol <= tol_reduced -> REDUCED.
     # Priority 5: Everything else -> FAIL (with explicit reason).
@@ -870,22 +990,25 @@ def verify_external(
             reason = "residual_exceeded"
         verdict = "FAIL"
 
+    valid_bounded = bool(status == "Solved" and x_inf < x_bound_limit and cone_raw_max <= tol_pass)
     kkt_pass = verdict == "PASS"
-    dimacs_1e6_pass = bool(
-        status == "Solved"
-        and x_inf < x_bound_limit
-        and math.isfinite(dimacs_rel)
-        and dimacs_rel <= tol_pass
-        and cone_raw_max <= tol_pass
-    )
+    dimacs_1e6_pass = bool(valid_bounded and math.isfinite(dimacs_rel) and dimacs_rel <= tol_pass)
+    dimacs_1e8_pass = bool(valid_bounded and math.isfinite(dimacs_rel) and dimacs_rel <= 1e-8)
     both_pass = bool(kkt_pass and dimacs_1e6_pass)
+    componentwise_1e6_pass = bool(
+        valid_bounded and math.isfinite(eta_p) and math.isfinite(eta_d) and max(eta_p, eta_d) <= tol_pass
+    )
+    strict_pass = bool(both_pass and componentwise_1e6_pass)
 
     return {
         "verdict": verdict,
         "reason": reason,
         "kkt_pass": kkt_pass,
         "dimacs_1e6_pass": dimacs_1e6_pass,
+        "dimacs_1e8_pass": dimacs_1e8_pass,
         "both_pass": both_pass,
+        "componentwise_1e6_pass": componentwise_1e6_pass,
+        "strict_pass": strict_pass,
         "primal_obj": p_obj,
         "dual_obj": d_obj,
         "x_inf": x_inf,
@@ -902,6 +1025,10 @@ def verify_external(
         "comp_rel": comp_rel,
         "cone_p_rel": cone_p_rel,
         "cone_d_rel": cone_d_rel,
+        "eta_p": eta_p,
+        "eta_d": eta_d,
+        "worst_primal_row": worst_primal_row,
+        "worst_dual_col": worst_dual_col,
         "max_rel": max_rel,
         "dimacs_rel": dimacs_rel,
     }

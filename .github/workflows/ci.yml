@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
@@ -53,7 +53,7 @@ jobs:
       - name: Verify cross-document consistency and zero private path leaks
         run: python3 scripts/check_docs_consistency.py
 
-      - name: Run 122-case adversarial external verifier attack suite (Linux)
+      - name: Run 196-case adversarial & 33-case metamorphic verifier suite (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 -m pip install --quiet numpy scipy
