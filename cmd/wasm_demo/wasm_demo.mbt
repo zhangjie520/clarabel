@@ -12,7 +12,7 @@ let resp_bytes : Array[Byte] = []
 ///|
 #export_name("wasm_version")
 pub fn wasm_version() -> Int32 {
-  4
+  5
 }
 
 ///|
@@ -732,6 +732,8 @@ fn handle_custom_mps(obj : Map[String, Json]) -> String raise {
   out["r_prim"] = jnum(solver.solution.r_prim)
   out["r_dual"] = jnum(solver.solution.r_dual)
   out["x"] = jarr_double(solver.solution.x[:])
+  out["s"] = jarr_double(solver.solution.s[:])
+  out["z"] = jarr_double(solver.solution.z[:])
   out["telemetry"] = telemetry_to_json(trace)
   out["certificate"] = cert_to_json(cert)
   Json::object(out).stringify()
@@ -781,6 +783,8 @@ fn handle_custom_sdpa(obj : Map[String, Json]) -> String raise {
   out["r_prim"] = jnum(solver.solution.r_prim)
   out["r_dual"] = jnum(solver.solution.r_dual)
   out["x"] = jarr_double(solver.solution.x[:])
+  out["s"] = jarr_double(solver.solution.s[:])
+  out["z"] = jarr_double(solver.solution.z[:])
   out["slack_blocks"] = Json::array(blocks_json)
   out["telemetry"] = telemetry_to_json(trace)
   out["certificate"] = cert_to_json(cert)
@@ -1949,6 +1953,73 @@ fn handle_chordal_sdp(obj : Map[String, Json]) -> String raise {
 }
 
 ///|
+fn jmat_double(mat : Array[Array[Double]]) -> Json {
+  let rows : Array[Json] = []
+  for row in mat {
+    rows.push(jarr_double(row[:]))
+  }
+  Json::array(rows)
+}
+
+///|
+fn handle_lyapunov_lmi(obj : Map[String, Json]) -> String raise {
+  let preset = get_string(obj, "preset", "oscillator_2d")
+  let damping = get_double(obj, "damping", 3.0)
+  let stiffness = get_double(obj, "stiffness", 2.0)
+  let min_eig = get_double(obj, "min_eig", 1.0e-3)
+  let (a_sys, q_opt) : (Array[Array[Double]], Array[Array[Double]]?) = match
+    preset {
+    "attitude_3d" =>
+      (
+        [[-1.0, 0.5, 0.0], [-0.5, -2.0, 0.8], [0.2, -0.4, -1.5]],
+        Some([[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 3.0]]),
+      )
+    "unstable_2d" => ([[0.0, 1.0], [-2.0, 0.4]], None)
+    _ => ([[0.0, 1.0], [-stiffness, -damping]], None)
+  }
+  let q_view : ArrayView[Array[Double]]? = match q_opt {
+    Some(qm) => Some(qm[:])
+    None => None
+  }
+  let (p, q, a, b, cones) = @clarabel.build_lyapunov_lmi_problem(
+    a_sys[:],
+    q_weight=q_view,
+    min_eig~,
+  )
+  let st = @clarabel.DefaultSettings::default()
+  let solver = @clarabel.DefaultSolver::new(p, q[:], a, b[:], cones[:], st)
+  let trace = solver.solve_with_telemetry()
+  let res = @clarabel.solve_lyapunov_lmi(
+    a_sys[:],
+    q_weight=q_view,
+    min_eig~,
+    settings=st,
+  )
+  let out : Map[String, Json] = Map([])
+  out["ok"] = Json::boolean(true)
+  out["scenario"] = Json::string("lyapunov_lmi")
+  out["preset"] = Json::string(preset)
+  out["n_states"] = jint(a_sys.length())
+  out["a_sys"] = jmat_double(a_sys)
+  out["p_matrix"] = jmat_double(res.p_matrix)
+  out["min_p_eig"] = jnum(res.min_p_eig)
+  out["max_lyap_deriv_eig"] = jnum(res.max_lyap_deriv_eig)
+  out["decay_rate_bound"] = jnum(res.decay_rate_bound)
+  out["is_stable"] = Json::boolean(res.is_stable)
+  out["status"] = Json::string(res.status.to_string())
+  out["iterations"] = jint(res.iterations)
+  out["solve_time_ms"] = jnum(solver.solution.solve_time * 1000.0)
+  out["obj_val"] = jnum(solver.solution.obj_val)
+  out["x"] = jarr_double(solver.solution.x[:])
+  out["s"] = jarr_double(solver.solution.s[:])
+  out["z"] = jarr_double(solver.solution.z[:])
+  out["problem_json"] = Json::string(solver.to_json_str())
+  out["telemetry"] = telemetry_to_json(trace)
+  out["certificate"] = cert_to_json(res.certificate)
+  Json::object(out).stringify()
+}
+
+///|
 /// Execute the buffered JSON request inside WebAssembly and write the JSON response
 /// into the output byte buffer. Returns the response byte length.
 #export_name("solve_request")
@@ -1960,6 +2031,7 @@ pub fn solve_request() -> Int32 {
       Object(obj) =>
         match get_string(obj, "scenario", "") {
           "mpc_2d_drone" => handle_mpc_2d_drone(obj)
+          "lyapunov_lmi" => handle_lyapunov_lmi(obj)
           "chordal_sdp" => handle_chordal_sdp(obj)
           "portfolio" => handle_portfolio(obj)
           "maxent" => handle_maxent(obj)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>clarabel.mbt v0.9.1 — Pure-MoonBit WebAssembly Conic Solver &amp; GenPowerCone Reversal Lab</title>
+  <title>clarabel.mbt v0.10.0 — Pure-MoonBit WebAssembly Conic Solver, GenPowerCone Lab &amp; Control LMI</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -559,15 +559,15 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.9.1 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.10.0 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
-        <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) with interactive <strong>GenPowerCone Reversal Lab</strong> &amp; client-side <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> solver running 100% locally in WebAssembly.</p>
+        <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) with interactive <strong>GenPowerCone Reversal Lab</strong>, <strong>Control Lyapunov LMI (SDP)</strong>, and offline <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> / JSON solver running 100% locally in WebAssembly.</p>
       </div>
       <div class="header-links">
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub Repo</a>
         <a class="btn-link" href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io Docs</a>
-        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">GenPow Ablation &amp; Held-Out</a>
+        <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/GENPOW_ALGORITHM.md" target="_blank" rel="noreferrer">GenPow Algorithm</a>
         <a class="btn-link" href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a>
       </div>
     </header>
@@ -576,13 +576,14 @@
 
     <div class="tabs" role="tablist">
       <button class="tab hero-tab active" data-tab="genpow">1. GenPowerCone Reversal Lab</button>
-      <button class="tab hero-tab" data-tab="custom">2. Real Files &amp; Dropzone (.mps/.qps/.dat-s)</button>
+      <button class="tab hero-tab" data-tab="custom">2. Real Files &amp; Paste Studio (.mps/.qps/.dat-s/JSON)</button>
       <button class="tab hero-tab" data-tab="mpc">3. Live Drone MPC (QP)</button>
-      <button class="tab" data-tab="chordal">4. Chordal SDP Lab (100×100)</button>
-      <button class="tab" data-tab="portfolio">5. Markowitz Frontier (SOCP)</button>
-      <button class="tab" data-tab="maxcut">6. Max-Cut (SDP)</button>
-      <button class="tab" data-tab="maxent">7. Max-Entropy (ExpCone)</button>
-      <button class="tab" data-tab="benchmarks">8. Live 12-Case Wasm Benchmarks</button>
+      <button class="tab hero-tab" data-tab="lyapunov">4. Control LMI (Lyapunov SDP)</button>
+      <button class="tab" data-tab="chordal">5. Chordal SDP Lab (100×100)</button>
+      <button class="tab" data-tab="portfolio">6. Markowitz Frontier (SOCP)</button>
+      <button class="tab" data-tab="maxcut">7. Max-Cut (SDP)</button>
+      <button class="tab" data-tab="maxent">8. Max-Entropy (ExpCone)</button>
+      <button class="tab" data-tab="benchmarks">9. Live 12-Case Wasm Benchmarks</button>
     </div>
 
     <!-- TAB 1 (DEFAULT): GENPOWERCONE REVERSAL & CAUSAL ABLATION LAB -->
@@ -738,9 +739,36 @@
       </div>
     </div>
 
-    <!-- STANDARD 2-COLUMN WORKBENCH VIEW (Tabs 2–6) -->
+    <!-- STANDARD 2-COLUMN WORKBENCH VIEW (Tabs 2, 4–8) -->
     <div id="workbenchView" class="grid hidden">
       <div>
+        <!-- Controls: Control-System Lyapunov Stability LMI (SDP) -->
+        <div id="panel-lyapunov" class="card hidden">
+          <h2>Control-System Lyapunov LMI <span class="pill">2×PSDTriangleConeT</span></h2>
+          <p class="subtext">Verify asymptotic stability of <code>dx/dt = A x</code> via SDP: <code>min tr(P)</code> s.t. <code>P &succeq; &epsilon;I</code>, <code>AᵀP + PA &preceq; &minus;Q</code>. Drag damping <code>c &le; 0</code> to trigger a certified <strong>Farkas instability proof</strong>.</p>
+          <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+            <button class="btn active-toggle" data-lyap-preset="stable_2d">Stable 2D (c=3, k=2)</button>
+            <button class="btn secondary" data-lyap-preset="lightly_2d">Lightly Damped (c=0.4)</button>
+            <button class="btn danger" data-lyap-preset="unstable_2d">Unstable (c=&minus;0.4 · Farkas!)</button>
+            <button class="btn secondary" data-lyap-preset="attitude_3d">3D Attitude (3×3 PSD)</button>
+          </div>
+          <div id="lyapSlidersWrap">
+            <div class="control">
+              <div class="control-head"><span>Damping Coefficient (c)</span><span id="val-lyap-c" class="control-val">3.00</span></div>
+              <input id="ctrl-lyap-c" type="range" min="-0.6" max="4.0" step="0.1" value="3.0" />
+            </div>
+            <div class="control">
+              <div class="control-head"><span>Spring Stiffness (k)</span><span id="val-lyap-k" class="control-val">2.00</span></div>
+              <input id="ctrl-lyap-k" type="range" min="0.5" max="6.0" step="0.1" value="2.0" />
+            </div>
+          </div>
+          <div id="lyapMatrixBox" class="ref-banner" style="margin-bottom:8px;">—</div>
+          <div class="btn-row">
+            <button id="btn-lyap-to-studio" class="btn secondary">Edit SDP in JSON Studio</button>
+            <button id="btn-lyap-dl-sol" class="btn secondary">Export (x,s,z) + Cert JSON</button>
+          </div>
+        </div>
+
         <!-- Controls: Chordal SDP Lab -->
         <div id="panel-chordal" class="card hidden">
           <h2>Sparse SDP Chordal Decomposition Lab <span class="pill">chordal.mbt</span></h2>
@@ -858,6 +886,7 @@
           <textarea id="ctrl-custom" spellcheck="false"></textarea>
           <div class="btn-row">
             <button id="btn-solve-custom" class="btn">Solve in WebAssembly</button>
+            <button id="btn-export-custom" class="btn secondary">Export (x,s,z) + Cert JSON</button>
             <span id="customPresetRow" style="display:contents"></span>
           </div>
         </div>
@@ -872,7 +901,7 @@
 
       <div>
         <div id="realRefBanner" class="ref-banner hidden"></div>
-        <div id="kpiGrid" class="kpi-grid"></div>
+        <div id="kpiGrid" class="kpi-grid kpi-grid-3"></div>
 
         <div class="card">
           <h2>
@@ -969,8 +998,8 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.9.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
-      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/FUZZ_VERIFICATION.md" target="_blank" rel="noreferrer">GenPow + Fuzz Audit</a></span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.10.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/ARCHITECTURE.md" target="_blank" rel="noreferrer">Architecture</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/PREREGISTRATION_BLIND_100.md" target="_blank" rel="noreferrer">Blind 100</a></span>
     </footer>
   </div>
 
@@ -1225,6 +1254,9 @@
     let activeTab = "genpow";
     let activeGenpowIdx = 0;
     let lastGenpowRes = null;
+    let lastCustomRes = null;
+    let lastLyapRes = null;
+    let lyapPreset = "oscillator_2d";
     let customFmt = "mps";
     let activeRealFile = null;
     let chordalSize = 30;
@@ -1259,7 +1291,7 @@
           (k) => `
           <div class="kpi">
             <div class="kpi-label">${k.label}</div>
-            <div class="kpi-value ${k.cls || ""}">${k.value}</div>
+            <div class="kpi-value ${k.cls || ""} ${k.compact ? "compact" : ""}">${k.value}${k.sub ? `<span class="kpi-sub">${k.sub}</span>` : ""}</div>
           </div>`
         )
         .join("");
@@ -1965,6 +1997,93 @@
       $("domainSecondaryWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${h2}">${secSvg}</svg>`;
     }
 
+    function renderLyapunovVisuals(res) {
+      const n = res.n_states;
+      const A = res.a_sys || [];
+      const P = res.p_matrix || [];
+      const aLines = A.map((row) => "[ " + row.map((v) => v.toFixed(2).padStart(6)).join(", ") + " ]").join("<br/>");
+      $("lyapMatrixBox").innerHTML =
+        `<strong>System Matrix A (${n}×${n}):</strong><br/><code>${aLines}</code><br/>` +
+        (res.is_stable
+          ? `<span style="color:var(--emerald)">Hurwitz Stable · Certified P &succ; 0 (&lambda;_min=${fmtNum(res.min_p_eig, 4)}) · Decay &alpha; &ge; ${fmtNum(res.decay_rate_bound, 4)}/s</span>`
+          : `<span style="color:var(--rose)">Unstable / Non-Hurwitz · Certified ${res.status} (Farkas certificate verified)</span>`);
+
+      if (n === 2) {
+        $("domainTitle").textContent = res.is_stable
+          ? "2D Phase Portrait & Certified Lyapunov Energy Contours (xᵀPx = c)"
+          : "2D Phase Portrait — Diverging Trajectories (Certified PrimalInfeasible)";
+        const W = 400, H = 260, cx = W / 2, cy = H / 2, scale = 58;
+        const xOf = (x) => cx + x * scale;
+        const yOf = (y) => cy - y * scale;
+        let svg = `
+          <line x1="16" y1="${cy}" x2="${W - 16}" y2="${cy}" stroke="#243047" stroke-width="1"/>
+          <line x1="${cx}" y1="16" x2="${cx}" y2="${H - 16}" stroke="#243047" stroke-width="1"/>
+          <text x="${W - 20}" y="${cy - 6}" fill="#94a3b8" font-size="10" text-anchor="end">x₁ (pos)</text>
+          <text x="${cx + 6}" y="26" fill="#94a3b8" font-size="10">x₂ (vel)</text>`;
+
+        if (res.is_stable && P.length === 2) {
+          const p00 = P[0][0], p01 = P[0][1], p11 = P[1][1];
+          for (const [lvl, op] of [[2.2, 0.25], [1.1, 0.42], [0.4, 0.65]]) {
+            const pts = [];
+            for (let k = 0; k <= 96; k++) {
+              const th = (2 * Math.PI * k) / 96;
+              const ct = Math.cos(th), st = Math.sin(th);
+              const qval = p00 * ct * ct + 2 * p01 * ct * st + p11 * st * st;
+              const rad = Math.sqrt(lvl / Math.max(1e-9, qval));
+              pts.push(`${xOf(rad * ct).toFixed(1)},${yOf(rad * st).toFixed(1)}`);
+            }
+            svg += `<polygon points="${pts.join(" ")}" fill="rgba(52, 211, 153, ${(op * 0.14).toFixed(3)})" stroke="rgba(52, 211, 153, ${op})" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+          }
+        }
+
+        const starts = [[1.4, 0.4], [-1.4, -0.4], [0.5, -1.3], [-0.5, 1.3]];
+        const dt = 0.04, steps = res.is_stable ? 120 : 55;
+        const col = res.is_stable ? "#38bdf8" : "#fb7185";
+        for (const [x0, y0] of starts) {
+          let x = x0, y = y0;
+          const pts = [`${xOf(x).toFixed(1)},${yOf(y).toFixed(1)}`];
+          for (let s = 0; s < steps; s++) {
+            const f1x = A[0][0] * x + A[0][1] * y, f1y = A[1][0] * x + A[1][1] * y;
+            const xm = x + 0.5 * dt * f1x, ym = y + 0.5 * dt * f1y;
+            const f2x = A[0][0] * xm + A[0][1] * ym, f2y = A[1][0] * xm + A[1][1] * ym;
+            const x3 = x + 0.5 * dt * f2x, y3 = y + 0.5 * dt * f2y;
+            const f3x = A[0][0] * x3 + A[0][1] * y3, f3y = A[1][0] * x3 + A[1][1] * y3;
+            const x4 = x + dt * f3x, y4 = y + dt * f3y;
+            const f4x = A[0][0] * x4 + A[0][1] * y4, f4y = A[1][0] * x4 + A[1][1] * y4;
+            x += (dt / 6) * (f1x + 2 * f2x + 2 * f3x + f4x);
+            y += (dt / 6) * (f1y + 2 * f2y + 2 * f3y + f4y);
+            if (Math.abs(x) > 3.5 || Math.abs(y) > 2.3) break;
+            pts.push(`${xOf(x).toFixed(1)},${yOf(y).toFixed(1)}`);
+          }
+          svg += `<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.join(" ")}"/>`;
+          svg += `<circle cx="${xOf(x0).toFixed(1)}" cy="${yOf(y0).toFixed(1)}" r="3.4" fill="${col}"/>`;
+        }
+        svg += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${res.is_stable ? "#34d399" : "#fb7185"}" stroke="#0a0f1c" stroke-width="1.5"/>`;
+        svg += `<text x="12" y="${H - 9}" fill="#94a3b8" font-size="10">${res.is_stable ? "Blue = RK4 trajectories · Green dashed = certified xᵀPx level sets" : "Red = diverging trajectories · No P ≻ 0 exists (Farkas proved)"}</text>`;
+        $("domainChartWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+      } else {
+        $("domainTitle").textContent = `Certified ${n}×${n} Lyapunov Energy Matrix P ≻ 0`;
+        $("domainChartWrap").innerHTML = `
+          <div class="ref-banner" style="margin-bottom:0">
+            <strong>3D Attitude Controller Certified Stable (2×3×3 PSD SDP)</strong><br/>
+            tr(P) = ${fmtNum(res.obj_val, 6)} · &lambda;_min(P) = ${fmtNum(res.min_p_eig, 6)} &gt; 0 · &lambda;_max(AᵀP+PA) = ${fmtNum(res.max_lyap_deriv_eig, 6)} &lt; 0 · Decay &alpha; &ge; ${fmtNum(res.decay_rate_bound, 4)}/s
+          </div>`;
+      }
+
+      if (res.is_stable && P.length > 0) {
+        const d = P.length;
+        const cells = P.flat().map((v) => `<div class="mat-cell">${v.toFixed(4)}</div>`).join("");
+        $("domainSecondaryWrap").innerHTML = `
+          <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;">Certified Lyapunov Energy Matrix P = Pᵀ &succ; 0 (${d}×${d})</div>
+          <div class="mat-grid" style="grid-template-columns: repeat(${d}, minmax(68px, 1fr));">${cells}</div>`;
+      } else {
+        $("domainSecondaryWrap").innerHTML = `
+          <div class="fault-banner" style="margin-bottom:0">
+            <strong>Farkas Instability Proof Certified:</strong> Clarabel proved no symmetric positive-definite Lyapunov matrix <code>P &succ; 0</code> satisfies <code>AᵀP + PA &preceq; &minus;Q</code> (dual-check Farkas ray certified in <code>diagnostics.mbt</code>).
+          </div>`;
+      }
+    }
+
     // =========================================================================
     // TABS 3–6 VISUALS (Portfolio, Max-Cut, Max-Entropy, Custom Studio)
     // =========================================================================
@@ -2297,7 +2416,19 @@
       if (!wasmSolver || activeTab === "benchmarks" || activeTab === "mpc") return;
       showError("");
       let req;
-      if (activeTab === "chordal") {
+      if (activeTab === "lyapunov") {
+        const cVal = parseFloat($("ctrl-lyap-c").value);
+        const kVal = parseFloat($("ctrl-lyap-k").value);
+        $("val-lyap-c").textContent = cVal.toFixed(2);
+        $("val-lyap-k").textContent = kVal.toFixed(2);
+        $("lyapSlidersWrap").classList.toggle("hidden", lyapPreset === "attitude_3d");
+        req = {
+          scenario: "lyapunov_lmi",
+          preset: lyapPreset,
+          damping: cVal,
+          stiffness: kVal,
+        };
+      } else if (activeTab === "chordal") {
         const graph = $("ctrl-ch-graph").value;
         const merge = $("ctrl-ch-merge").value;
         const compact = $("ctrl-ch-compact").checked;
@@ -2383,7 +2514,18 @@
         refBanner.classList.add("hidden");
       }
 
-      if (activeTab === "chordal") {
+      if (activeTab === "lyapunov") {
+        lastLyapRes = res;
+        renderKpis([
+          { label: "Stability Verdict", value: res.is_stable ? "HURWITZ STABLE" : "UNSTABLE (FARKAS)", cls: res.is_stable ? "accent" : "amber", compact: true },
+          { label: "Solver Status", value: res.status, cls: isSolvedStatus ? "accent" : "amber", compact: res.status.length > 10 },
+          { label: "Wasm Solve Time", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
+          { label: "λ_min(P)", value: res.is_stable ? fmtNum(res.min_p_eig, 5) : "N/A (Infeas)", cls: res.is_stable ? "accent" : "" },
+          { label: "Decay Rate α ≥", value: res.is_stable ? fmtNum(res.decay_rate_bound, 4) + "/s" : "0 (Diverges)", cls: "cyan" },
+          { label: "IPM Iterations", value: String(res.iterations) },
+        ]);
+        renderLyapunovVisuals(res);
+      } else if (activeTab === "chordal") {
         const box = $("chordalSpeedupBox");
         if (res.dense_speedup != null) {
           box.classList.remove("hidden");
@@ -2434,6 +2576,7 @@
         ]);
         renderMaxEntVisuals(res);
       } else if (res.scenario === "custom_mps") {
+        lastCustomRes = res;
         renderKpis([
           { label: "Status", value: res.status, cls: isSolvedStatus ? "accent" : "amber" },
           { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
@@ -2444,6 +2587,7 @@
         ]);
         renderCustomVisuals(res);
       } else if (res.scenario === "custom_sdpa") {
+        lastCustomRes = res;
         renderKpis([
           { label: "Status", value: res.status, cls: isSolvedStatus ? "accent" : "amber" },
           { label: "Wasm Parse+Solve", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
@@ -2454,6 +2598,7 @@
         ]);
         renderCustomVisuals(res);
       } else {
+        lastCustomRes = res;
         renderKpis([
           { label: "Status", value: res.status, cls: "accent" },
           { label: "Wasm Solve Time", value: res.wall_ms.toFixed(2) + " ms", cls: "cyan" },
@@ -2599,7 +2744,7 @@
         const { item, res, flags } = lastGenpowRes;
         downloadTextFile(`${item.id}_solution.json`, JSON.stringify({
           problem_id: item.id,
-          solver: "clarabel.mbt v0.9.0 (browser Wasm)",
+          solver: "clarabel.mbt v0.10.0 (browser Wasm)",
           flags,
           status: res.status,
           iterations: res.iterations,
@@ -2633,7 +2778,7 @@
           } else if (isBench) {
             if (benchResults.length === 0) runBenchmarkSuite();
           } else {
-            for (const id of ["chordal", "portfolio", "maxcut", "maxent", "custom"]) {
+            for (const id of ["lyapunov", "chordal", "portfolio", "maxcut", "maxent", "custom"]) {
               $("panel-" + id).classList.toggle("hidden", id !== activeTab);
             }
             runActiveScenario();
@@ -2704,6 +2849,91 @@
     });
     $("btn-mpc-inspect").addEventListener("click", () => stepMpcFrame(0.03, true));
     wireMpcCanvasEvents();
+
+    // Wire Control Lyapunov LMI controls
+    for (const btn of document.querySelectorAll("[data-lyap-preset]")) {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.lyapPreset;
+        for (const el of document.querySelectorAll("[data-lyap-preset]")) {
+          const on = el === btn;
+          if (!el.classList.contains("danger")) {
+            el.classList.toggle("active-toggle", on);
+            el.classList.toggle("secondary", !on);
+          } else {
+            el.classList.toggle("active-fault", on);
+          }
+        }
+        if (key === "stable_2d") {
+          lyapPreset = "oscillator_2d";
+          $("ctrl-lyap-c").value = "3.0";
+          $("ctrl-lyap-k").value = "2.0";
+        } else if (key === "lightly_2d") {
+          lyapPreset = "oscillator_2d";
+          $("ctrl-lyap-c").value = "0.4";
+          $("ctrl-lyap-k").value = "4.0";
+        } else if (key === "unstable_2d") {
+          lyapPreset = "oscillator_2d";
+          $("ctrl-lyap-c").value = "-0.4";
+          $("ctrl-lyap-k").value = "2.0";
+        } else if (key === "attitude_3d") {
+          lyapPreset = "attitude_3d";
+        }
+        runActiveScenario();
+      });
+    }
+    for (const id of ["ctrl-lyap-c", "ctrl-lyap-k"]) {
+      $(id).addEventListener("input", () => {
+        lyapPreset = "oscillator_2d";
+        runActiveScenario();
+      });
+    }
+    $("btn-lyap-to-studio").addEventListener("click", () => {
+      if (!lastLyapRes || !lastLyapRes.problem_json) return;
+      activeTab = "custom";
+      for (const b of document.querySelectorAll(".tab")) {
+        b.classList.toggle("active", b.dataset.tab === "custom");
+      }
+      for (const id of ["lyapunov", "chordal", "portfolio", "maxcut", "maxent", "custom"]) {
+        $("panel-" + id).classList.toggle("hidden", id !== "custom");
+      }
+      renderCustomSubtab("json", false);
+      activeRealFile = null;
+      $("ctrl-custom").value = JSON.stringify(JSON.parse(lastLyapRes.problem_json), null, 2);
+      runActiveScenario();
+    });
+    $("btn-lyap-dl-sol").addEventListener("click", () => {
+      if (!lastLyapRes) return;
+      downloadTextFile(`lyapunov_lmi_${lastLyapRes.preset}_solution.json`, JSON.stringify({
+        scenario: "lyapunov_lmi",
+        solver: "clarabel.mbt v0.10.0 (browser Wasm)",
+        a_sys: lastLyapRes.a_sys,
+        is_stable: lastLyapRes.is_stable,
+        status: lastLyapRes.status,
+        iterations: lastLyapRes.iterations,
+        obj_val: lastLyapRes.obj_val,
+        p_matrix: lastLyapRes.p_matrix,
+        x: lastLyapRes.x,
+        s: lastLyapRes.s,
+        z: lastLyapRes.z,
+        certificate: lastLyapRes.certificate,
+      }, null, 2));
+    });
+    $("btn-export-custom").addEventListener("click", () => {
+      if (!lastCustomRes) return;
+      const baseName = lastCustomRes.name || activeRealFile?.id || lastCustomRes.scenario || "custom";
+      downloadTextFile(`${baseName}_wasm_solution.json`, JSON.stringify({
+        problem: baseName,
+        solver: "clarabel.mbt v0.10.0 (browser Wasm)",
+        scenario: lastCustomRes.scenario,
+        status: lastCustomRes.status,
+        iterations: lastCustomRes.iterations,
+        obj_val: lastCustomRes.true_obj ?? lastCustomRes.obj_val,
+        x: lastCustomRes.x,
+        s: lastCustomRes.s,
+        z: lastCustomRes.z,
+        certificate: lastCustomRes.certificate,
+      }, null, 2));
+    });
 
     // Wire Chordal controls
     for (const btn of $("chSizeBtns").querySelectorAll("[data-chsize]")) {

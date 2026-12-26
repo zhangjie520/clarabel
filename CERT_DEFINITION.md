@@ -1,4 +1,4 @@
-# Independent KKT, DIMACS & Numerical Farkas Certificate Specification (`v0.9.1`)
+# Independent KKT, DIMACS & Numerical Farkas Certificate Specification (`v0.10.0`)
 
 To eliminate self-verification bias and ambiguity between raw (unscaled) and normalized residuals, all third-party, `GenPowerCone`, and pre-registered blind benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**.
 
