@@ -4,6 +4,23 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ---
 
+## `v1.0.0` (2026-12-26) — Final Release: Multi-Coordinate Componentwise Verifier, 50-Digit GenPow Audit & Judge CLI
+
+> **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, and `60` real standard files).
+
+- **Multi-Coordinate & Componentwise Verifier Hardening** (`diagnostics.mbt`, `scripts/external_kkt_verifier.py`, `CERT_DEFINITION.md`):
+  - Closed multi-coordinate redundant-row Farkas scale-pollution attacks (`A=[[1],[0]], b=[1e8,0], K={0}^2, z=[-1e-8,1]`) via margin-bearing column/row cancellation, active-row ray scale, and per-cone-block ray-relative checks.
+  - Added per-row/per-column componentwise backward error (`eta_p`, `eta_d`, `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, `DIMACS_1E8_PASS`, `STRICT_PASS`, `is_strict_certified`) defeating cross-coordinate scale masking (`A=I_2, b=[1e8,1], x=[1e8,0]`).
+  - Fixed §3.B status routing specification (`PrimalInfeasible`/`DualInfeasible` dispatched before bounded optimal checks) and expanded adversarial + metamorphic verification to **`0 / 196` false `PASS` + `33 / 33` metamorphic/invariance checks**.
+- **Complete Closed-Form `GENPOW_ALGORITHM.md` Derivation & 50-Digit Independent Dense Oracle**:
+  - Published self-contained closed-form formulas for $M_z$-normalized barrier/gradient/Hessian (explicit $M_z^{-1}/M_z^{-2}$ homogeneity restoration), primal Newton gradient, arbitrary-$(d_1,d_2)$ Rank-(3,3) Dahl-Andersen $H_{\text{PD}}$, Rank-2 Woodbury solve, and $O(d)$ 3rd-order contraction with exact attribution boundaries.
+  - Verified across **100 diverse test points** against 50-digit `decimal.Decimal` raw mathematical definitions (`scripts/audit_genpow_high_precision.py`): `100/100` `H_PD > 0` and `μD - B_- B_-^T > 0`, `10^-16 .. 10^-11` error across interior/skewed/extreme-scale regimes, and full near-boundary conditioning disclosure.
+  - Published head-to-head **4 Real-Data `GenPowerCone` Apps** table (`mbt E`: **`4/4` `STRICT_PASS` & `4/4` `DIMACS ≤ 1e-8`** vs Rust Default `1/4` and Rust BestFixed `2/4`).
+- **1,000-Step Changing-Parameter Stability Test & Single-Command Judge CLI**:
+  - Added 1,000-step changing-$(q, b)$ `ParametricSolver` stability test (`parametric_test.mbt`, `137 / 137` total tests) cross-checked against fresh cold solves (`<= 1e-6` drift, `is_strict_certified == true`).
+  - Added [`scripts/judge_audit.py`](./scripts/judge_audit.py) for 1-command offline Wasm solving & independent external verification of any unseen `.mps`/`.qps`/`.dat-s`/`.json` file or tampered `(x, s, z)` certificate.
+  - Documented `arch0` `faer` (`817 ms/2it`) vs Rust `qdldl` (`3,158 ms/2it`, also `>30s TIMEOUT`) vs MoonBit `qdldl` (`5,669 ms/2it`) attribution in `THIRD_PARTY_BENCHMARKS.md` & `LIMITATIONS.md`.
+
 ## `v0.10.0` (2026-12-26) — Control Lyapunov LMI, Explainability Suite & Offline Wasm Studio
 
 > **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression on `88/90` Blind 100, `491/500` ablation, and `60` real standard files).

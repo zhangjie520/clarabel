@@ -1,8 +1,8 @@
-# Independent KKT, DIMACS & Numerical Farkas Certificate Specification (`v0.10.0`)
+# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v1.0.0`)
 
-To eliminate self-verification bias and ambiguity between raw (unscaled) and normalized residuals, all third-party, `GenPowerCone`, and pre-registered blind benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**.
+To eliminate self-verification bias and ambiguity between global norms, raw unscaled residuals, and per-coordinate feasibility, all third-party, `GenPowerCone`, and pre-registered blind benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](./diagnostics.mbt) (`verify_solution`) and accessible via [`scripts/judge_audit.py`](./scripts/judge_audit.py).
 
-> **Scope of Certification**: Every predicate below is a **finite-precision IEEE-754 `f64` numerical verification check (`NUMERICALLY_VERIFIED`)** under explicit tolerance $\varepsilon = 10^{-6}$, **not** an unconditional exact-arithmetic / rational formal proof.
+> **Scope of Certification**: Every predicate below is a **finite-precision IEEE-754 `f64` numerical verification check (`NUMERICALLY_VERIFIED`)** under explicit tolerances ($\varepsilon = 10^{-6}$ primary, plus $10^{-8}$ strict DIMACS reporting), **not** an unconditional exact-arithmetic formal proof.
 
 ---
 
@@ -12,17 +12,15 @@ Given raw unscaled problem data $(P, q, A, b, \mathcal{K})$ (with $P = P^T \succ
 
 ### A. Explicit Per-Cone Membership Violation Metric $v_{\mathcal{K}_j}(v)$
 
-Because exact Euclidean projection distance differs across nonsymmetric and matrix cones, we state the **exact scalar violation metric** computed for every cone type in both `scripts/external_kkt_verifier.py` and `diagnostics.mbt`:
-
 | Cone $\mathcal{K}_j$ | Primal Violation $v_P(s_j)$ | Dual Violation $v_D(z_j)$ | Metric Definition |
 | :--- | :--- | :--- | :--- |
 | **`ZeroConeT(d)`** | $\|s_j\|_\infty$ | $0$ (if finite) | Coordinate $\ell_\infty$ distance |
 | **`NonnegativeConeT(d)`** | $\max(0, -\min_i s_{j,i})$ | $\max(0, -\min_i z_{j,i})$ | Coordinate $\ell_\infty$ distance |
 | **`SecondOrderConeT(d)`** | $\max(0, \|s_{j,1:}\|_2 - s_{j,0})$ | $\max(0, \|z_{j,1:}\|_2 - z_{j,0})$ | Defining inequality residual ($\sqrt{2} \times$ Euclidean distance) |
-| **`PSDTriangleConeT(d)`** | $\max(0, -\lambda_{\min}(\operatorname{mat}(s_j)))$ | $\max(0, -\lambda_{\min}(\operatorname{mat}(z_j)))$ | **Matrix spectral-norm (operator-norm) distance** to $\mathbb{S}_+^d$ via `numpy.linalg.eigvalsh` *(not vectorized coordinate $\ell_\infty$)* |
+| **`PSDTriangleConeT(d)`** | $\max(0, -\lambda_{\min}(\operatorname{mat}(s_j)))$ | $\max(0, -\lambda_{\min}(\operatorname{mat}(z_j)))$ | **Matrix spectral-norm (operator-norm) distance** to $\mathbb{S}_+^d$ via `numpy.linalg.eigvalsh` |
 | **`ExponentialConeT`** | $\min(v_{\text{bnd}}, v_x, v_z)$ against $y e^{x/y} \le z$ | $\min(v_{\text{bnd}}, v_v, v_w)$ against $-u e^{v/u - 1} \le w$ | Algebraic defining-inequality residual (exact closure boundary) |
 | **`PowerConeT(α)`** | $\max(0, -x, -y, |z| - x^\alpha y^{1-\alpha})$ | $\max(0, -u, -v, |w| - (u/\alpha)^\alpha (v/(1-\alpha))^{1-\alpha})$ | Algebraic defining-inequality residual |
-| **`GenPowerConeT(α, d2)`** | $\max(0, \max_i(-u_i), \|w\|_2 - \prod_i u_i^{\alpha_i})$ | $\max(0, \max_i(-u_i), \|w\|_2 - \prod_i (u_i/\alpha_i)^{\alpha_i})$ | Algebraic defining-inequality residual *(not exact Euclidean projection distance)* |
+| **`GenPowerConeT(α, d2)`** | $\max(0, \max_i(-u_i), \|w\|_2 - \prod_i u_i^{\alpha_i})$ | $\max(0, \max_i(-u_i), \|w\|_2 - \prod_i (u_i/\alpha_i)^{\alpha_i})$ | Algebraic defining-inequality residual |
 
 Overall raw cone violations are $v_P^{\text{raw}} = \max_j v_P(s_j)$ and $v_D^{\text{raw}} = \max_j v_D(z_j)$.
 
@@ -65,71 +63,84 @@ $$
 \end{aligned}
 $$
 
+### E. Componentwise Backward Error (`eta_p`, `eta_d`, `v1.0.0`)
+
+Global $\ell_\infty$ and $\ell_2$ denominators allow a single large coordinate to mask a 100% violation on a small coordinate — e.g., **Counterexample B**: $A = I_2, b = (10^8, 1)^T, \mathcal{K}=\{0\}^2$, candidate $x = (10^8, 0)^T$ violates $x_2 = 1$ by 100%, yet yields $r_p^{\text{rel}} = 10^{-8}$ and $\text{err}_1 \approx 10^{-8}$ (`BOTH_PASS = True`).
+
+In `v1.0.0`, both verifiers additionally compute **per-row / per-column componentwise backward errors** and localize the worst constraint/variable:
+$$
+\eta_p = \max_i \frac{|(Ax + s - b)_i|}{\max\!\bigl(1,\; (|A||x|)_i + |s_i| + |b_i|\bigr)}, \qquad
+\eta_d = \max_j \frac{|(Px + q + A^T z)_j|}{\max\!\bigl(1,\; (|P||x|)_j + |q_j| + (|A|^T |z|)_j\bigr)}
+$$
+along with `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, and `STRICT_PASS = BOTH_PASS ∧ COMPONENTWISE_1E6_PASS` (immediately rejecting Counterexample B with $\eta_p = 1.0$ at row `1`).
+
 ---
 
-## 2. Dual-Check Data-Scale-Hardened Farkas Verification (`v0.9.1`)
+## 2. Multi-Coordinate & Data-Scale-Hardened Farkas Verification (`v1.0.0`)
 
-Unit-negative-margin normalization alone ($\hat{z} = z / (-b^T z)$) blocks tiny-ray attacks when $\|b\| = O(1)$ (e.g., $A=[0], b=[1], z=-10^{-8}$), **but** can still be bypassed by a **data-scale attack** on large-$b$ feasible LPs:
-- **Counterexample 1**: Feasible LP $0x + s = 10^8,\, s \ge 0$ with fake ray $z = -10^{-8}$ gives $\delta = -b^T z = 1$ so $\hat{z} = -10^{-8}$ and $v_D(\hat{z}) = 10^{-8} \le 10^{-6}$.
-- **Counterexample 2**: Feasible equality LP $1x + s = 10^8,\, s \in \{0\}$ with fake ray $z = -10^{-8}$ gives $\delta = 1$, $v_D(\hat{z}) = 0$, and $\|A^T \hat{z}\|_\infty = 10^{-8} \le 10^{-6}$.
+Successive adversarial red-team reviews exposed three distinct families of finite-precision Farkas attacks:
+1. **Ray-scale attack**: Feasible LP $0x + s = 1,\, s \ge 0$, fake ray $z = -10^{-8}$ fools unnormalized checks.
+2. **1D Data-scale attack**: Feasible LP $1x + s = 10^8,\, s \in \{0\}$, fake ray $z = -10^{-8}$ gives $\delta = -b^T z = 1$ and fools unit-margin checks alone.
+3. **Multi-coordinate redundant-row / multi-block scale pollution (Counterexample A)**: Feasible LP $A = \begin{bmatrix}1 \\ 0\end{bmatrix}, b = \begin{bmatrix}10^8 \\ 0\end{bmatrix}, \mathcal{K}=\{0\}^2$ with fake ray $z = \begin{bmatrix}-10^{-8} \\ 1\end{bmatrix}$ gives $\delta = 1$, $v_D(z) = 0$, and global $\|A^T z\|_\infty / (\|A\|_{\max}\|z\|_\infty) = 10^{-8} \le 10^{-6}$ because the unrelated padding coordinate $z_2 = 1$ inflates $\|z\|_\infty$.
 
-In `v0.9.1`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) require **both** the unit-margin check **and** ray-relative scale checks simultaneously (returning `PRIMAL_RAY_PASS` / `DUAL_RAY_PASS` — distinct from bounded-optimum `KKT_PASS`/`DIMACS_1E6_PASS`):
+In `v1.0.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all four checks simultaneously**:
 
 - **`PrimalInfeasible` (`PRIMAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $z$ finite, $\|z\|_\infty \ge 10^{-300}$, and $\delta = -b^T z \ge 10^{-300}$; set $\hat{z} = z / \delta$ ($b^T \hat{z} = -1$).
   2. **Unit-margin check**: $\|A^T \hat{z}\|_\infty \le \varepsilon$ **AND** $v_D(\hat{z}) \le \varepsilon$.
-  3. **Ray-relative scale check**:
-     - $v_D(z) / \|z\|_\infty \le \varepsilon$ *(rejects Counterexample 1 with $1.0 > 10^{-6}$)*;
-     - if $\|A\|_{\max} > 0$, $\|A^T z\|_\infty / (\|A\|_{\max}\|z\|_\infty) \le \varepsilon$ *(rejects Counterexample 2 with $1.0 > 10^{-6}$)*.
+  3. **Active-support global ray-relative check**: restricting to rows with $\max(|b_i|, \|A_i\|_\infty) > 0$ (dropping completely zero rows), enforce $\|A^T z\|_\infty / (\|A\|_{\max} \|z_{\text{active}}\|_\infty) \le \varepsilon$ and $v_D(z) / \|z\|_\infty \le \varepsilon$.
+  4. **Margin-bearing column-wise relative cancellation & per-cone-block check**:
+     - For every column $j$ with $c_j = (|A|^T |z|)_j > 0$ touching rows carrying $> \varepsilon \delta$ of the Farkas margin ($\sum_{i : A_{ij} \ne 0} |b_i z_i| > \varepsilon \delta$), enforce $|(A^T z)_j| / c_j \le \varepsilon$ *(immediately rejects Counterexample A with $\rho_0 = 1.0 > 10^{-6}$, while permitting $10^{-14}$ IPM dust on zero-margin inactive coordinates)*;
+     - For every cone block $k$ with $\|z_{(k)}\|_\infty > 0$ that either carries $> \varepsilon \delta$ margin or has $\|z_{(k)}\|_\infty > 10^{-10}\|z\|_\infty$, enforce $v_D(z_{(k)}) / \|z_{(k)}\|_\infty \le \varepsilon$ *(defeats multi-block cone scale masking)*.
 
 - **`DualInfeasible` (`DUAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $(x, s)$ finite, $\|x\|_\infty \ge 10^{-300}$, and $\delta = -q^T x \ge 10^{-300}$; set $(\hat{x}, \hat{s}) = (x, s) / \delta$ ($q^T \hat{x} = -1$).
   2. **Unit-margin check**: $\|P \hat{x}\|_\infty \le \varepsilon$, $\|A \hat{x} + \hat{s}\|_\infty \le \varepsilon$, **AND** $v_P(\hat{s}) \le \varepsilon$.
-  3. **Ray-relative scale check**:
-     - if $\|s\|_\infty > 0$, $v_P(s) / \|s\|_\infty \le \varepsilon$;
-     - if $\|P\|_{\max} > 0$, $\|P x\|_\infty / (\|P\|_{\max}\|x\|_\infty) \le \varepsilon$;
-     - if $s_A = \max(\|A\|_{\max}\|x\|_\infty, \|s\|_\infty) > 0$, $\|Ax + s\|_\infty / s_A \le \varepsilon$.
-
-*(Honest caveat: these dual-check predicates defeat both ray-scale and data-scale fake certificates under IEEE-754 `f64`, while remaining a finite-precision numerical verification rather than an exact-arithmetic theorem prover.)*
+  3. **Global ray-relative check**: $v_P(s) / \|s\|_\infty \le \varepsilon$, $\|P x\|_\infty / (\|P\|_{\max}\|x\|_\infty) \le \varepsilon$, and $\|Ax + s\|_\infty / \max(\|A\|_{\max}\|x\|_\infty, \|s\|_\infty) \le \varepsilon$.
+  4. **Margin-bearing row-wise relative cancellation & per-cone-block check**: symmetrically enforce $|(Px)_i| / (|P||x|)_i \le \varepsilon$ whenever $|q_i x_i| > \varepsilon \delta$, $|(Ax+s)_i| / ((|A||x|)_i + |s_i|) \le \varepsilon$ whenever $\sum_{j: A_{ij}\ne 0} |q_j x_j| > \varepsilon \delta$, and per-cone-block $v_P(s_{(k)}) / \|s_{(k)}\|_\infty \le \varepsilon$.
 
 ---
 
-## 3. Independent Boolean Predicates & Mutually Exclusive Verdicts (`v0.9.1`)
+## 3. Independent Boolean Predicates & Non-Contradictory Status Routing (`v1.0.0`)
 
-### A. Bounded-Optimum Boolean Predicates (Strictly Independent — Zero Contradiction)
+### A. Bounded-Optimum Boolean Predicates (Strictly Independent)
 
-For bounded-optimum candidates (where `valid_bounded` means all entries of $x, s, z, p^*, d^*$ are finite, `status == "Solved"`, $\|x\|_\infty < 10^9$, and $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-6}$):
+For bounded-optimum candidates (`valid_bounded`: all entries of $x, s, z, p^*, d^*$ finite, `status == "Solved"`, $\|x\|_\infty < 10^9$, and $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-6}$):
 
 ```text
-KKT_PASS         = valid_bounded  AND  (max_rel    <= 1e-6)
-DIMACS_1E6_PASS  = valid_bounded  AND  (dimacs_rel <= 1e-6)   // independent of KKT_PASS!
-BOTH_PASS        = KKT_PASS       AND  DIMACS_1E6_PASS
+KKT_PASS               = valid_bounded  AND  (max_rel          <= 1e-6)
+DIMACS_1E6_PASS        = valid_bounded  AND  (dimacs_rel       <= 1e-6)   // independent of KKT_PASS
+DIMACS_1E8_PASS        = valid_bounded  AND  (dimacs_rel       <= 1e-8)   // strict industry DIMACS level
+BOTH_PASS              = KKT_PASS       AND  DIMACS_1E6_PASS
+COMPONENTWISE_1E6_PASS = valid_bounded  AND  (max(eta_p,eta_d) <= 1e-6)   // blocks cross-coordinate masking
+STRICT_PASS            = BOTH_PASS      AND  COMPONENTWISE_1E6_PASS
 ```
 
-Because `KKT_PASS` and `DIMACS_1E6_PASS` use different normalization denominators ($\ell_\infty$ Clarabel/MOSEK vs $\ell_2$ DIMACS), **neither implies the other**, and by construction:
-$$\text{count}(\texttt{BOTH\_PASS}) \le \min\!\big(\text{count}(\texttt{KKT\_PASS}),\; \text{count}(\texttt{DIMACS\_1E6\_PASS})\big)$$
-(e.g., on SDPLIB 1.2: `10` `KKT_PASS`, `7` `DIMACS_1E6_PASS`, `5` `BOTH_PASS` — `truss2` and `truss7` pass DIMACS $\le 10^{-6}$ while exceeding Clarabel `max_rel` at `1.13e-6`/`1.75e-6`, whereas `control1`/`control2`/`control3`/`hinf1`/`hinf2` pass Clarabel `max_rel` while having larger unscaled DIMACS $\ell_2$ residuals).
+By construction, $\text{count}(\texttt{STRICT\_PASS}) \le \text{count}(\texttt{BOTH\_PASS}) \le \min(\text{count}(\texttt{KKT\_PASS}), \text{count}(\texttt{DIMACS\_1E6\_PASS}))$.
 
-For mixed benchmarks containing both feasible and infeasible tasks (such as `ho300` and `blind100`), bounded-optimum counts (`BOTH_PASS`) and infeasibility ray counts (`PRIMAL_RAY_PASS` / `DUAL_RAY_PASS`) are reported separately alongside combined `TASK_PASS`.
+### B. Exact Status Dispatch & Mutually Exclusive Verdict Priority
 
-### B. Mutually Exclusive Row Verdict Priority (`Ext Cert`)
+Every candidate is routed strictly in order (eliminating all ambiguity between infeasible ray statuses and bounded optimal statuses):
 
-| Priority | Verdict | Exact Predicate | Meaning |
-| :-: | :--- | :--- | :--- |
-| **1** | **`FAIL`** | Non-finite $x, s, z, p^*, d^*$, solver crash/panic, or `status ∉ {"Solved", "AlmostSolved"}` | Hard failure / non-finite / stall |
-| **2** | **`LARGE_SCALE_UNVERIFIED`** | $\|x\|_\infty \ge 10^9$ | Exceeds finite-precision raw-residual audit ceiling (e.g., SDPLIB `hinf12` with $\|x\|_\infty \sim 10^{12}$, known unattained infimum; also cleanly isolates bounded large-scale optima like $\min (x - 10^{10})^2$) |
-| **3** | **`PASS`** | `KKT_PASS == true` (bounded) OR `RAY_PASS == true` (infeasible) | Numerically verified (`tol = 1e-6`) |
-| **4** | **`REDUCED`** | $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-4}$ ∧ ((`Solved` ∧ `1e-6 < max_rel <= 1e-4`) ∨ (`AlmostSolved` ∧ `max_rel <= 1e-3`)) | Bounded reduced-tolerance solution |
-| **5** | **`FAIL`** | All remaining cases | Residual or cone violation exceeded |
+| Step | Condition / Status Branch | Resulting Verdict |
+| :-: | :--- | :--- |
+| **1** | Any `NaN`/`Inf` in $(x, s, z)$ or solver crash/panic | **`FAIL`** |
+| **2** | `status ∈ {"PrimalInfeasible", "AlmostPrimalInfeasible"}` | Route to **§2 Primal Farkas Check**: `PASS` (`PrimalInfeasible` ∧ `max_rel ≤ 1e-6`), `REDUCED` (`≤ 1e-4`), else `FAIL` |
+| **3** | `status ∈ {"DualInfeasible", "AlmostDualInfeasible"}` | Route to **§2 Dual Farkas Check**: `PASS` (`DualInfeasible` ∧ `max_rel ≤ 1e-6`), `REDUCED` (`≤ 1e-4`), else `FAIL` |
+| **4** | `status ∉ {"Solved", "AlmostSolved"}` | **`FAIL`** (e.g., `MaxIterations`, `InsufficientProgress`, `NumericalError`) |
+| **5** | Bounded branch: $\|x\|_\infty \ge 10^9$ | **`LARGE_SCALE_UNVERIFIED`** (exceeds raw-residual audit ceiling, e.g., SDPLIB `hinf12`) |
+| **6** | Bounded branch: `KKT_PASS == true` | **`PASS`** (with `DIMACS_1E6`, `DIMACS_1E8`, `BOTH`, `COMPONENTWISE`, `STRICT` reported alongside) |
+| **7** | Bounded branch: $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-4}$ ∧ ((`Solved` ∧ `max_rel ≤ 1e-4`) ∨ (`AlmostSolved` ∧ `max_rel ≤ 1e-3`)) | **`REDUCED`** |
+| **8** | All remaining bounded candidates | **`FAIL`** |
 
 Operational non-convergence labels: **`SIZE_GUARD`** (post-chordal dense PSD block `dim > 256` capability boundary — not OOM) and **`TIMEOUT`** (OS-enforced 30.0 s wall-clock cap in Suite D).
 
 ---
 
-## 4. Adversarial Self-Test Suite & Automated CI Enforcement
+## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v1.0.0`)
 
-1. **158-Case Adversarial Verifier Attack Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
-   - Attacks the verifier with **158 forged / corrupted certificates**, including the 1D ray-scale counterexample ($b=1, z=-10^{-8}$), **36 data-scale attacks** ($b = 10^4..10^{16}$ with $z = -1/b$ across `Nonneg`, `Zero` equality, small-$A$, `SOC`, `Exp`, `Power`, `GenPower`, `PSD`, plus `DualInfeasible` large-$q$ LP/QP attacks), tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2` (`LARGE_SCALE_UNVERIFIED`).
-   - Verified result: **`0 / 158` false `PASS`** + **`27 / 27` scale-invariance, dual-direction `KKT` vs `DIMACS` separation, and priority assertions PASS** (plus matching MoonBit unit test in [`diagnostics_test.mbt`](./diagnostics_test.mbt)).
-2. **Automated Monotonicity, Boolean Logic & Cross-Doc Sync Gate ([`scripts/check_docs_consistency.py`](./scripts/check_docs_consistency.py))**:
-   - Enforces `BOTH_PASS <= min(KKT_PASS, DIMACS_1E6_PASS)` on every summary table row, checks all 60 third-party rows for monotonic `PASS` consistency, synchronizes Cold/Warm geomeans (`1.36×` / `1.30×`) across all documents with `0.00×` drift, and rejects stale terms and path leaks.
+1. **196-Case Adversarial + 33-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
+   - Attacks the verifier with **196 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), **multi-coordinate redundant-row Farkas pollution (`Counterexample A`, decoy rows `1e-20`, multi-block cone scale masking, multi-variable `DualInfeasible` QP/LP pollution)**, **cross-coordinate scale masking (`Counterexample B`)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
+   - Verified result: **`0 / 196` false `PASS`** + **`33 / 33` metamorphic & invariance checks PASS** (redundant zero rows, variable permutations, positive row scaling, independent subproblem direct sum, genuine Farkas ray with `1e-14` inactive dust, and dual-direction `KKT` vs `DIMACS` separation), mirrored in [`diagnostics_test.mbt`](./diagnostics_test.mbt) with `0` false rejections across all 137 MoonBit tests and the unaltered Blind 100.
+2. **Single-Command Judge Audit CLI ([`scripts/judge_audit.py`](./scripts/judge_audit.py))**:
+   - Run `python3 scripts/judge_audit.py --file <any .mps/.qps/.dat-s/.json>` or `--verify-only <problem> <solution.json>` to audit any unseen file or tampered certificate offline and inspect `STRICT_PASS`, `DIMACS_1E8`, `worst_primal_row`, and `worst_dual_col`.

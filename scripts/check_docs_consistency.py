@@ -141,7 +141,7 @@ def main() -> int:
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
-        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.9.1"):
+        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.9.1", "v0.10.0"):
             if stale != vtag and stale in first_line:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 
@@ -182,8 +182,8 @@ def main() -> int:
         txt = docs_text[rel]
         if "91.7%" not in txt or "93.1%" not in txt:
             fail(f"{rel}: coverage must cite canonical 91.7% overall / 93.1% core", errors)
-        if "136" not in txt:
-            fail(f"{rel}: must cite canonical 136 test count", errors)
+        if "137" not in txt:
+            fail(f"{rel}: must cite canonical 137 test count", errors)
 
     # 5. Actual Wasm binary size matches docs within +/- 1.5 KB
     wasm_path = ROOT / "docs/demo/clarabel_demo.wasm"

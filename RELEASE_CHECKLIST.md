@@ -1,27 +1,28 @@
-# Mooncakes.io Release Verification Checklist (`zhangjie520/clarabel` v0.10.0)
+# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v1.0.0)
 
-Release verification ledger for publishing `zhangjie520/clarabel@0.10.0` (solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
+Final release verification ledger for publishing `zhangjie520/clarabel@1.0.0` (solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
 
-## 1. Automated Engineering, Explainability & Scientific Gates (Verified)
+## 1. Automated Engineering, Mathematical Audit & Verification Gates (Verified)
 
 - [x] **Solver Core Frozen at `6b54c32`**: Zero modifications to `cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`.
-- [x] **All 5 Turnkey Scenarios Complete (`scenarios.mbt`, `cmd/main/main.mbt`)**:
-  - Added Control-System Continuous-Time Lyapunov Stability LMI SDP (`build_lyapunov_lmi_problem`, `solve_lyapunov_lmi`) cross-verified to `7.79e-9` / `3.33e-10` vs `Clarabel.rs v0.11.1` & `scipy.linalg.solve_continuous_lyapunov`, including certified Farkas instability proof for unstable negative-damping systems.
-  - Showcased all 5 scenarios including `sweep_markowitz_frontier` in `cmd/main/main.mbt`.
-- [x] **Explainability & Architecture Documentation Suite**:
-  - Added [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md), [`RETROSPECTIVE.md`](./RETROSPECTIVE.md) (with explicit AI Collaboration Disclosure), and [`CHANGELOG.md`](./CHANGELOG.md); upgraded bilingual 30-second overview in [`README.mbt.md`](./README.mbt.md) & [`README_zh.md`](./README_zh.md).
-- [x] **Dual-Check Data-Scale Farkas Hardening & 158-Case Adversarial Suite (`CERT_DEFINITION.md`)**:
-  - **`0 / 158` false `PASS`** + **`27 / 27`** scale-invariance, dual-direction `KKT`/`DIMACS` separation & priority checks in `scripts/test_verifier_adversarial.py` (wired into CI).
+- [x] **Multi-Coordinate Farkas & Componentwise Backward Error Hardening (`CERT_DEFINITION.md`)**:
+  - Closed multi-coordinate redundant-row Farkas pollution (`A=[[1],[0]], b=[1e8,0], K={0}^2, z=[-1e-8,1]`) and cross-coordinate scale masking (`A=I_2, b=[1e8,1], x=[1e8,0]`) in both `diagnostics.mbt` and `scripts/external_kkt_verifier.py` (`eta_p`, `eta_d`, `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, `DIMACS_1E8_PASS`, `STRICT_PASS`, `is_strict_certified`).
+  - **`0 / 196` false `PASS`** + **`33 / 33` metamorphic & invariance checks** in `scripts/test_verifier_adversarial.py` (wired into CI).
+- [x] **50-Digit High-Precision Independent Dense Oracle Audit (`GENPOW_ALGORITHM.md`, `scripts/audit_genpow_high_precision.py`)**:
+  - Published complete self-contained closed-form derivations and audited 100 diverse test points from raw 50-digit `decimal.Decimal` definitions: `100/100` $H_{\text{PD}} \succ 0$ & $\mu D - B_- B_-^T \succ 0$, `10^-16..10^-11` error across interior/skewed/extreme-scale regimes, plus full near-boundary conditioning disclosure.
+  - Published head-to-head **4 Real-Data Apps** table: **`4/4` `STRICT_PASS` & `4/4` `DIMACS ≤ 1e-8`** vs Rust Default `1/4` and Rust BestFixed `2/4`.
 - [x] **Timestamped Pre-Registered Blind 100 (`seed = 20270601`) + Automated Linux CI Rust Artifact (`PREREGISTRATION_BLIND_100.md`)**:
-  - **Bounded 90**: **`88/90 (97.8%)` `BOTH_PASS`** (`124.3 ms`, `0` panics) vs `B_norm_only 51/90` ($p=1.46\times 10^{-11}$), 1× Rust Default `52/90` (`0` panics, $p=2.91\times 10^{-11}$), and **1× Rust BestFixed `59/90` (`+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$)**; reproduced automatically on `ubuntu-latest` CI.
-- [x] **Closed Attribution & Accounting Across All Real & Synthetic Suites (`FUZZ_VERIFICATION.md`, `THIRD_PARTY_BENCHMARKS.md`)**:
-  - 48 Core Real Files (`1.36×` Cold / `1.30×` Warm `n=20`): `42/48` `KKT`, `39/48` `DIMACS`, `37/48` `BOTH` vs Rust Best-of-Cfg `44/48` + 12 Hard: `9/12` `PASS`, `1` `TIMEOUT`, `2` `SIZE_GUARD`.
+  - **Bounded 90**: **`88/90 (97.8%)` `BOTH_1E6`** (**`82/90` at strict `DIMACS ≤ 1e-8`**, `124.3 ms`, `0` panics) + `8/10` strict `PRIMAL_RAY_PASS` (`+2` certified `DUAL_RAY_PASS` = `96/100` strict task pass) vs `B_norm_only 51/90` ($p=1.46\times 10^{-11}$) and **1× Rust BestFixed `59/90` (`53/90` @ `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$)**.
+- [x] **All 5 Turnkey Scenarios + 1,000-Step Changing-Parameter Stability + Single-Command Judge CLI**:
+  - Control Lyapunov LMI (`solve_lyapunov_lmi`), 5-scenario `cmd/main`, 1,000-step changing-$(q, b)$ `ParametricSolver` stability check (`parametric_test.mbt`), and offline `scripts/judge_audit.py`.
+- [x] **Closed Attribution & Accounting Across 60 Real Files (`THIRD_PARTY_BENCHMARKS.md`)**:
+  - 48 Core Real Files (`1.36×` Cold / `1.30×` Warm `n=20`): `42/48` `KKT`, `39/48` `DIMACS`, `37/48` `BOTH` (`32/32` LP/QP, `5/16` SDPLIB) vs Rust Best-of-Cfg `44/48` + 12 Hard: `9/12` `PASS`, `1` `TIMEOUT` (`arch0`: Rust `qdldl` also >30 s, Rust `faer` 9.75 s), `2` `SIZE_GUARD`.
 - [x] **Strict Multi-Target CI + Mechanical Boolean & Cross-Doc Auditor**:
   - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings)
-  - `moon test --target all --release` (**`136 / 136` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS × 4 Targets = 12 / 12 GREEN**
+  - `moon test --target all --release` (**`137 / 137` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS × 4 Targets = 12 / 12 GREEN**
   - **`91.7%` overall line coverage (`93.1%` core)**
-- [x] **Live Browser Wasm Workbench v5 (`v0.10.0` Control Lyapunov LMI + Custom Export)**:
-  - `docs/demo/clarabel_demo.wasm`: **`530.8 KB` raw / `235.5 KB` gzip / `182.3 KB` Brotli** (`< 600 KB` offline budget); Playwright desktop (`1280×800`) + mobile (`390×844`) `0` console errors / `0 px` overflow; isolated `mooncakes.io@0.10.0` consumer verified.
+- [x] **Live Browser Wasm Workbench v5 (`v1.0.0` Componentwise Certs Embedded)**:
+  - `docs/demo/clarabel_demo.wasm`: **`540.5 KB` raw / `240.3 KB` gzip / `185.6 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@1.0.0` consumer verified.
 
 ## 2. Publish Command
 
