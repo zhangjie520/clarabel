@@ -1,4 +1,4 @@
-# Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v1.0.0`)
+# Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v0.11.0`)
 
 > **Cryptographically Verifiable Pre-Registration Chain**:
 > - **Frozen Solver Core**: Commit `6b54c32` (`v0.9.0`; zero diffs across `cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`).
@@ -11,7 +11,7 @@
 ## 1. Frozen Protocol & Observed Parameter Overlap Check
 
 - **Thread Pinning**: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `RAYON_NUM_THREADS=1`.
-- **Verifier**: `v1.0.0` multi-coordinate + componentwise hardened [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) (`0 / 196` false `PASS`, `33 / 33` metamorphic checks; zero false rejections on any valid Farkas ray).
+- **Verifier**: `v0.11.0` multi-coordinate + componentwise hardened [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) (`0 / 196` false `PASS`, `33 / 33` metamorphic checks; zero false rejections on any valid Farkas ray).
 - **Post-Hoc Strict `DIMACS ≤ 1e-8` Audit (Unaltered Same Execution)**: `E_full`: **`82/90` (`91.1%`)** vs `B_norm_only` `45/90`, `C_norm_pd` `60/90`, Rust Default `46/90`, **Rust BestFixed `53/90` (`+29/90 = +32.2 pp` identical margin at `1e-8`)**, Rust Oracle-4 `65/90`. Full 100-case accounting: `88/90` bounded `BOTH_1E6` + `8/10` strict `PRIMAL_RAY_PASS` = `96/100` strict pre-registered task pass (`98/100` valid certificates incl. `2` certified `DUAL_RAY_PASS`). Notice **`79.3%` (`23/29`)** of the net gain over Rust `BestFixed` concentrates in skewed-weight (`+13`) and multi-cone coupling (`+10`) buckets.
 - **Observed Parameter Ranges across All 100 Instances**:
   - `d1 ∈ [3, 14]`, observed normalized `α_min ∈ [9.6e-5, 0.1207]`

@@ -1,6 +1,6 @@
 name = "zhangjie520/clarabel"
 
-version = "1.0.0"
+version = "0.11.0"
 
 readme = "README.mbt.md"
 

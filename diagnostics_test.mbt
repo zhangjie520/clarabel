@@ -524,7 +524,7 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
   )
   assert_true(cert_ok_bigb.is_certified)
 
-  // 6) Multi-coordinate redundant-row Farkas attack (v1.0.0 hardening):
+  // 6) Multi-coordinate redundant-row Farkas attack (v0.11.0 hardening):
   //    Feasible LP: A = [[1], [0]], b = [1e8, 0], K = {0}^2 (x = 1e8, s = 0 is feasible!).
   //    Fake ray z = [-1e-8, 1]: delta = 1, ||A^T z||/(||A||_max ||z||_inf) = 1e-8 <= 1e-6,
   //    BUT column-wise cancellation rho_0 = |(A^T z)_0| / (|A|^T |z|)_0 = 1.0 rejects it!
@@ -544,7 +544,7 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
   assert_false(cert_red.is_certified)
   assert_false(cert_red.is_strict_certified)
 
-  // 7) Cross-coordinate scale masking on Solved solution (v1.0.0 componentwise backward error):
+  // 7) Cross-coordinate scale masking on Solved solution (v0.11.0 componentwise backward error):
   //    A = I_2, b = [1e8, 1], K = {0}^2; candidate x = [1e8, 0] violates row 1 by 100%,
   //    so global r_prim_rel = 1e-8 <= 1e-6, BUT eta_p = 1.0 at row 1 -> is_strict_certified = false!
   let p2 = @clarabel.CscMatrix::zeros(2, 2)

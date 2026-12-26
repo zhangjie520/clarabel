@@ -1,4 +1,4 @@
-# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v1.0.0`)
+# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v0.11.0`)
 
 This technical note provides the **complete closed-form derivation**, **exact attribution boundaries**, **50-digit independent dense mathematical audit**, and **empirical validation** of our arbitrary-dimensional generalized power cone engine in [`cones.mbt`](./cones.mbt) and [`kkt.mbt`](./kkt.mbt) relative to upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs).
 
@@ -117,7 +117,7 @@ $$
 
 ### 4.1 Real-Data Applications Head-to-Head (`examples/genpow_apps/`, Strict `STRICT_PASS` & `DIMACS ≤ 1e-8`)
 
-| Real-Data Application | Size `(n, m)` | `mbt A` (Orig) | `mbt B` (Norm) | `mbt C` (PD) | **`mbt E` (Full `v1.0.0`)** | Rust `v0.11.1` Default | Rust `v0.11.1` BestFixed |
+| Real-Data Application | Size `(n, m)` | `mbt A` (Orig) | `mbt B` (Norm) | `mbt C` (PD) | **`mbt E` (Full `v0.11.0`)** | Rust `v0.11.1` Default | Rust `v0.11.1` BestFixed |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`app_cd50_bea_sectors`** (50-sector US BEA Cobb-Douglas) | `(51, 57)` | `FAIL` (15 it) | `FAIL` (15 it) | `REDUCED` (200 it) | **`STRICT_PASS · 1e-8` (23 it, `2.73e-9`)** | `FAIL` (200 it) | `FAIL` (500 it) |
 | **`app_struct_gp40_sizing`** (40-var Structural GP Sizing) | `(40, 84)` | `FAIL` (82 it) | `FAIL` (82 it) | `REDUCED` (66 it) | **`STRICT_PASS · 1e-8` (19 it, `6.86e-9`)** | `FAIL` (82 it) | `FAIL` (80 it) |

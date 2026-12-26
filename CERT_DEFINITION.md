@@ -1,4 +1,4 @@
-# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v1.0.0`)
+# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v0.11.0`)
 
 To eliminate self-verification bias and ambiguity between global norms, raw unscaled residuals, and per-coordinate feasibility, all third-party, `GenPowerCone`, and pre-registered blind benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](./diagnostics.mbt) (`verify_solution`) and accessible via [`scripts/judge_audit.py`](./scripts/judge_audit.py).
 
@@ -63,11 +63,11 @@ $$
 \end{aligned}
 $$
 
-### E. Componentwise Backward Error (`eta_p`, `eta_d`, `v1.0.0`)
+### E. Componentwise Backward Error (`eta_p`, `eta_d`, `v0.11.0`)
 
 Global $\ell_\infty$ and $\ell_2$ denominators allow a single large coordinate to mask a 100% violation on a small coordinate — e.g., **Counterexample B**: $A = I_2, b = (10^8, 1)^T, \mathcal{K}=\{0\}^2$, candidate $x = (10^8, 0)^T$ violates $x_2 = 1$ by 100%, yet yields $r_p^{\text{rel}} = 10^{-8}$ and $\text{err}_1 \approx 10^{-8}$ (`BOTH_PASS = True`).
 
-In `v1.0.0`, both verifiers additionally compute **per-row / per-column componentwise backward errors** and localize the worst constraint/variable:
+In `v0.11.0`, both verifiers additionally compute **per-row / per-column componentwise backward errors** and localize the worst constraint/variable:
 $$
 \eta_p = \max_i \frac{|(Ax + s - b)_i|}{\max\!\bigl(1,\; (|A||x|)_i + |s_i| + |b_i|\bigr)}, \qquad
 \eta_d = \max_j \frac{|(Px + q + A^T z)_j|}{\max\!\bigl(1,\; (|P||x|)_j + |q_j| + (|A|^T |z|)_j\bigr)}
@@ -76,14 +76,14 @@ along with `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, and `
 
 ---
 
-## 2. Multi-Coordinate & Data-Scale-Hardened Farkas Verification (`v1.0.0`)
+## 2. Multi-Coordinate & Data-Scale-Hardened Farkas Verification (`v0.11.0`)
 
 Successive adversarial red-team reviews exposed three distinct families of finite-precision Farkas attacks:
 1. **Ray-scale attack**: Feasible LP $0x + s = 1,\, s \ge 0$, fake ray $z = -10^{-8}$ fools unnormalized checks.
 2. **1D Data-scale attack**: Feasible LP $1x + s = 10^8,\, s \in \{0\}$, fake ray $z = -10^{-8}$ gives $\delta = -b^T z = 1$ and fools unit-margin checks alone.
 3. **Multi-coordinate redundant-row / multi-block scale pollution (Counterexample A)**: Feasible LP $A = \begin{bmatrix}1 \\ 0\end{bmatrix}, b = \begin{bmatrix}10^8 \\ 0\end{bmatrix}, \mathcal{K}=\{0\}^2$ with fake ray $z = \begin{bmatrix}-10^{-8} \\ 1\end{bmatrix}$ gives $\delta = 1$, $v_D(z) = 0$, and global $\|A^T z\|_\infty / (\|A\|_{\max}\|z\|_\infty) = 10^{-8} \le 10^{-6}$ because the unrelated padding coordinate $z_2 = 1$ inflates $\|z\|_\infty$.
 
-In `v1.0.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all four checks simultaneously**:
+In `v0.11.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all four checks simultaneously**:
 
 - **`PrimalInfeasible` (`PRIMAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $z$ finite, $\|z\|_\infty \ge 10^{-300}$, and $\delta = -b^T z \ge 10^{-300}$; set $\hat{z} = z / \delta$ ($b^T \hat{z} = -1$).
@@ -101,7 +101,7 @@ In `v1.0.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kk
 
 ---
 
-## 3. Independent Boolean Predicates & Non-Contradictory Status Routing (`v1.0.0`)
+## 3. Independent Boolean Predicates & Non-Contradictory Status Routing (`v0.11.0`)
 
 ### A. Bounded-Optimum Boolean Predicates (Strictly Independent)
 
@@ -137,7 +137,7 @@ Operational non-convergence labels: **`SIZE_GUARD`** (post-chordal dense PSD blo
 
 ---
 
-## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v1.0.0`)
+## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v0.11.0`)
 
 1. **196-Case Adversarial + 33-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
    - Attacks the verifier with **196 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), **multi-coordinate redundant-row Farkas pollution (`Counterexample A`, decoy rows `1e-20`, multi-block cone scale masking, multi-variable `DualInfeasible` QP/LP pollution)**, **cross-coordinate scale masking (`Counterexample B`)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
