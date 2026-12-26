@@ -1,4 +1,4 @@
-# Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v0.9.1`)
+# Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v0.10.0`)
 
 > **Cryptographically Verifiable Pre-Registration Chain**:
 > - **Frozen Solver Core**: Commit `6b54c32` (`v0.9.0`; zero diffs across `cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`).

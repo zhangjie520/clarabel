@@ -1,0 +1,72 @@
+# Changelog
+
+All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
+
+---
+
+## `v0.10.0` (2026-12-26) — Control Lyapunov LMI, Explainability Suite & Offline Wasm Studio
+
+> **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression on `88/90` Blind 100, `491/500` ablation, and `60` real standard files).
+
+- **Added Control-System Lyapunov Stability LMI (SDP) Scenario** (`scenarios.mbt`, `scenarios_test.mbt`, `cmd/main/main.mbt`):
+  - `build_lyapunov_lmi_problem` and `solve_lyapunov_lmi` solving continuous-time Lyapunov LMIs ($A^T P + P A \preceq -Q,\; P \succeq \varepsilon I$) with certified positive-definite energy matrix $P$, exponential decay-rate lower bound, and dual-check Farkas instability certificates when $A$ is unstable; cross-verified to `7.79e-9` / `3.33e-10` against `Clarabel.rs v0.11.1` & `scipy.linalg.solve_continuous_lyapunov`.
+  - Updated `cmd/main/main.mbt` to showcase all 5 domain scenarios including `sweep_markowitz_frontier`.
+- **Added Explainability & Architecture Documentation Suite**:
+  - [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Mermaid solver dataflow, module map, zero-FFI design trade-offs),
+  - [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) (arbitrary-$(d_1,d_2)$ Rank-(3,3) Dahl-Andersen PD + $O(d)$ Woodbury 3rd-order technical note),
+  - [`RETROSPECTIVE.md`](./RETROSPECTIVE.md) (engineering postmortems + transparent AI Collaboration Disclosure),
+  - [`CHANGELOG.md`](./CHANGELOG.md) (full version history),
+  - Upgraded [`README.mbt.md`](./README.mbt.md) & [`README_zh.md`](./README_zh.md) with bilingual quick-navigation and 30-second plain-language value/limits summary.
+- **Upgraded Pure-Wasm Browser Workbench (`v5`, `530.8 KB` raw / `235.5 KB` gz / `182.3 KB` Br)**:
+  - Added **Tab 4: Control LMI (Lyapunov SDP)** with interactive damping/stiffness sliders, RK4 phase portrait + certified Lyapunov energy level sets ($x^T P x = c$), unstable Farkas proof preset, and 1-click "Edit SDP in JSON Studio".
+  - Added full `(x, s, z, status, certificate)` JSON export to **Tab 2: Real Files & Paste Studio** (`.mps` / `.qps` / `.dat-s` / JSON).
+
+## `v0.9.1` (2026-12-26) — Data-Scale Farkas Hardening & Timestamped Pre-Registered Blind 100
+
+- **Hardened Dual-Check Farkas Verifier** (`diagnostics.mbt`, `scripts/external_kkt_verifier.py`, `CERT_DEFINITION.md`): closed data-scale attack (`b=1e8, z=-1e-8`) with simultaneous unit-margin and ray-relative scale checks (`0 / 158` false `PASS`).
+- **Decoupled `DIMACS_1E6_PASS` & `BOTH_PASS`**: enforced `BOTH_PASS <= min(KKT_PASS, DIMACS_1E6_PASS)` mechanically in `scripts/check_docs_consistency.py`.
+- **Timestamped Pre-Registered Blind 100 (`0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`)**: achieved `88/90 (97.8%)` `BOTH_PASS` vs same-solver `B_norm_only 51/90` ($p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` ($p=2.98\times 10^{-8}$, `0` panics), backed by automated Linux CI Rust comparison workflow (`.github/workflows/prereg_rust_comparison.yml`).
+
+## `v0.9.0` (2026-12-26) — 5-Way GenPow Causal Ablation, 300-Case Holdout & Browser Reversal Lab
+
+- Added runtime ablation flags (`genpow_normalized_barrier`, `genpow_primal_dual_scaling`, `genpow_third_order_correction`) and `< 1e-10` 4th-order central finite-difference derivative test.
+- Published 5-way same-solver causal ablation (`491/500`, `+318/500` PD×3rd synergy, `-41.6%` vs `A`), 300-case expanded holdout (`286/300`), and 4 real-data `GenPowerCone` applications.
+- Launched **Tab 1: GenPowerCone Reversal Lab** in the pure-Wasm browser workbench with live component toggles and downloadable problem/solution JSON.
+- Added GitHub Actions `rust_wasm32_probe.yml` verifying upstream Rust `wasm32-unknown-unknown --features sdp` compilation failure without external BLAS/LAPACK.
+
+## `v0.8.0` (2026-12-26) — Arbitrary-Dimensional `GenPowerCone` Primal-Dual Scaling & 3rd-Order Correction
+
+- Implemented $M_z$-normalized barrier, arbitrary-$(d_1, d_2)$ sparse Rank-(3,3) Dahl-Andersen primal-dual scaling, and exact $O(d)$ Rank-2 Woodbury 3rd-order Mehrotra correction in `cones.mbt` / `kkt.mbt`.
+- Added 12 hard/large third-party real files (`pilot87`, `AUG2D`, `theta1`, `maxG11`, `theta6`, `maxG51`, `9/12 PASS`), post-chordal `dim > 256` `SIZE_GUARD`, and standard DIMACS 2-norm residual reporting.
+
+## `v0.7.0` (2026-12-25) — Standalone Python/SciPy Verifier, 3,000-Case Differential Fuzz & 10,002 Malformed Mutations
+
+- Built zero-MoonBit-dependency external KKT verifier (`scripts/external_kkt_verifier.py`) + formal [`CERT_DEFINITION.md`](./CERT_DEFINITION.md).
+- Executed 3,000-case all-7-cone differential fuzzing vs `Clarabel.rs v0.11.1` (`2,998/3,000` certified) and 10,002 malformed MPS/QPS/SDPA file mutations (`0` panics, `0` silent mis-solves).
+- Fixed cross-target x86_64 V8 / native IEEE-754 subtraction ordering in `qdldl.mbt`.
+
+## `v0.6.0` (2026-12-25) — 48 Real Third-Party Netlib / Maros-Mészáros / SDPLIB Benchmarks
+
+- Integrated 48 unmodified SHA256-verified third-party files (`16` Netlib LP, `16` Maros-Mészáros QP, `16` SDPLIB SDP) head-to-head against `Clarabel.rs v0.11.1`.
+- Added drag-and-drop client-side `.mps`/`.qps`/`.dat-s` solver and Drone MPC fault injection to the Wasm workbench.
+
+## `v0.5.0` (2026-12-25) — Flagship Interactive Wasm Workbench, Drone MPC & TypeScript/ESM Package
+
+- Launched interactive 2D Quadrotor receding-horizon MPC arena (89-variable, 243-constraint QP), Chordal SDP Lab (up to `100×100` PSD in browser), TypeScript declarations (`clarabel.d.ts`), and Node.js ESM example.
+
+## `v0.4.0` (2026-12-25) — Pure-MoonBit Sparse SDP Chordal Decomposition & Parametric Warm-Batch
+
+- Implemented AMD ordering, logical QDLDL elimination tree, maximal clique extraction, `parent_child` / `clique_graph` merging, compact augmentation, and Vandenberghe-Andersen exact dual PSD completion (`chordal.mbt`), achieving up to `176.7×` speedup over own dense path on `100×100` sparse chain SDP.
+- Added `ParametricSolver` (`parametric.mbt`) reusing CSC structure & symbolic factorization across batched `q`/`b` solves.
+
+## `v0.3.0` (2026-12-25) — Full 7-Cone Coverage, Industrial Benchmarks & `mooncakes.io` Publication
+
+- Completed arbitrary-dimensional `GenPowerConeT`, 66-case synthetic industrial scaling suite (`INDUSTRIAL_BENCHMARKS.md`), honest limitations guide (`LIMITATIONS.md`), and first live `mooncakes.io` release (`zhangjie520/clarabel@0.3.0`).
+
+## `v0.2.0` (2026-12-25) — MPS/QPS & SDPA Parsers, 3-OS × 4-Target CI Matrix & Live Convergence Telemetry
+
+- Added pure-MoonBit `mps_parser.mbt`, `sdpa_parser.mbt`, `solve_with_telemetry()`, and expanded CI to `ubuntu-latest`, `macos-latest`, and `windows-latest` across all 4 MoonBit targets (`12/12` matrix).
+
+## `v0.1.0` (2026-12-24) — Initial Pure-MoonBit Clarabel Port
+
+- Initial pure-MoonBit HSDE interior-point solver ported from `Clarabel.rs v0.11.1` with QDLDL, Ruiz equilibration, presolver, `ProblemBuilder`, `verify_solution`, JSON I/O, and GitHub Pages WebAssembly demo.

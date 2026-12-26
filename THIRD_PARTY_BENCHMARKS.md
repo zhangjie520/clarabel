@@ -1,4 +1,4 @@
-# Real-World Standard Third-Party Benchmark & Audit (`clarabel.mbt v0.9.1`)
+# Real-World Standard Third-Party Benchmark & Audit (`clarabel.mbt v0.10.0`)
 
 > **60 unmodified third-party standard files** — **48 Core** (16 Netlib LP + 16 Maros-Mészáros QP + 16 SDPLIB 1.2) + **12 Hard / Large Stress files** (`pilot87`, `AUG2D`, `theta1`, `theta6`, `arch0`, `mcp250-1`, `maxG11`, `maxG51`, etc., 30 s OS timeout cap) — pinned SHA256 hashes, verified by our **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py), zero MoonBit/`clarabel` imports, `0/158` false `PASS` on ray-scale + data-scale adversarial attacks), reporting **Raw unscaled KKT**, **Clarabel-style normalized (`max_rel`)**, and **Standard DIMACS / Mittelmann 2-norm (`DIMACS`)** side by side.
 >

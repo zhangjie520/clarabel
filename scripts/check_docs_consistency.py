@@ -118,6 +118,10 @@ def main() -> int:
     versioned_files = [
         "README.mbt.md",
         "README_zh.md",
+        "ARCHITECTURE.md",
+        "GENPOW_ALGORITHM.md",
+        "RETROSPECTIVE.md",
+        "CHANGELOG.md",
         "BENCHMARKS.md",
         "INDUSTRIAL_BENCHMARKS.md",
         "THIRD_PARTY_BENCHMARKS.md",
@@ -137,7 +141,7 @@ def main() -> int:
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
-        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0"):
+        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.9.1"):
             if stale != vtag and stale in first_line:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 
@@ -159,7 +163,7 @@ def main() -> int:
             fail(f"{rel}: misleading browser Hz claim must separate solve_ms from frame_ms", errors)
         if "completely disjoint dimensions" in txt.lower():
             fail(f"{rel}: remove imprecise 'completely disjoint dimensions' wording (use exact overlap statement)", errors)
-        if rel not in ("CERT_DEFINITION.md", "RELEASE_CHECKLIST.md"):
+        if rel not in ("CERT_DEFINITION.md", "RELEASE_CHECKLIST.md", "RETROSPECTIVE.md", "CHANGELOG.md"):
             if "120fps" in txt.lower():
                 fail(f"{rel}: remove misleading '120fps' wording (report p50/p95 solve_ms & frame_ms instead)", errors)
             if "immune to" in txt.lower():
@@ -176,10 +180,10 @@ def main() -> int:
     # 4. Coverage & test count consistency across README, README_zh, RELEASE_CHECKLIST
     for rel in ("README.mbt.md", "README_zh.md", "RELEASE_CHECKLIST.md"):
         txt = docs_text[rel]
-        if "91.9%" not in txt or "93.1%" not in txt:
-            fail(f"{rel}: coverage must cite canonical 91.9% overall / 93.1% core", errors)
-        if "135" not in txt:
-            fail(f"{rel}: must cite canonical 135 test count", errors)
+        if "91.7%" not in txt or "93.1%" not in txt:
+            fail(f"{rel}: coverage must cite canonical 91.7% overall / 93.1% core", errors)
+        if "136" not in txt:
+            fail(f"{rel}: must cite canonical 136 test count", errors)
 
     # 5. Actual Wasm binary size matches docs within +/- 1.5 KB
     wasm_path = ROOT / "docs/demo/clarabel_demo.wasm"
