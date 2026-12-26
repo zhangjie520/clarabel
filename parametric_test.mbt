@@ -299,3 +299,75 @@ test "parametric_qb_a_p_partial_inplace_streaming_and_sdp_guard" {
   assert_eq(st_sdp, @clarabel.SolverStatus::Solved)
   assert_true((ps_sdp.solver().solution.obj_val - 3.5).abs() < 1.0e-5)
 }
+
+///|
+test "parametric_1000_step_changing_qb_stability_vs_fresh_solve" {
+  // 1,000 consecutive changing-(q, b) solves on a 4-variable constrained QP with
+  // equality + box + SOC coupling, cross-checked every 50 steps against fresh cold solves
+  // to prove zero state contamination and strict componentwise certification across long horizons.
+  let pb = @clarabel.ProblemBuilder::new(5)
+  pb.add_quad_term(0, 0, 2.0)
+  pb.add_quad_term(1, 1, 3.0)
+  pb.add_quad_term(2, 2, 1.5)
+  pb.add_quad_term(3, 3, 2.5)
+  pb.add_quad_term(1, 0, 0.4)
+  pb.add_quad_term(3, 2, -0.3)
+  pb.set_q([-1.0, -0.5, 0.2, -0.8, 0.5][:])
+  pb.add_eq_constraint([(0, 1.0), (1, 1.0), (2, 1.0), (3, 1.0)][:], 1.0)
+  for i in 0..<4 {
+    pb.add_box_bounds(i, Some(-1.0), Some(1.5))
+  }
+  pb.add_cone_block(
+    [[(4, -1.0)], [(0, -1.0)], [(1, -1.0)]][:],
+    [0.0, 0.0, 0.0][:],
+    @clarabel.SecondOrderConeT(3),
+  )
+  let (p, q0, a, b0, cones) = pb.build()
+  let ps = @clarabel.ParametricSolver::new(p, q0[:], a, b0[:], cones[:])
+  let mut max_obj_drift = 0.0
+  for step in 0..<1000 {
+    let t = step.to_double() * 0.037
+    let q_cur = [
+      -1.0 + 0.8 * @math.sin(t),
+      -0.5 + 0.7 * @math.cos(1.3 * t),
+      0.2 + 0.6 * @math.sin(0.7 * t),
+      -0.8 + 0.5 * @math.cos(0.9 * t),
+      0.35 + 0.25 * @math.sin(0.5 * t),
+    ]
+    let b_cur = b0.copy()
+    b_cur[0] = 0.8 + 0.6 * @math.sin(0.41 * t) // changing equality RHS
+    let st = ps.solve_one_inplace(
+      @clarabel.ParametricUpdate::for_qb(t, q_cur, b_cur),
+    )
+    assert_eq(st, @clarabel.SolverStatus::Solved)
+    if step % 50 == 0 || step == 999 {
+      let sol_p = ps.solver().solution
+      let cert_p = @clarabel.verify_solution(
+        p,
+        q_cur[:],
+        a,
+        b_cur[:],
+        cones[:],
+        sol_p,
+      )
+      assert_true(cert_p.is_strict_certified)
+      // Cross-check against fresh cold DefaultSolver::new
+      let fresh = @clarabel.DefaultSolver::new(
+        p,
+        q_cur[:],
+        a,
+        b_cur[:],
+        cones[:],
+        @clarabel.DefaultSettings::default(),
+      )
+      fresh.solve()
+      assert_eq(fresh.solution.status, @clarabel.SolverStatus::Solved)
+      let drift = (sol_p.obj_val - fresh.solution.obj_val).abs()
+      if drift > max_obj_drift {
+        max_obj_drift = drift
+      }
+      assert_true(drift <= 1.0e-6)
+    }
+  }
+  assert_true(max_obj_drift <= 1.0e-6)
+}

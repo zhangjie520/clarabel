@@ -308,6 +308,140 @@ def main() -> int:
         rep_vd = extv.verify_external(P1, np.array([-sc]), A_eq, np.array([0.0]), cones1, [1.0 / sc], [1.0 / sc], [0.0], "DualInfeasible")
         assert_verdict(f"valid_data_scale_dual_1e{scale_exp}", rep_vd, "PASS", is_adversarial=False)
 
+    # ------------------------------------------------------------------
+    # 10. Multi-Coordinate Scale-Pollution, Redundant-Row, Per-Cone-Block & Componentwise Attacks (v1.0.0)
+    # ------------------------------------------------------------------
+    # 10a. Counterexample A: Feasible LP A=[[1],[0]], b=[1e8, 0], K={0}^2; fake ray z=[-1e-8, 1]
+    #      Global ||A^T z||/(||A||_max ||z||_inf) = 1e-8 <= 1e-6, MUST be rejected by column-wise rho_0 = 1.0!
+    A_red = sp.csc_matrix(np.array([[1.0], [0.0]]))
+    for b_exp in (4, 6, 8, 10, 12, 16):
+        b_big = 10.0 ** b_exp
+        for z_pad in (1.0, 1e3, 1e6, -1.0):
+            rep = extv.verify_external(
+                P1, q1, A_red, np.array([b_big, 0.0]), [("zero", 2)],
+                [0.0], [0.0, 0.0], [-1.0 / b_big, z_pad], "PrimalInfeasible"
+            )
+            assert_verdict(f"redundant_row_farkas_b=1e{b_exp}_zpad={z_pad}", rep, "FAIL", is_adversarial=True)
+
+    # 10b. Nearly-zero decoy row A=[[1, 0], [0, 1e-20]], b=[1e8, 0], K={0}^2, z=[-1e-8, 1]
+    P2_z = sp.csc_matrix((2, 2))
+    q2_z = np.zeros(2)
+    A_decoy = sp.csc_matrix(np.array([[1.0, 0.0], [0.0, 1e-20]]))
+    for b_exp in (6, 8, 12):
+        b_big = 10.0 ** b_exp
+        rep = extv.verify_external(
+            P2_z, q2_z, A_decoy, np.array([b_big, 0.0]), [("zero", 2)],
+            [0.0, 0.0], [0.0, 0.0], [-1.0 / b_big, 1.0], "PrimalInfeasible"
+        )
+        assert_verdict(f"decoy_tiny_row_farkas_b=1e{b_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 10c. Multi-block cone scale pollution: A=[[0],[0]], b=[1e8, 0], K=R_+ x {0}; z=[-1e-8, 1]
+    #      Global d(z, K*)/||z||_inf = 1e-8 <= 1e-6, MUST be rejected by per-cone-block ray check on block 0!
+    A_z2 = sp.csc_matrix((2, 1))
+    for b_exp in (6, 8, 12):
+        b_big = 10.0 ** b_exp
+        rep = extv.verify_external(
+            P1, q1, A_z2, np.array([b_big, 0.0]), [("nonneg", 1), ("zero", 1)],
+            [0.0], [0.0, 0.0], [-1.0 / b_big, 1.0], "PrimalInfeasible"
+        )
+        assert_verdict(f"multiblock_cone_masking_b=1e{b_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 10d. Multi-coordinate DualInfeasible scale pollution:
+    #      Bounded LP: min 1e8 x_0 + 0 x_1 s.t. x_0 == 0, x_1 >= 0; fake ray x=[-1e-8, 1], s=[0, 1]
+    A_di_mc = sp.csc_matrix(np.array([[1.0, 0.0], [0.0, -1.0]]))
+    for q_exp in (6, 8, 12):
+        q_big = 10.0 ** q_exp
+        rep = extv.verify_external(
+            P2_z, np.array([q_big, 0.0]), A_di_mc, np.zeros(2), [("zero", 1), ("nonneg", 1)],
+            [-1.0 / q_big, 1.0], [0.0, 1.0], [0.0, 0.0], "DualInfeasible"
+        )
+        assert_verdict(f"multicoord_dual_farkas_eq_q=1e{q_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 10e. Multi-variable QP DualInfeasible scale pollution: P=diag(1, 0), q=[1e8, 0], fake x=[-1e-8, 1]
+    P2_d = sp.csc_matrix(np.diag([1.0, 0.0]))
+    A_empty2 = sp.csc_matrix((0, 2))
+    for q_exp in (6, 8, 12):
+        q_big = 10.0 ** q_exp
+        rep = extv.verify_external(
+            P2_d, np.array([q_big, 0.0]), A_empty2, np.zeros(0), [],
+            [-1.0 / q_big, 1.0], [], [], "DualInfeasible"
+        )
+        assert_verdict(f"multicoord_dual_farkas_qp_q=1e{q_exp}", rep, "FAIL", is_adversarial=True)
+
+    # 10f. Counterexample B (Cross-coordinate scale masking on Solved solution):
+    #      A = I_2, b = [1e8, 1], K = {0}^2; candidate x = [1e8, 0] violates row 1 by 100%!
+    #      Global KKT & DIMACS pass (1e-8), BUT componentwise_1e6_pass & strict_pass MUST be False with worst_primal_row=1!
+    A_i2 = sp.csc_matrix(np.eye(2))
+    for b_exp in (7, 8):
+        b_big = 10.0 ** b_exp
+        rep_cb = extv.verify_external(
+            P2_z, q2_z, A_i2, np.array([b_big, 1.0]), [("zero", 2)],
+            [b_big, 0.0], [0.0, 0.0], [0.0, 0.0], "Solved"
+        )
+        total_adversarial_bad += 1
+        if rep_cb["componentwise_1e6_pass"] or rep_cb["strict_pass"] or rep_cb["worst_primal_row"] != 1 or rep_cb["eta_p"] < 0.99:
+            false_pass_count += 1
+            failures.append(f"counterexample_B_b=1e{b_exp}: expected strict_pass=False at row 1, got {rep_cb}")
+
+    # 10g. Metamorphic equivalence invariance tests (adding redundant zero rows, row/col permutation,
+    #      positive row scaling, concatenating independent subproblems):
+    #      Valid solved QP (min 0.5*(4x1^2+2x1x2+2x2^2)+x1+x2 s.t. x1+x2=1, x>=0 -> opt x=[0.25, 0.75], z=[-2.75, 0, 0])
+    P_base = sp.csc_matrix(np.array([[4.0, 1.0], [1.0, 2.0]]))
+    q_base = np.array([1.0, 1.0])
+    A_base = sp.csc_matrix(np.array([[1.0, 1.0], [-1.0, 0.0], [0.0, -1.0]]))
+    b_base = np.array([1.0, 0.0, 0.0])
+    cones_base = [("zero", 1), ("nonneg", 2)]
+    x_opt = np.array([0.25, 0.75])
+    s_opt = np.array([0.0, 0.25, 0.75])
+    z_opt = np.array([-2.75, 0.0, 0.0])
+    # (i) Base valid solution -> strict_pass=True
+    rep_m0 = extv.verify_external(P_base, q_base, A_base, b_base, cones_base, x_opt, s_opt, z_opt, "Solved")
+    total_valid_checks += 1
+    if not rep_m0["strict_pass"]:
+        failures.append(f"metamorphic_base failed strict_pass: {rep_m0}")
+    # (ii) Append redundant zero row (0*x + s = 0, s in {0})
+    A_m1 = sp.csc_matrix(np.vstack([A_base.toarray(), np.zeros((1, 2))]))
+    b_m1 = np.append(b_base, 0.0)
+    rep_m1 = extv.verify_external(P_base, q_base, A_m1, b_m1, cones_base + [("zero", 1)], x_opt, np.append(s_opt, 0.0), np.append(z_opt, 0.0), "Solved")
+    total_valid_checks += 1
+    if not rep_m1["strict_pass"]:
+        failures.append(f"metamorphic_zero_row failed strict_pass: {rep_m1}")
+    # (iii) Permute variables (swap x0 <-> x1)
+    perm_v = [1, 0]
+    P_m2 = sp.csc_matrix(P_base.toarray()[np.ix_(perm_v, perm_v)])
+    A_m2 = sp.csc_matrix(A_base.toarray()[:, perm_v])
+    rep_m2 = extv.verify_external(P_m2, q_base[perm_v], A_m2, b_base, cones_base, x_opt[perm_v], s_opt, z_opt, "Solved")
+    total_valid_checks += 1
+    if not rep_m2["strict_pass"]:
+        failures.append(f"metamorphic_var_perm failed strict_pass: {rep_m2}")
+    # (iv) Positive row scaling (scale equality row by 1e4, dual scaled by 1e-4)
+    D_row = np.array([1e4, 1.0, 1.0])
+    A_m3 = sp.csc_matrix(np.diag(D_row) @ A_base.toarray())
+    rep_m3 = extv.verify_external(P_base, q_base, A_m3, D_row * b_base, cones_base, x_opt, D_row * s_opt, z_opt / D_row, "Solved")
+    total_valid_checks += 1
+    if not rep_m3["strict_pass"]:
+        failures.append(f"metamorphic_row_scale failed strict_pass: {rep_m3}")
+    # (v) Direct sum of two independent identical subproblems (block-diagonal concatenation)
+    P_m4 = sp.block_diag([P_base, P_base], format="csc")
+    A_m4 = sp.block_diag([A_base, A_base], format="csc")
+    rep_m4 = extv.verify_external(
+        P_m4, np.concatenate([q_base, q_base]), A_m4, np.concatenate([b_base, b_base]),
+        cones_base + cones_base, np.concatenate([x_opt, x_opt]),
+        np.concatenate([s_opt, s_opt]), np.concatenate([z_opt, z_opt]), "Solved"
+    )
+    total_valid_checks += 1
+    if not rep_m4["strict_pass"]:
+        failures.append(f"metamorphic_direct_sum failed strict_pass: {rep_m4}")
+    # (vi) Genuine PrimalInfeasible + appended redundant zero row with tiny IPM noise (1e-14) MUST STILL PASS!
+    A_fi_red = sp.csc_matrix(np.array([[0.0, 0.0], [0.0, 1.0]]))
+    rep_fi_noise = extv.verify_external(
+        P2_z, q2_z, A_fi_red, np.array([-1.0, 0.0]), [("nonneg", 2)],
+        [0.0, 0.0], [0.0, 0.0], [1.0, 1e-14], "PrimalInfeasible"
+    )
+    total_valid_checks += 1
+    if not rep_fi_noise["strict_pass"]:
+        failures.append(f"metamorphic_valid_farkas_with_dust failed: {rep_fi_noise}")
+
     print(
         f"[ADVERSARIAL VERIFIER SUITE] adversarial_cases={total_adversarial_bad}, "
         f"false_PASS={false_pass_count}/{total_adversarial_bad}, "
