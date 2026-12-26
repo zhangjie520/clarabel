@@ -142,6 +142,7 @@ fn telemetry_to_json(trace : Array[@clarabel.IterationTelemetry]) -> Json {
 fn cert_to_json(cert : @clarabel.CertificateReport) -> Json {
   let m : Map[String, Json] = Map([])
   m["is_certified"] = Json::boolean(cert.is_certified)
+  m["is_strict_certified"] = Json::boolean(cert.is_strict_certified)
   m["status"] = Json::string(cert.status.to_string())
   m["primal_obj"] = jnum(cert.primal_obj)
   m["dual_obj"] = jnum(cert.dual_obj)
@@ -149,6 +150,10 @@ fn cert_to_json(cert : @clarabel.CertificateReport) -> Json {
   m["dual_residual_inf"] = jnum(cert.dual_residual_inf)
   m["primal_residual_rel"] = jnum(cert.primal_residual_rel)
   m["dual_residual_rel"] = jnum(cert.dual_residual_rel)
+  m["componentwise_primal_err"] = jnum(cert.componentwise_primal_err)
+  m["componentwise_dual_err"] = jnum(cert.componentwise_dual_err)
+  m["worst_primal_row"] = jint(cert.worst_primal_row)
+  m["worst_dual_col"] = jint(cert.worst_dual_col)
   m["complementarity_abs"] = jnum(cert.complementarity_abs)
   m["duality_gap_abs"] = jnum(cert.duality_gap_abs)
   m["max_primal_cone_violation"] = jnum(cert.max_primal_cone_violation)

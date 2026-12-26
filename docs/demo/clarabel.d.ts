@@ -16,6 +16,7 @@ export interface IterationTelemetryEntry {
 
 export interface CertificateReportJson {
   is_certified: boolean;
+  is_strict_certified: boolean;
   status: string;
   primal_obj: number;
   dual_obj: number;
@@ -23,6 +24,10 @@ export interface CertificateReportJson {
   dual_residual_inf: number;
   primal_residual_rel: number;
   dual_residual_rel: number;
+  componentwise_primal_err: number;
+  componentwise_dual_err: number;
+  worst_primal_row: number;
+  worst_dual_col: number;
   complementarity_abs: number;
   duality_gap_abs: number;
   max_primal_cone_violation: number;
