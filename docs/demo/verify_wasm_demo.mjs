@@ -17,7 +17,7 @@ function assert(cond, msg) {
 }
 
 const solver = await instantiateClarabelWasm(wasmBytes);
-assert(solver.wasmVersion === 4, `unexpected wasmVersion ${solver.wasmVersion}`);
+assert(solver.wasmVersion === 5, `unexpected wasmVersion ${solver.wasmVersion}`);
 
 // 0. Fault-injection check: conflicting hard corridor must return certified PrimalInfeasible & halt motion
 const faultRes = solver.solve({
@@ -182,6 +182,7 @@ const mpsRes = solver.solve({ scenario: "custom_mps", problem_mps: sampleQps });
 assert(mpsRes.ok === true && mpsRes.status === "Solved", `custom mps solved: ${mpsRes.error || mpsRes.status}`);
 assert(mpsRes.certificate.is_certified === true, "custom mps certified");
 assert(Math.abs(mpsRes.true_obj - 1.88) <= 1e-6, `custom mps obj ${mpsRes.true_obj}`);
+assert(Array.isArray(mpsRes.s) && Array.isArray(mpsRes.z) && mpsRes.s.length > 0, "custom mps exports s and z");
 
 // 6. Custom SDPA .dat-s parser & solver (C5 Max-Cut SDP)
 const sampleSdpa = [
@@ -211,6 +212,22 @@ assert(sdpaRes.ok === true && sdpaRes.status === "Solved", `custom sdpa solved: 
 assert(sdpaRes.certificate.is_certified === true, "custom sdpa certified");
 assert(Math.abs(sdpaRes.obj_val - 4.522542486) <= 1e-5, `custom sdpa obj ${sdpaRes.obj_val}`);
 assert(sdpaRes.slack_blocks.length === 1 && sdpaRes.slack_blocks[0].length === 5, "custom sdpa 5x5 block");
+assert(Array.isArray(sdpaRes.s) && Array.isArray(sdpaRes.z) && sdpaRes.s.length > 0, "custom sdpa exports s and z");
+
+// 6a. Control-system Lyapunov Stability LMI (stable 2D, stable 3D, unstable Farkas certificate)
+const lyap2d = solver.solve({ scenario: "lyapunov_lmi", preset: "oscillator_2d", stiffness: 2.0, damping: 3.0 });
+assert(
+  lyap2d.ok === true && lyap2d.status === "Solved" && lyap2d.is_stable === true && lyap2d.certificate.is_certified === true,
+  `lyapunov 2D stable failed: ${JSON.stringify(lyap2d)}`
+);
+assert(Math.abs(lyap2d.obj_val - 1.5) <= 1e-5, `lyapunov 2D trace(P) expected 1.5, got ${lyap2d.obj_val}`);
+const lyap3d = solver.solve({ scenario: "lyapunov_lmi", preset: "attitude_3d" });
+assert(lyap3d.ok === true && lyap3d.status === "Solved" && lyap3d.is_stable === true && lyap3d.certificate.is_certified === true, "lyapunov 3D stable");
+const lyapUnstab = solver.solve({ scenario: "lyapunov_lmi", preset: "unstable_2d" });
+assert(
+  lyapUnstab.ok === true && lyapUnstab.status === "PrimalInfeasible" && lyapUnstab.is_stable === false && lyapUnstab.certificate.is_certified === true,
+  `lyapunov 2D unstable Farkas proof failed: ${JSON.stringify(lyapUnstab)}`
+);
 
 // 6b. All 5 Unmodified Third-Party Standard Files (Netlib, Maros-Meszaros, SDPLIB) in Wasm
 let realStdTotalMs = 0;
@@ -299,10 +316,11 @@ assert(
 );
 
 console.log(
-  `[WASM DEMO v4 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
+  `[WASM DEMO v5 E2E PASS] size=${(solver.binaryBytes / 1024).toFixed(1)}KB ` +
     `gp112_full=${gp112Full.status}(${gp112Full.iterations}it,${gp112Full.wall_ms.toFixed(1)}ms) ` +
     `gp112_nopd=${gp112NoPd.status}(${gp112NoPd.iterations}it) ` +
     `cd50=${cd50Full.status}(${cd50Full.iterations}it) ` +
+    `lyap2d=${lyap2d.status}(trP=${lyap2d.obj_val.toFixed(4)}) lyap_unstab=${lyapUnstab.status}(cert=${lyapUnstab.certificate.is_certified}) ` +
     `fault_cert=${faultRes.status}(${faultRes.certificate.is_certified}) ` +
     `real_std5=${realStdTotalMs.toFixed(2)}ms ` +
     `mpc_2d_solve=${mpcMeanMs.toFixed(2)}ms ` +

@@ -135,6 +135,41 @@ export interface ChordalSdpResponse {
 export interface CustomJsonRequest {
   scenario: "custom_json";
   problem_json: string;
+  genpow_normalized_barrier?: boolean;
+  genpow_primal_dual_scaling?: boolean;
+  genpow_third_order_correction?: boolean;
+}
+
+export interface LyapunovLmiRequest {
+  scenario: "lyapunov_lmi";
+  preset?: "oscillator_2d" | "attitude_3d" | "unstable_2d";
+  damping?: number;
+  stiffness?: number;
+  min_eig?: number;
+}
+
+export interface LyapunovLmiResponse {
+  ok: true;
+  scenario: "lyapunov_lmi";
+  preset: string;
+  n_states: number;
+  a_sys: number[][];
+  p_matrix: number[][];
+  min_p_eig: number | null;
+  max_lyap_deriv_eig: number | null;
+  decay_rate_bound: number;
+  is_stable: boolean;
+  status: string;
+  iterations: number;
+  solve_time_ms: number;
+  obj_val: number;
+  x: number[];
+  s: number[];
+  z: number[];
+  problem_json: string;
+  telemetry: IterationTelemetryEntry[];
+  certificate: CertificateReportJson;
+  wall_ms: number;
 }
 
 export interface CustomMpsRequest {
@@ -187,6 +222,7 @@ export interface BenchCaseRequest {
 
 export type ClarabelWasmRequest =
   | Mpc2dDroneRequest
+  | LyapunovLmiRequest
   | ChordalSdpRequest
   | PortfolioRequest
   | MaxCutRequest
@@ -201,6 +237,7 @@ export interface ClarabelWasmInstance {
   readonly binaryBytes: number;
   readonly loadMs: number;
   solve(requestObj: Mpc2dDroneRequest): Mpc2dDroneResponse | ClarabelErrorResponse;
+  solve(requestObj: LyapunovLmiRequest): LyapunovLmiResponse | ClarabelErrorResponse;
   solve(requestObj: ChordalSdpRequest): ChordalSdpResponse | ClarabelErrorResponse;
   solve(requestObj: ClarabelWasmRequest): Record<string, unknown> & { ok: boolean; wall_ms: number };
 }

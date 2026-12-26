@@ -29,7 +29,7 @@ fn call_bridge(req : String) -> String {
 
 ///|
 test "wasm_demo_bridge_all_scenarios" {
-  assert_eq(@wasm_demo.wasm_version(), 4)
+  assert_eq(@wasm_demo.wasm_version(), 5)
   assert_eq(@wasm_demo.output_byte_at(-1), 0)
 
   // 2D Drone MPC closed-loop step (first init + fast parametric reuse + telemetry + fault injection)
@@ -121,6 +121,8 @@ test "wasm_demo_bridge_all_scenarios" {
   assert_true(r_mps.contains("\"ok\":true"))
   assert_true(r_mps.contains("\"is_certified\":true"))
   assert_true(r_mps.contains("\"true_obj\":1.88"))
+  assert_true(r_mps.contains("\"s\":["))
+  assert_true(r_mps.contains("\"z\":["))
 
   // Custom SDPA .dat-s
   let r_sdpa = call_bridge(
@@ -129,6 +131,32 @@ test "wasm_demo_bridge_all_scenarios" {
   assert_true(r_sdpa.contains("\"ok\":true"))
   assert_true(r_sdpa.contains("\"is_certified\":true"))
   assert_true(r_sdpa.contains("\"slack_blocks\":["))
+  assert_true(r_sdpa.contains("\"s\":["))
+  assert_true(r_sdpa.contains("\"z\":["))
+
+  // Control-system Lyapunov Stability LMI (stable 2D, stable 3D, unstable Farkas proof)
+  let r_lyap_2d = call_bridge(
+    "{\"scenario\":\"lyapunov_lmi\",\"preset\":\"oscillator_2d\",\"stiffness\":2.0,\"damping\":3.0}",
+  )
+  assert_true(r_lyap_2d.contains("\"ok\":true"))
+  assert_true(r_lyap_2d.contains("\"status\":\"Solved\""))
+  assert_true(r_lyap_2d.contains("\"is_stable\":true"))
+  assert_true(r_lyap_2d.contains("\"is_certified\":true"))
+
+  let r_lyap_3d = call_bridge(
+    "{\"scenario\":\"lyapunov_lmi\",\"preset\":\"attitude_3d\"}",
+  )
+  assert_true(r_lyap_3d.contains("\"ok\":true"))
+  assert_true(r_lyap_3d.contains("\"status\":\"Solved\""))
+  assert_true(r_lyap_3d.contains("\"is_stable\":true"))
+
+  let r_lyap_unstab = call_bridge(
+    "{\"scenario\":\"lyapunov_lmi\",\"preset\":\"unstable_2d\"}",
+  )
+  assert_true(r_lyap_unstab.contains("\"ok\":true"))
+  assert_true(r_lyap_unstab.contains("\"status\":\"PrimalInfeasible\""))
+  assert_true(r_lyap_unstab.contains("\"is_stable\":false"))
+  assert_true(r_lyap_unstab.contains("\"is_certified\":true"))
 
   // Live Wasm benchmark cases (all 12)
   let bench_ids = [
