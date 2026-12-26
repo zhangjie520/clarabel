@@ -199,3 +199,88 @@ test "scenario3_max_cut_sdp_relaxation_and_rounding" {
   assert_true(prism.rounded_cut_value <= prism.sdp_upper_bound + 1.0e-6)
   assert_true(prism.rounded_cut_value >= 0.878 * prism.sdp_upper_bound)
 }
+
+///|
+test "scenario5_lyapunov_lmi_control_stability_and_farkas_instability" {
+  // 1. Stable 2D damped mass-spring-damper: dx/dt = [[0, 1], [-2, -3]] x
+  //    Exact continuous-time Lyapunov solution for A^T P + P A = -I_2:
+  //    P = [[5/4, 1/4], [1/4, 1/4]] (trace = 1.5, eig = (3 +/- sqrt(5))/4 > 0)
+  let a_stable = [[0.0, 1.0], [-2.0, -3.0]]
+  let res_s = @clarabel.solve_lyapunov_lmi(a_stable[:])
+  assert_eq(res_s.status, @clarabel.SolverStatus::Solved)
+  assert_true(res_s.is_stable)
+  assert_true(res_s.certificate.is_certified)
+  assert_true((res_s.p_matrix[0][0] - 1.25).abs() <= 1.0e-5)
+  assert_true((res_s.p_matrix[0][1] - 0.25).abs() <= 1.0e-5)
+  assert_true((res_s.p_matrix[1][1] - 0.25).abs() <= 1.0e-5)
+  assert_true(res_s.min_p_eig > 0.15)
+  assert_true(res_s.max_lyap_deriv_eig <= -0.999)
+  assert_true(res_s.decay_rate_bound > 0.35)
+
+  // 2. Stable 3D coupled attitude controller with custom diagonal Q = diag(2, 1, 3)
+  let a_3d = [[-1.0, 0.5, 0.0], [-0.5, -2.0, 0.8], [0.2, -0.4, -1.5]]
+  let q_3d = [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 3.0]]
+  let res_3d = @clarabel.solve_lyapunov_lmi(
+    a_3d[:],
+    q_weight=Some(q_3d[:]),
+    min_eig=1.0e-3,
+  )
+  assert_eq(res_3d.status, @clarabel.SolverStatus::Solved)
+  assert_true(res_3d.is_stable)
+  assert_true(res_3d.certificate.is_certified)
+  assert_true(res_3d.min_p_eig > 0.2)
+  assert_true(res_3d.max_lyap_deriv_eig <= -0.999)
+  // Verify exact residual ||A^T P + P A + Q||_inf <= 1e-5
+  let mut max_lyap_eq_err = 0.0
+  for r in 0..<3 {
+    for c in 0..<3 {
+      let mut v = q_3d[r][c]
+      for k in 0..<3 {
+        v += a_3d[k][r] * res_3d.p_matrix[k][c] +
+          res_3d.p_matrix[r][k] * a_3d[k][c]
+      }
+      if v.abs() > max_lyap_eq_err {
+        max_lyap_eq_err = v.abs()
+      }
+    }
+  }
+  assert_true(max_lyap_eq_err <= 1.0e-5)
+
+  // 3. Unstable 2D oscillator (negative damping c = -0.4, eigenvalues +0.2 +/- 1.4i):
+  //    No P > 0 can satisfy A^T P + P A <= -I_2 -> certified PrimalInfeasible Farkas proof!
+  let a_unstable = [[0.0, 1.0], [-2.0, 0.4]]
+  let res_u = @clarabel.solve_lyapunov_lmi(a_unstable[:])
+  assert_eq(res_u.status, @clarabel.SolverStatus::PrimalInfeasible)
+  assert_false(res_u.is_stable)
+  assert_true(res_u.certificate.is_certified)
+
+  // 4. Input validation checks
+  let mut err_cnt = 0
+  let empty_a : Array[Array[Double]] = []
+  try {
+    let _ = @clarabel.solve_lyapunov_lmi(empty_a[:])
+  } catch {
+    @clarabel.SolverError::BadInputData(_) => err_cnt += 1
+    _ => ()
+  }
+  try {
+    let _ = @clarabel.solve_lyapunov_lmi([[0.0, 1.0]][:])
+  } catch {
+    @clarabel.SolverError::BadInputData(_) => err_cnt += 1
+    _ => ()
+  }
+  try {
+    let _ = @clarabel.solve_lyapunov_lmi(a_stable[:], min_eig=-1.0)
+  } catch {
+    @clarabel.SolverError::BadInputData(_) => err_cnt += 1
+    _ => ()
+  }
+  try {
+    let asym_q = [[1.0, 0.5], [0.0, 1.0]]
+    let _ = @clarabel.solve_lyapunov_lmi(a_stable[:], q_weight=Some(asym_q[:]))
+  } catch {
+    @clarabel.SolverError::BadInputData(_) => err_cnt += 1
+    _ => ()
+  }
+  assert_eq(err_cnt, 4)
+}

@@ -48,6 +48,24 @@ fn main {
     port.sharpe_ratio.to_string(),
   )
   println("  audit:  " + port.certificate.summary())
+  let frontier = @clarabel.sweep_markowitz_frontier(
+    returns[:],
+    risk_factor[:],
+    [0.15, 0.4, 1.0, 2.5][:],
+    max_weight=0.45,
+  ) catch {
+    e => abort("Scenario 1 frontier failed: " + e.to_string())
+  }
+  println(
+    "  frontier sweep (4 gamma points): vol=" +
+    frontier[0].volatility.to_string() +
+    " -> " +
+    frontier[3].volatility.to_string() +
+    ", ret=" +
+    frontier[0].expected_return.to_string() +
+    " -> " +
+    frontier[3].expected_return.to_string(),
+  )
 
   // -----------------------------------------------------------------------
   // Scenario 2A: Information Theory — Maximum-Entropy Distribution (ExpCone)
@@ -160,4 +178,47 @@ fn main {
     alloc.output_value.to_string(),
   )
   println("  audit:  " + alloc.certificate.summary())
+
+  // -----------------------------------------------------------------------
+  // Scenario 5: Control Theory — Lyapunov Stability LMI (PSDTriangleCone)
+  // -----------------------------------------------------------------------
+  let a_stable = [[0.0, 1.0], [-2.0, -3.0]]
+  let lyap_ok = @clarabel.solve_lyapunov_lmi(a_stable[:]) catch {
+    e => abort("Scenario 5A failed: " + e.to_string())
+  }
+  println(
+    "\n[Scenario 5A] Control System Lyapunov Stability LMI (SDP, stable damped system)",
+  )
+  println(
+    "  status=" +
+    lyap_ok.status.to_string() +
+    " stable=" +
+    lyap_ok.is_stable.to_string() +
+    " iters=" +
+    lyap_ok.iterations.to_string() +
+    " min_eig(P)=" +
+    lyap_ok.min_p_eig.to_string() +
+    " decay_rate>=" +
+    lyap_ok.decay_rate_bound.to_string(),
+  )
+  println("  audit:  " + lyap_ok.certificate.summary())
+
+  let a_unstable = [[0.0, 1.0], [-2.0, 0.4]]
+  let lyap_bad = @clarabel.solve_lyapunov_lmi(a_unstable[:]) catch {
+    e => abort("Scenario 5B failed: " + e.to_string())
+  }
+  println(
+    "\n[Scenario 5B] Control System Lyapunov Instability Proof (SDP, negative damping)",
+  )
+  println(
+    "  status=" +
+    lyap_bad.status.to_string() +
+    " stable=" +
+    lyap_bad.is_stable.to_string() +
+    " iters=" +
+    lyap_bad.iterations.to_string() +
+    " farkas_certified=" +
+    lyap_bad.certificate.is_certified.to_string(),
+  )
+  println("  audit:  " + lyap_bad.certificate.summary())
 }

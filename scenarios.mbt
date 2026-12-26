@@ -1,9 +1,11 @@
 ///|
-/// Three complete real-world conic optimization scenarios built on top of `ProblemBuilder`
+/// Complete real-world conic optimization scenarios built on top of `ProblemBuilder`
 /// and independently audited by `verify_solution`:
 ///   1. Quantitative Finance: Markowitz Mean-Variance Portfolio Optimization (SOCP)
 ///   2. Information Theory & ML: Maximum-Entropy Distribution & Logistic Regression (ExponentialCone)
 ///   3. Graph Theory: Goemans-Williamson Max-Cut Semidefinite Relaxation & Rounding (PSDTriangleCone)
+///   4. Economics: Cobb-Douglas Multi-Factor Resource Allocation (GenPowerCone)
+///   5. Control Theory: Continuous-Time Lyapunov Stability LMI Verification (PSDTriangleCone)
 
 // =========================================================================
 // Scenario 1: Markowitz Mean-Variance Portfolio Optimization (SOCP)
@@ -626,5 +628,262 @@ pub fn solve_cobb_douglas_allocation(
     status: solver.solution.status,
     iterations: solver.solution.iterations,
     certificate: cert,
+  }
+}
+
+// =========================================================================
+// Scenario 5: Control Theory — Continuous-Time Lyapunov Stability LMI (SDP)
+// =========================================================================
+
+///|
+#derive(Debug)
+pub(all) struct LyapunovLmiResult {
+  /// Symmetric positive-definite Lyapunov energy matrix `P` (empty/zeros if unstable).
+  p_matrix : Array[Array[Double]]
+  /// Minimum eigenvalue of `P` (strictly positive when certified stable).
+  min_p_eig : Double
+  /// Maximum eigenvalue of `A^T P + P A` (strictly negative when certified stable).
+  max_lyap_deriv_eig : Double
+  /// Certified exponential decay-rate lower bound `-lambda_max(A^T P + P A) / (2 * lambda_max(P))`.
+  decay_rate_bound : Double
+  /// True iff the LMI is certified `Solved` with `P > 0` and `A^T P + P A < 0`.
+  is_stable : Bool
+  status : SolverStatus
+  iterations : Int32
+  certificate : CertificateReport
+}
+
+///|
+/// Build the standard Clarabel conic representation `(P, q, A, b, cones)` for the
+/// continuous-time Lyapunov stability LMI `A^T P + P A <= -Q`, `P >= min_eig * I`.
+pub fn build_lyapunov_lmi_problem(
+  a_sys : ArrayView[Array[Double]],
+  q_weight~ : ArrayView[Array[Double]]? = None,
+  min_eig~ : Double = 1.0e-3,
+) -> (CscMatrix, Array[Double], CscMatrix, Array[Double], Array[SupportedConeT]) raise SolverError {
+  let n = a_sys.length()
+  if n <= 0 {
+    raise SolverError::BadInputData(
+      "Lyapunov LMI requires a non-empty square system matrix A",
+    )
+  }
+  if !min_eig.is_finite() || min_eig <= 0.0 {
+    raise SolverError::BadInputData("min_eig must be finite and positive")
+  }
+  for r in 0..<n {
+    if a_sys[r].length() != n {
+      raise SolverError::BadInputData(
+        "System matrix A must be square (" +
+        n.to_string() +
+        "x" +
+        n.to_string() +
+        ")",
+      )
+    }
+    for c in 0..<n {
+      if !a_sys[r][c].is_finite() {
+        raise SolverError::BadInputData(
+          "System matrix A contains non-finite value",
+        )
+      }
+    }
+  }
+
+  // Construct symmetric weighting matrix Q (default Q = I_n)
+  let q_mat : Array[Array[Double]] = match q_weight {
+    Some(qv) => {
+      if qv.length() != n {
+        raise SolverError::BadInputData(
+          "q_weight dimension must match system matrix A",
+        )
+      }
+      for r in 0..<n {
+        if qv[r].length() != n {
+          raise SolverError::BadInputData("q_weight must be a square matrix")
+        }
+        for c in 0..<n {
+          if !qv[r][c].is_finite() {
+            raise SolverError::BadInputData(
+              "q_weight contains non-finite value",
+            )
+          }
+          if (qv[r][c] - qv[c][r]).abs() > 1.0e-9 {
+            raise SolverError::BadInputData("q_weight must be symmetric")
+          }
+        }
+      }
+      Array::makei(n, fn(r) {
+        Array::makei(n, fn(c) { 0.5 * (qv[r][c] + qv[c][r]) })
+      })
+    }
+    None =>
+      Array::makei(n, fn(r) {
+        Array::makei(n, fn(c) { if r == c { 1.0 } else { 0.0 } })
+      })
+  }
+
+  let svec_dim = triangular_number(n)
+  let pb = ProblemBuilder::new(svec_dim)
+
+  // Objective: minimize trace(P) = sum_i P_{ii}
+  for i in 0..<n {
+    pb.set_linear_term(svec_upper_index(i, i), 1.0)
+  }
+
+  // Cone 1: S1 = P - min_eig * I in S_+^n  <=>  -x + s1 = -svec(min_eig * I)
+  let cone1_rows : Array[Array[(Int32, Double)]] = Array::makei(svec_dim, fn(
+    k,
+  ) {
+    [(k, -1.0)]
+  })
+  let cone1_rhs = Array::make(svec_dim, 0.0)
+  for i in 0..<n {
+    cone1_rhs[svec_upper_index(i, i)] = -min_eig
+  }
+  pb.add_cone_block(cone1_rows[:], cone1_rhs[:], PSDTriangleConeT(n))
+
+  // Cone 2: S2 = -(A^T P + P A) - Q in S_+^n  <=>  svec(A^T P + P A) + s2 = -svec(Q)
+  let cone2_rows : Array[Array[(Int32, Double)]] = Array::make(svec_dim, [])
+  let cone2_rhs = Array::make(svec_dim, 0.0)
+  for c in 0..<n {
+    for r in 0..<=c {
+      let row_idx = svec_upper_index(r, c)
+      let out_scale = if r == c { 1.0 } else { SQRT_2 }
+      cone2_rhs[row_idx] = -out_scale * q_mat[r][c]
+      let coefs = Array::make(svec_dim, 0.0)
+      for k in 0..<n {
+        // Term 1: (A^T P)_{r, c} = sum_k A_{k, r} * P_{k, c}
+        let a_kr = a_sys[k][r]
+        if a_kr != 0.0 {
+          let p_idx = svec_upper_index(k, c)
+          let in_scale = if k == c { 1.0 } else { FRAC_1_SQRT_2 }
+          coefs[p_idx] += out_scale * a_kr * in_scale
+        }
+        // Term 2: (P A)_{r, c} = sum_k P_{r, k} * A_{k, c}
+        let a_kc = a_sys[k][c]
+        if a_kc != 0.0 {
+          let p_idx = svec_upper_index(r, k)
+          let in_scale = if r == k { 1.0 } else { FRAC_1_SQRT_2 }
+          coefs[p_idx] += out_scale * a_kc * in_scale
+        }
+      }
+      let row_terms : Array[(Int32, Double)] = []
+      for j in 0..<svec_dim {
+        if coefs[j].abs() > 0.0 {
+          row_terms.push((j, coefs[j]))
+        }
+      }
+      cone2_rows[row_idx] = row_terms
+    }
+  }
+  pb.add_cone_block(cone2_rows[:], cone2_rhs[:], PSDTriangleConeT(n))
+
+  pb.build()
+}
+
+///|
+/// Verify asymptotic (Hurwitz) stability of a continuous-time LTI dynamical system
+/// `dx/dt = A x` via the Semidefinite Programming (SDP) Lyapunov Linear Matrix Inequality:
+///
+///   minimize    trace(P)
+///   subject to  P - min_eig * I >= 0                  (PSDTriangleConeT(n))
+///               -(A^T P + P A) - Q >= 0               (PSDTriangleConeT(n))
+///
+/// When `A` is Hurwitz stable (all eigenvalues have strictly negative real part),
+/// Clarabel returns a certified positive-definite quadratic energy matrix `P = P^T > 0`
+/// (matching the unique solution of `A^T P + P A = -Q` whenever `lambda_min(P) >= min_eig`)
+/// proving exponential stability `||x(t)|| <= sqrt(cond(P)) exp(-decay_rate * t) ||x(0)||`.
+/// When `A` is unstable or marginally stable, Clarabel returns `PrimalInfeasible` together
+/// with an independently verified dual-check Farkas instability certificate.
+pub fn solve_lyapunov_lmi(
+  a_sys : ArrayView[Array[Double]],
+  q_weight~ : ArrayView[Array[Double]]? = None,
+  min_eig~ : Double = 1.0e-3,
+  settings~ : DefaultSettings = DefaultSettings::default(),
+) -> LyapunovLmiResult raise SolverError {
+  let n = a_sys.length()
+  let (p, q, a, b, cones) = build_lyapunov_lmi_problem(
+    a_sys,
+    q_weight~,
+    min_eig~,
+  )
+  let solver = DefaultSolver::new(p, q[:], a, b[:], cones[:], settings)
+  solver.solve()
+  let cert = verify_solution(p, q[:], a, b[:], cones[:], solver.solution)
+
+  let p_matrix : Array[Array[Double]] = Array::makei(n, fn(_) {
+    Array::make(n, 0.0)
+  })
+  if solver.solution.status == Solved || solver.solution.status == AlmostSolved {
+    for c in 0..<n {
+      for r in 0..<=c {
+        let idx = svec_upper_index(r, c)
+        let v = if r == c {
+          solver.solution.x[idx]
+        } else {
+          solver.solution.x[idx] * FRAC_1_SQRT_2
+        }
+        p_matrix[r][c] = v
+        p_matrix[c][r] = v
+      }
+    }
+    // Compute eigenvalues of P and A^T P + P A via pure-MoonBit Jacobi eigensolver
+    let p_dense = DenseMat::zeros(n, n)
+    let deriv_dense = DenseMat::zeros(n, n)
+    for r in 0..<n {
+      for c in 0..<n {
+        p_dense.set(r, c, p_matrix[r][c])
+        let mut d_rc = 0.0
+        for k in 0..<n {
+          d_rc += a_sys[k][r] * p_matrix[k][c] + p_matrix[r][k] * a_sys[k][c]
+        }
+        deriv_dense.set(r, c, d_rc)
+      }
+    }
+    // Symmetrize deriv_dense cleanly before eigendecomposition
+    for r in 0..<n {
+      for c in (r + 1)..<n {
+        let sym = 0.5 * (deriv_dense.get(r, c) + deriv_dense.get(c, r))
+        deriv_dense.set(r, c, sym)
+        deriv_dense.set(c, r, sym)
+      }
+    }
+    let eig_p = DenseEig::new(n)
+    eig_p.eigvals(p_dense)
+    let min_p_eig = eig_p.lambda[0]
+    let max_p_eig = eig_p.lambda[n - 1]
+    let eig_d = DenseEig::new(n)
+    eig_d.eigvals(deriv_dense)
+    let max_lyap_deriv_eig = eig_d.lambda[n - 1]
+    let decay_rate = if max_p_eig > 1.0e-12 && max_lyap_deriv_eig < 0.0 {
+      -max_lyap_deriv_eig / (2.0 * max_p_eig)
+    } else {
+      0.0
+    }
+    let is_stable = solver.solution.status == Solved &&
+      cert.is_certified &&
+      min_p_eig > 0.0 &&
+      max_lyap_deriv_eig < 0.0
+    {
+      p_matrix,
+      min_p_eig,
+      max_lyap_deriv_eig,
+      decay_rate_bound: decay_rate,
+      is_stable,
+      status: solver.solution.status,
+      iterations: solver.solution.iterations,
+      certificate: cert,
+    }
+  } else {
+    {
+      p_matrix,
+      min_p_eig: @double.not_a_number,
+      max_lyap_deriv_eig: @double.not_a_number,
+      decay_rate_bound: 0.0,
+      is_stable: false,
+      status: solver.solution.status,
+      iterations: solver.solution.iterations,
+      certificate: cert,
+    }
   }
 }
