@@ -1,4 +1,4 @@
-# Engineering Retrospective & AI Collaboration Disclosure (`v0.1.0 → v0.11.0`)
+# Engineering Retrospective & AI Collaboration Disclosure (`v0.1.0 → v0.11.1`)
 
 This document records the technical lessons, debugging postmortems, and transparent human–AI division of responsibility behind `clarabel.mbt`.
 
@@ -43,7 +43,7 @@ Every line of numerical code, every claim in `README.mbt.md`, and every benchmar
 
 ### What Worked Exceptionally Well
 - **True Write-Once, Run-Everywhere 4-Target Compilation**: Having `native`, `wasm`, `wasm-gc`, and `js` tested in one CI command (`moon test --target all --release`) immediately surfaced subtle floating-point and edge-case bugs that single-target languages hide.
-- **Zero-FFI Wasm Footprint**: Compiling a complete 7-cone sparse interior-point solver (including AMD, QDLDL, chordal decomposition, Jacobi eigensolver, MPS/SDPA parsers, and componentwise KKT verifier) into `540.5 KB` raw (`185.6 KB` Brotli) with `< 2 ms` cold instantiation makes client-side scientific computing genuinely practical.
+- **Zero-FFI Wasm Footprint**: Compiling a complete 7-cone sparse interior-point solver (including AMD, QDLDL, chordal decomposition, Jacobi eigensolver, MPS/SDPA parsers, and componentwise KKT verifier) with `moonc v1.0.0-rc3` into `441.3 KB` raw (`179.2 KB` gzip / `144.4 KB` Brotli) with `< 2 ms` cold instantiation makes client-side scientific computing genuinely practical.
 - **Fast Iteration & Strict Tooling**: `moon check --deny-warn --target all`, `moon fmt`, `moon info` (explicit `.mbti` public API snapshots), and compiled `README.mbt.md` doctests caught API drift and documentation bit-rot early.
 
 ### Current Ecosystem Friction & Future Work

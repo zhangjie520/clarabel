@@ -41,7 +41,7 @@ moon package --list
 
 echo "==> Creating clean milestone commit history (if no commits yet)"
 if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
-  git add moon.mod moon.pkg pkg.generated.mbti .gitignore .github/ .githooks/ AGENTS.md LICENSE NOTICE \
+  git add moon.mod moon.pkg pkg.generated.mbti .gitignore .moonignore .github/ .githooks/ LICENSE NOTICE \
           types.mbt vec_math.mbt csc.mbt amd.mbt qdldl.mbt dense.mbt clarabel.mbt
   git commit -m "feat(core): add sparse CSC matrix algebra, AMD ordering, QDLDL factorization, and dense linear algebra kernels"
 

@@ -11,7 +11,8 @@ moon info
 echo "==> [2/7] Running strict check across all targets (wasm, wasm-gc, js, native)"
 moon check --deny-warn --target all
 
-echo "==> [3/7] Running full test suite across all 4 targets (--release)"
+echo "==> [3/7] Running full test suite across all 4 targets (debug + --release)"
+moon test --target all
 moon test --target all --release
 
 echo "==> [4/7] Running CLI showcase, pure-Wasm browser demo E2E, and JS/ESM example"

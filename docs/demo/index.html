@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>clarabel.mbt v0.11.0 — Pure-MoonBit WebAssembly Conic Solver, GenPowerCone Lab &amp; Control LMI</title>
+  <title>clarabel.mbt v0.11.1 — Pure-MoonBit WebAssembly Conic Solver, GenPowerCone Lab &amp; Control LMI</title>
   <style>
     :root {
       --bg: #0a0f1c;
@@ -559,7 +559,7 @@
       <div class="brand">
         <h1>
           <span>clarabel.mbt</span>
-          <span class="pill">v0.11.0 · Pure MoonBit → Wasm</span>
+          <span class="pill">v0.11.1 · Pure MoonBit → Wasm</span>
           <span id="wasmStatusPill" class="pill">Loading Wasm…</span>
         </h1>
         <p>Zero-FFI, 7-cone interior-point solver (LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP) with interactive <strong>GenPowerCone Reversal Lab</strong>, <strong>Control Lyapunov LMI (SDP)</strong>, and offline <code>.mps</code> / <code>.qps</code> / <code>.dat-s</code> / JSON solver running 100% locally in WebAssembly.</p>
@@ -998,7 +998,7 @@
     </div>
 
     <footer>
-      <span>Powered by <strong>zhangjie520/clarabel v0.11.0</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
+      <span>Powered by <strong>zhangjie520/clarabel v0.11.1</strong> · 100% Pure MoonBit compiled to WebAssembly (Apache-2.0, ported from oxfordcontrol/Clarabel.rs v0.11.1)</span>
       <span><a href="https://mooncakes.io/docs/zhangjie520/clarabel" target="_blank" rel="noreferrer">mooncakes.io</a> · <a href="https://github.com/zhangjie520/clarabel" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/ARCHITECTURE.md" target="_blank" rel="noreferrer">Architecture</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/THIRD_PARTY_BENCHMARKS.md" target="_blank" rel="noreferrer">60 Real Benchmarks</a> · <a href="https://github.com/zhangjie520/clarabel/blob/main/PREREGISTRATION_BLIND_100.md" target="_blank" rel="noreferrer">Blind 100</a></span>
     </footer>
   </div>
@@ -2747,7 +2747,7 @@
         const { item, res, flags } = lastGenpowRes;
         downloadTextFile(`${item.id}_solution.json`, JSON.stringify({
           problem_id: item.id,
-          solver: "clarabel.mbt v0.11.0 (browser Wasm)",
+          solver: "clarabel.mbt v0.11.1 (browser Wasm)",
           flags,
           status: res.status,
           iterations: res.iterations,
@@ -2908,7 +2908,7 @@
       if (!lastLyapRes) return;
       downloadTextFile(`lyapunov_lmi_${lastLyapRes.preset}_solution.json`, JSON.stringify({
         scenario: "lyapunov_lmi",
-        solver: "clarabel.mbt v0.11.0 (browser Wasm)",
+        solver: "clarabel.mbt v0.11.1 (browser Wasm)",
         a_sys: lastLyapRes.a_sys,
         is_stable: lastLyapRes.is_stable,
         status: lastLyapRes.status,
@@ -2926,7 +2926,7 @@
       const baseName = lastCustomRes.name || activeRealFile?.id || lastCustomRes.scenario || "custom";
       downloadTextFile(`${baseName}_wasm_solution.json`, JSON.stringify({
         problem: baseName,
-        solver: "clarabel.mbt v0.11.0 (browser Wasm)",
+        solver: "clarabel.mbt v0.11.1 (browser Wasm)",
         scenario: lastCustomRes.scenario,
         status: lastCustomRes.status,
         iterations: lastCustomRes.iterations,

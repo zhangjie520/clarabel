@@ -141,7 +141,7 @@ def main() -> int:
         if vtag not in txt and ver not in txt:
             fail(f"{rel}: does not mention current version {vtag}", errors)
         first_line = txt.splitlines()[0] if txt.splitlines() else ""
-        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.9.1", "v0.10.0"):
+        for stale in ("v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.9.1", "v0.10.0", "v0.11.0"):
             if stale != vtag and stale in first_line:
                 fail(f"{rel}: stale version {stale} in title line", errors)
 

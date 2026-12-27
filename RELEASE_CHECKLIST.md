@@ -1,6 +1,6 @@
-# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v0.11.0)
+# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v0.11.1)
 
-Final release verification ledger for publishing `zhangjie520/clarabel@0.11.0` (solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
+Final release verification ledger for publishing `zhangjie520/clarabel@0.11.1` (`moonc v1.0.0-rc3+59b6157b9`, solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
 
 ## 1. Automated Engineering, Mathematical Audit & Verification Gates (Verified)
 
@@ -18,11 +18,12 @@ Final release verification ledger for publishing `zhangjie520/clarabel@0.11.0` (
 - [x] **Closed Attribution & Accounting Across 60 Real Files (`THIRD_PARTY_BENCHMARKS.md`)**:
   - 48 Core Real Files (`1.36×` Cold / `1.30×` Warm `n=20`): `42/48` `KKT`, `39/48` `DIMACS`, `37/48` `BOTH` (`32/32` LP/QP, `5/16` SDPLIB) vs Rust Best-of-Cfg `44/48` + 12 Hard: `9/12` `PASS`, `1` `TIMEOUT` (`arch0`: Rust `qdldl` also >30 s, Rust `faer` 9.75 s), `2` `SIZE_GUARD`.
 - [x] **Strict Multi-Target CI + Mechanical Boolean & Cross-Doc Auditor**:
-  - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings)
-  - `moon test --target all --release` (**`137 / 137` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS × 4 Targets = 12 / 12 GREEN**
+  - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings on `moonc v1.0.0-rc3`)
+  - `moon test --target all` (debug) AND `moon test --target all --release` (**`137 / 137` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 Targets = 12 / 12 GREEN**
   - **`91.7%` overall line coverage (`93.1%` core)**
-- [x] **Live Browser Wasm Workbench v5 (`v0.11.0` Componentwise Certs Embedded)**:
-  - `docs/demo/clarabel_demo.wasm`: **`540.5 KB` raw / `240.3 KB` gzip / `185.6 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@0.11.0` consumer verified.
+  - Lean `.moonignore` Mooncakes package (excluding `docs/`, `scripts/`, `examples/`, and removed `AGENTS.md` template)
+- [x] **Live Browser Wasm Workbench v5 (`v0.11.1`, compiled with `moonc v1.0.0-rc3`)**:
+  - `docs/demo/clarabel_demo.wasm`: **`441.3 KB` raw / `179.2 KB` gzip / `144.4 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@0.11.1` consumer verified.
 
 ## 2. Publish Command
 
