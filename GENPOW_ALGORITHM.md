@@ -1,4 +1,4 @@
-# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v0.11.1`)
+# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v0.12.0`)
 
 This technical note provides the **complete closed-form derivation**, **exact attribution boundaries**, **50-digit independent dense mathematical audit**, and **empirical validation** of our arbitrary-dimensional generalized power cone engine in [`cones.mbt`](./cones.mbt) and [`kkt.mbt`](./kkt.mbt) relative to upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs).
 

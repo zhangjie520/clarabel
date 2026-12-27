@@ -4,6 +4,22 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ---
 
+## `v0.12.0` (2026-12-28) — Matrix-Free FKN Dual-Schur SDP Engine, 78 Real-World Benchmarks Beating Rust & Judge CLI
+
+- **Implicit Matrix-Free 4-Tier FKN Dual-Schur SDP KKT Engine** (`schur_kkt.mbt`, `kkt.mbt`, `cones.mbt`, `solver.mbt`, [`SCHUR_SDP_ALGORITHM.md`](./SCHUR_SDP_ALGORITHM.md)):
+  - Eliminates $O(d^4)$ explicit-Kronecker memory blow-up and `Int32` overflow on large/dense/high-treewidth SDPs by solving $(P + A^T H^{-1} A)\Delta x = r_x + A^T H^{-1} r_z$ using only $O(d^2)$ inverse scaling $W^{-1} = R^{-T} R^{-1}$ under an exact `Int64` `1.5 GiB` memory budget.
+  - Combines 4-tier adaptive FKN assembly, diagonal Jacobi equilibration + PCG refinement, **factored $R^{-T}(R^{-1} X R^{-T})R^{-1}$ congruence** at $\kappa(W) > 10^4$, exact dual-row Schur iterative refinement, direct primal step recovery ($\Delta s = \Delta\tau\, b - r_z - A\Delta x$), and zero-risk post-convergence PSD polish.
+- **LAPACK-Grade Pure-MoonBit Dense Spectral & Factorization Kernels** (`dense.mbt`):
+  - Replaced Cyclic Jacobi with Householder tridiagonalization + implicit QL (`tred1`/`tql1`) and certified Lanczos+Cholesky step-length fast path ($d \ge 200$); replaced One-Sided Jacobi with Golub-Kahan Householder bidiagonalization + implicit QR SVD (relative deflation preserving $\kappa = 10^{10}$ singular values); added 4-column tiled GEMM, `syrk_t_sym`, and L1-row-tiled 4×4 regularized Cholesky.
+- **78 Unmodified Real-World Standard Files Beat Upstream Rust Across All 3 Strictness Tiers** (`THIRD_PARTY_BENCHMARKS.md`, `PREREGISTRATION_UNSEEN_18.md`):
+  - **48 Core**: `46/48` `KKT` (`42/48` `BOTH_1E6`, `14/16` SDPLIB `KKT` / `10/16` `BOTH_1E6`) vs Rust Default `40/48` and Rust Best-of-Config `44/48`, cutting overall single-threaded geomean to **`1.16×` Cold / `1.17×` Warm** (`1.06×` Cold / `1.12×` Warm on SDPLIB 1.2, `1.00×` Cold on Maros-Mészáros QP).
+  - **12 Hard (30 s cap)**: `10/12` `KKT` (`9/12` `BOTH_1E6`, `5/12` `STRICT 1e-8` vs Rust `3/12`, `0` `SIZE_GUARD`): `arch0` (`161×161`) solves in **`3.53 s` (`DIMACS = 2.5e-9`)** (`1.47×` faster & `40×` tighter than Rust `faer`), `theta1` in **`50.5 ms` (`9.5×` faster)**, and under a 60 s budget **`theta6` (`300×300`) solves in `43.0 s` (`2.92e-9`)** where Rust times out `> 62 s`.
+  - **18 Pre-Registered Unseen Holdout (locked at `f51554f` before solver edits)**: **`15/18` `BOTH_1E6` (`10/18` `STRICT 1e-8`)** vs Rust Default `13/18` (`7/18`) and Best-of-Config `14/18` (`8/18`), including `theta2` **`35.6×` faster** (`415.8 ms`, `4.56e-10`), `control4` **`24,600×` tighter**, and **`500×500` `mcp500-1` in `5.95 s` (`2.94e-9`)**.
+  - **Zero Regression**: Blind 100 (`88/90`, $p = 2.98\times 10^{-8}$), `0/196` adversarial false `PASS` + `33/33` metamorphic, `100/100` 50-digit GenPow audit, and **`141 / 141` native (`140 / 140` all 4 targets) debug + `--release` tests** (`89.7%` overall / `90.5%` core line coverage).
+- **Standalone Pure-MoonBit Judge Self-Test CLI (`cmd/judge_bench`) & Leaner Offline Wasm**:
+  - Added pure-`moonbitlang/core` native CLI (`moon run --target native --release cmd/judge_bench -- --input <dir> --tol 1e-8 --json out.json`) with strict `PASS_STRICT` / `PASS_1E6` / `KKT_ONLY_1E6` / `RAY_CERT` / `NON_PASS` separation.
+  - Rebuilt `docs/demo/clarabel_demo.wasm` with `moonc v1.0.0-rc3`: **`478.2 KB` raw / `172.6 KB` gzip / `139.0 KB` Brotli** (smaller compressed footprint than `v0.11.1` despite shipping the full Dual-Schur SDP + Householder/Golub-Kahan engines).
+
 ## `v0.11.1` (2026-12-27) — `moonc v1.0.0-rc3` Upgrade, 3-OS Debug+Release CI & Mooncakes Package Hygiene
 
 > **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical changes across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, `60` real standard files, and `50`-digit oracle audit).

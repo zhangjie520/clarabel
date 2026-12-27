@@ -280,8 +280,8 @@ def main() -> int:
             f"rust={rust.get('status'):12s}({rust.get('iters','-')}) {rust.get('ms',0):8.1f}ms [{r_v:8s} dimacs={r_dim}]",
             flush=True,
         )
-    Path("/tmp/hard_suite_results_v08.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print("Saved /tmp/hard_suite_results_v08.json")
+    Path("/tmp/hard_suite_results_v012.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print("Saved /tmp/hard_suite_results_v012.json")
     return 0
 
 

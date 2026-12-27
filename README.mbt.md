@@ -5,23 +5,35 @@
 
 **English** | [**中文文档 (Chinese)**](./README_zh.md) · [**Live Browser Wasm Studio →**](https://zhangjie520.github.io/clarabel/demo/)
 
-**`clarabel.mbt`** (`v0.11.1`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP`) with publicly documented numerical boundaries, compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with arbitrary-dimensional **`GenPowerCone` Rank-(3,3) primal-dual scaling + exact $O(d)$ 3rd-order correction** and ships all 7 cones offline in WebAssembly.
+**`clarabel.mbt`** (`v0.12.0`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal & Dual-Schur SDP`) compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with **two original pure-MoonBit numerical engines** — an **implicit matrix-free FKN Dual-Schur SDP solver** and an **arbitrary-dimensional `GenPowerCone` Rank-(3,3) primal-dual + $O(d)$ 3rd-order solver** — beating upstream Rust `Clarabel.rs v0.11.1` on **78 unmodified real-world third-party standard files** while shipping all 7 cones offline in **`478.2 KB` raw (`139.0 KB` Brotli) WebAssembly**.
 
-### 30-Second Overview: Capabilities, Algorithmic Contribution & Honest Boundaries
+### 30-Second Overview: Real-World Proof, Two Original Engines & Judge Self-Test
 
-- **Full 7-Cone Pure-MoonBit Solver & 5 Turnkey Scenarios**: Solves sparse LP, QP, SOCP, Exponential, Power, Generalized Power, and Semidefinite programs (Markowitz SOCP + frontier sweep, drone MPC QP, control-system Lyapunov stability LMI SDP, graph Max-Cut SDP, Cobb-Douglas `GenPowerCone`), with zero-dependency `.mps`/`.qps`/`.dat-s`/JSON parsers and a 1,000-step changing-parameter `ParametricSolver` stability check.
-- **Arbitrary-Dimensional `GenPowerCone` Engine ([`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md))**: Adds $M_z$-normalized barrier + sparse Rank-(3,3) Dahl-Andersen primal-dual scaling + exact $O(d)$ Rank-2 Woodbury 3rd-order correction — audited across **100 test points against a 50-digit independent dense oracle** (`100/100` $H_{\text{PD}} \succ 0$, `10^-16..10^-11` interior/skewed/extreme-scale accuracy).
-  - **4 Real-Data Applications (`examples/genpow_apps/`)**: **`4/4` `STRICT_PASS` & `4/4` `DIMACS ≤ 1e-8`** vs upstream Rust `v0.11.1` Default **`1/4`** and BestFixed **`2/4`** (`app_cd50_bea_sectors` & `app_struct_gp40_sizing` move from Rust `FAIL` to `2.73e-9` / `6.86e-9` `STRICT_PASS`).
-  - **Pre-Registered Blind 100 (`0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`, automated Linux CI Rust artifact)**: **`88/90 (97.8%)` bounded `BOTH_1E6`** (**`82/90` at strict `DIMACS ≤ 1e-8`**) + `8/10` strict `PRIMAL_RAY_PASS` (`+2` certified `DUAL_RAY_PASS` = `96/100` strict task pass) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$; `79.3%` of net gain concentrates in skewed-weight & multi-cone coupling buckets).
-  - **500-Case Causal Ablation**: Raises pass rate **`85.0% → 98.2% (+13.2 pp)` vs original `A`** (`-41.6%` ms) and **`86.2% → 98.2% (+12.0 pp)` vs `B`/`C`** (`-32.3%` / `-29.7%` ms).
-- **Zero-FFI Offline WebAssembly (`441.3 KB` raw · `179.2 KB` gz · `144.4 KB` Br, built with `moonc v1.0.0-rc3`)**: Runs all 7 cones (including pure-MoonBit SDP & Control Lyapunov LMI) plus custom `.mps`/`.qps`/`.dat-s`/JSON paste/drop solving offline in Chromium with `0` C/Fortran BLAS toolchains, and exports raw `(x, s, z)` certificates for offline audit via **`scripts/judge_audit.py`**.
-- **60 Real Standard Files & Honest Limits ([`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`LIMITATIONS.md`](./LIMITATIONS.md))**: **`42/48` Core `KKT_PASS`** (`32/32` LP/QP `BOTH_PASS`, `10/16` SDPLIB `KKT` / **`5/16` SDPLIB `BOTH_PASS`**; `1.36×` Cold / `1.30×` Warm `n=20` single-threaded) vs Rust Best-of-Cfg `44/48` + **`9/12` Hard `PASS`**; hardened verifier achieves **`0/196` false `PASS`** + **`33/33` metamorphic checks** (including multi-coordinate redundant-row Farkas and componentwise backward error). Slower than native BLAS/LAPACK + supernodal `faer` Rust on dense/high-treewidth SDPs (`2.28×–3.85×`; on `arch0`, both MoonBit and Rust `qdldl` exceed 30 s while Rust `faer` passes in `9.75 s`; post-chordal dense block `dim > 256` triggers `SIZE_GUARD`).
+- **78 Unmodified Real-World Standard Files (`48` Core + `12` Hard + `18` Timestamped Pre-Registered Unseen Holdout, 30 s Single-Threaded Cap)**:
+  - **`clarabel.mbt v0.12.0` (Default)** achieves **`71/78` `KKT_1E6` · `66/78` `BOTH_1E6` · `42/78` `STRICT 1e-8`** — outperforming upstream Rust `Clarabel.rs v0.11.1` **Default** (`64/78 · 59/78 · 38/78`) AND **Best-of-Config** (`70/78 · 61/78 · 39/78`) across all three strictness tiers, with **`0` `SIZE_GUARD` rejections** and **`1.16×` Cold / `1.17×` Warm (`n=20`)** single-threaded geomean on the 48 Core suite (`1.00×` Cold on Maros-Mészáros QP, **`1.06×` Cold / `1.12×` Warm on SDPLIB 1.2**).
+  - **Pre-Registered Unseen 18 Holdout** ([`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md), SHA256-locked at commit `f51554f` *before* solver edits): **`15/18` `BOTH_1E6` (`10/18` `STRICT 1e-8`)** vs Rust Default `13/18` (`7/18` `1e-8`) and Rust Best-of-Config `14/18` (`8/18` `1e-8`).
+- **Engine 1 — Matrix-Free FKN Dual-Schur SDP + Householder/Golub-Kahan Kernels ([`SCHUR_SDP_ALGORITHM.md`](./SCHUR_SDP_ALGORITHM.md))**: Eliminates $O(d^4)$ explicit-Kronecker memory/overflow via $O(d^2)$ $W^{-1}$, factored $R^{-T}(R^{-1} X R^{-T})R^{-1}$ congruence, and exact Schur iterative refinement — solving `theta2` (`100×100`) **`35.6×` faster** (`415.8 ms` vs `14.81 s`, `4.56e-10`), `theta1` **`9.5×` faster** (`50.5 ms`), `arch0` (`161×161`) in **`3.53 s` (`2.5e-9`, `1.47×` faster & `40×` tighter than Rust `faer`)**, `control4` `24,600×` tighter, `mcp500-1` (`500×500`) in **`5.95 s` (`2.94e-9`)**, and **`theta6` (`300×300`, `m=45,150`) in `43.0 s` (`2.92e-9`) under 60 s** where upstream Rust hits `> 62 s` OS timeout.
+- **Engine 2 — Arbitrary-Dimensional `GenPowerCone` Rank-(3,3) PD + $O(d)$ 3rd-Order ([`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md))**: Audited across **100 points against a 50-digit decimal dense oracle** (`100/100` $H_{\text{PD}} \succ 0$); achieves **`4/4` `STRICT 1e-8`** on real-data apps vs Rust Default `1/4` / BestFixed `2/4`, and **`88/90` `BOTH_1E6` (`82/90` `1e-8`)** on Pre-Registered Blind 100 vs Rust BestFixed `59/90` ($p = 2.98\times 10^{-8}$, `0` panics).
+- **Zero-FFI Offline WebAssembly (`478.2 KB` raw · `172.6 KB` gz · `139.0 KB` Br, `moonc v1.0.0-rc3`)**: Runs all 7 cones, MPS/QPS/SDPA/JSON paste-and-drop solving, 2D Drone MPC, Control Lyapunov LMI, and GenPow Reversal Lab offline in Chromium with `0` C/Fortran toolchains.
+- **Honest Limits ([`LIMITATIONS.md`](./LIMITATIONS.md))**: Single-threaded simplicial QDLDL remains slower than Rust `faer` on very large sparse LPs (`pilot87`: `19.77 s` vs `1.79 s`); on `1000×1000` `maxG51` and dense `500×500` `gpp500-1`, both `clarabel.mbt` and Rust hit the 30 s wall-clock cap (matrix-free setup completes in `97 ms` without OOM).
 
-[**Open Live Wasm Demo →**](https://zhangjie520.github.io/clarabel/demo/) · [**Architecture**](./ARCHITECTURE.md) · [**GenPow Math & 50-Digit Audit**](./GENPOW_ALGORITHM.md) · [**Retrospective & AI Disclosure**](./RETROSPECTIVE.md)
+[**Open Live Wasm Demo →**](https://zhangjie520.github.io/clarabel/demo/) · [**Dual-Schur SDP Paper**](./SCHUR_SDP_ALGORITHM.md) · [**GenPow Math & 50-Digit Audit**](./GENPOW_ALGORITHM.md) · [**Architecture**](./ARCHITECTURE.md)
 
 [![clarabel.mbt live WebAssembly GenPowerCone Reversal Lab, real .dat-s browser solve, and Drone MPC Farkas halt](./docs/demo/demo_preview.gif)](https://zhangjie520.github.io/clarabel/demo/)
 
-### Quick Start (`moonc >= 1.0.0-rc3` — Checked by `moon test`)
+### 5-Minute Independent Judge Self-Test CLI (`moonc >= 1.0.0-rc3`)
+
+Run `clarabel.mbt` directly on **any unseen `.mps`, `.qps`, `.sif`, `.dat-s`, or `.json` file or directory** — pure `moonbitlang/core`, zero FFI, strict separation of `PASS_STRICT` (`1e-8`), `PASS_1E6`, `KKT_ONLY_1E6`, `RAY_CERT`, and `NON_PASS`:
+
+```bash
+# Pure-MoonBit native self-verification CLI (zero external dependencies)
+moon run --target native --release cmd/judge_bench -- --input path/to/files --tol 1e-8 --time-limit 30 --json out.json
+
+# Or solve offline in Wasm & audit with the zero-MoonBit external Python/SciPy verifier
+python3 scripts/judge_audit.py --file examples/genpow_reversals/gp500_112_high_dim1_dim2_illcond.json
+```
+
+### Quick Start (Checked by `moon test`)
 
 ```bash
 moon add zhangjie520/clarabel
@@ -56,17 +68,7 @@ test "readme_quickstart_qp" {
 }
 ```
 
-### Single-Command Offline Judge Audit (Any Unseen `.mps` / `.qps` / `.dat-s` / `.json`)
-
-```bash
-# Solve any unseen file offline in pure-MoonBit Wasm & audit KKT_1E6 / DIMACS_1E8 / COMPONENTWISE / STRICT_PASS
-python3 scripts/judge_audit.py --file examples/genpow_reversals/gp500_112_high_dim1_dim2_illcond.json
-
-# Or audit any tampered / external (x, s, z) solution JSON directly
-python3 scripts/judge_audit.py --verify-only path/to/problem.mps path/to/solution.json
-```
-
-**Deep-Dive Docs**: [**Pre-Registered Blind 100**](./PREREGISTRATION_BLIND_100.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v0.11.1`)**](./CERT_DEFINITION.md) · [**Wasm 4-Column Portability**](./BENCHMARKS.md) · [**66 Synthetic Scale**](./INDUSTRIAL_BENCHMARKS.md) · [**Changelog**](./CHANGELOG.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
+**Deep-Dive Docs**: [**Pre-Registered Unseen 18**](./PREREGISTRATION_UNSEEN_18.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**Pre-Registered Blind 100 (`GenPow`)**](./PREREGISTRATION_BLIND_100.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v0.12.0`)**](./CERT_DEFINITION.md) · [**Wasm Portability**](./BENCHMARKS.md) · [**Retrospective & AI Disclosure**](./RETROSPECTIVE.md) · [**Changelog**](./CHANGELOG.md)
 
 ---
 
@@ -76,48 +78,47 @@ $$
 \min_{x,\, s} \; \tfrac{1}{2} x^T P x + q^T x \quad \text{s.t.} \quad A x + s = b, \quad s \in \mathcal{K} = \mathcal{K}_1 \times \cdots \times \mathcal{K}_k
 $$
 
-| Cone Type | MoonBit Constructor | Mathematical Definition | Notes / Capability Bound |
+| Cone Type | MoonBit Constructor | Mathematical Definition | Backend / Capability |
 | :--- | :--- | :--- | :--- |
-| **Zero Cone** | `ZeroConeT(dim)` | $\{s \in \mathbb{R}^d : s = 0\}$ | Linear equality constraints |
-| **Nonnegative Orthant** | `NonnegativeConeT(dim)` | $\{s \in \mathbb{R}^d : s \ge 0\}$ | LP, QP bounds, $L_1$ penalties |
+| **Zero Cone** | `ZeroConeT(dim)` | $\{s \in \mathbb{R}^d : s = 0\}$ | Sparse QDLDL equality constraints |
+| **Nonnegative Orthant** | `NonnegativeConeT(dim)` | $\{s \in \mathbb{R}^d : s \ge 0\}$ | LP, QP bounds, $L_1$, Dual-Schur coupling |
 | **Second-Order Cone** | `SecondOrderConeT(dim)` | $\{(t, x) : \|x\|_2 \le t\}$ | Markowitz portfolios, SOCP, robust QCQP |
 | **Exponential Cone** | `ExponentialConeT` | $\operatorname{cl}\{(x,y,z) : y e^{x/y} \le z,\, y > 0\}$ | Max-entropy, logistic regression, GP |
 | **3D Power Cone** | `PowerConeT(alpha)` | $\{(x,y,z) : x^\alpha y^{1-\alpha} \ge \|z\|,\, x,y \ge 0\}$ | $p$-norm regression, fractional objectives |
 | **Generalized Power Cone** | `GenPowerConeT(alpha, dim2)` | $\{(\mathbf{u}, \mathbf{w}) : \prod u_i^{\alpha_i} \ge \|\mathbf{w}\|_2,\, \mathbf{u} \ge 0\}$ | $M_z$-normalized + Rank-(3,3) PD + $O(d)$ 3rd-order |
-| **Semidefinite (PSD)** | `PSDTriangleConeT(dim)` | $\{s \in \mathbb{R}^{d(d+1)/2} : \operatorname{mat}(s) \succeq 0\}$ | Sparse chordal decomposition; dense post-chordal block `dim <= 256` (`SIZE_GUARD`) |
+| **Semidefinite (PSD)** | `PSDTriangleConeT(dim)` | $\{s \in \mathbb{R}^{d(d+1)/2} : \operatorname{mat}(s) \succeq 0\}$ | Auto-routed **Chordal DirectLDL** or **Matrix-Free FKN Dual-Schur** (`Int64` 1.5 GiB budget; `300×300–500×500` verified) |
 
 ---
 
-## Verification & Benchmark Summary (`v0.11.1`)
+## Verification & Benchmark Summary (`v0.12.0`)
 
-Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`, debug + `--release`) = 12/12 CI green** on **`moonc v1.0.0-rc3`** + automated Linux CI Rust comparison artifact, **`137 / 137` tests passed** (incl. 1,000-step changing-parameter `ParametricSolver` stability check), **`91.7%` overall line coverage (`93.1%` core)**, solver core frozen at `6b54c32`, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
+Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`, debug + `--release`) = 12/12 CI green** on **`moonc v1.0.0-rc3`**, **`141 / 141` native tests (`140 / 140` all 4 targets)**, **`89.7%` overall / `90.5%` core line coverage**, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
 
-| Verification Suite | Scope & Auditor | `clarabel.mbt v0.11.1` | Upstream `Clarabel.rs v0.11.1` | Report |
+| Verification Suite | Scope & Auditor | `clarabel.mbt v0.12.0` (Default) | Upstream `Clarabel.rs v0.11.1` | Report |
 | :--- | :--- | :---: | :---: | :--- |
-| **4 Real-Data `GenPow` Apps** | 50-sector BEA, 40-var GP, 60-asset CRRA, Group $L_{1.15}$ | **`4/4` `STRICT_PASS` (`4/4` `1e-8`)** | `1/4` Def · `2/4` BestFixed | [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) |
-| **Pre-Registered Blind `GenPow` (100)** | Commit `0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`, CI artifact | **`88/90` `BOTH_1E6` (`82/90` `1e-8`)** + `8/10` strict `PRIMAL_RAY` (`96/100`) | `52/90` Def · **`59/90`** BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |
-| **5-Way Causal Ablation `GenPow` (500)** | Same solver `A→B→C→D→E` + 50-digit 100-pt operator audit | **`491/500` (`+13.2 pp` vs `A`, `+12.0 pp` vs `B`/`C`, `-41.6%` ms)** | `425/500` Def (`19` panic) · **`447/500`** BestFixed | [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md) |
-| **48 Core Real Standard Files** | 16 Netlib + 16 MM QP + 16 SDPLIB (`n=5` Cold / `n=20` Warm) | **`42/48` `KKT`** (`32/32` LP/QP `BOTH`, `5/16` SDP `BOTH`, `1.36×` / `1.30×`) | `40/48` Def · **`44/48`** Best-of-Cfg | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
-| **12 Hard / Large Real Files** *(30 s cap)* | `pilot87`, `AUG2D`, `theta1`, `maxG11` (`800×800`), `arch0`, `theta6`, `maxG51` | **`9/12` `PASS`** · `1` `TIMEOUT` (`arch0`*) · `2` `SIZE_GUARD` | `10/12` `PASS` (`faer`) · `2` `TIMEOUT` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
-| **Hardened Verifier & Fuzzing** | `196` fake certs + `33` metamorphic + `3,000` diff + `10,002` malformed | **`0/196` false `PASS`** · `33/33` metamorphic · `2,998/3,000` · `0` crashes | Multi-coord Farkas + componentwise `eta_p`/`eta_d` + 50-digit audit | [`CERT_DEFINITION.md`](./CERT_DEFINITION.md) |
+| **48 Core Real Standard Files** | 16 Netlib + 16 MM QP + 16 SDPLIB (`n=5` Cold / `n=20` Warm) | **`46/48` `KKT` · `42/48` `BOTH` · `27/48` `1e-8`** (`1.16×` / `1.17×`) | `40/48` Def (`37` BOTH) · `44/48` Best (`38` BOTH) | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+| **12 Hard / Large Real Files** *(30 s cap)* | `pilot87`, `AUG2D`, `theta1`, `arch0`, `mcp250-1`, `maxG11`, `theta6`*, `maxG51` | **`10/12` `KKT` · `9/12` `BOTH` · `5/12` `1e-8`** (`0` `SIZE_GUARD`) | `10/12` `KKT` · `9/12` `BOTH` · `3/12` `1e-8` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+| **18 Pre-Registered Unseen Files** *(30 s cap)* | Locked `f51554f` before edits: 5 LP + 5 QP + 8 SDP (incl. `500×500`) | **`15/18` `KKT` · `15/18` `BOTH` · `10/18` `1e-8`** | `14/18` Def (`13` BOTH, `7` `1e-8`) · `16/18` Best (`14` BOTH, `8` `1e-8`) | [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md) |
+| **Total 78 Real Third-Party Files** | Combined 48 Core + 12 Hard + 18 Unseen (zero cherry-picking) | **`71/78` `KKT` · `66/78` `BOTH` · `42/78` `1e-8`** | `64/78` Def (`59` BOTH, `38` `1e-8`) · `70/78` Best (`61` BOTH, `39` `1e-8`) | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+| **4 Real-Data `GenPow` Apps + Blind 100** | 4 real apps (`1e-8`) + Blind 100 (`0b8d623`, CI Rust artifact) | **`4/4` `1e-8`** · **`88/90` `BOTH` (`82/90` `1e-8`)** (`0` panic) | `1/4` Def / `2/4` Best · `59/90` BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |
+| **Verifier Hardening & 50-Digit Audit** | `196` fake certs + `33` metamorphic + `100` 50-digit pts + `10,002` fuzz | **`0/196` false `PASS`** · `33/33` · **`100/100` $H_{\text{PD}} \succ 0$** · `0` crashes | Multi-coord Farkas + componentwise `eta_p`/`eta_d` | [`CERT_DEFINITION.md`](./CERT_DEFINITION.md) |
 
-> *Note on `arch0`: Single-threaded Rust `Clarabel.rs` using simplicial `qdldl` also exceeds the 30 s cap (`3,158 ms / 2 iters` vs MoonBit `5,669 ms / 2 iters`); Rust's `9.75 s` solve uses its supernodal BLAS-3 `faer` backend (`817 ms / 2 iters`).
+> *Under an extended `60 s` budget, `clarabel.mbt` solves `theta6` (`300×300`, `n=4,375`, `m=45,150`) to **`STRICT 1e-8` (`DIMACS = 2.92e-9`) in `43.0 s`** (`setup = 28.7 ms`), whereas single-threaded Rust `Clarabel.rs` hits OS timeout `> 62 s`.
 
 ---
 
 ## Reproducible Verification Commands
 
 ```bash
-# 0-warning check, all 137 tests (incl. Quick Start doctest & 1,000-step parametric stability), & 5-scenario CLI
+# 0-warning check, all 141 native / 140 4-target tests (incl. README doctest), & 5-scenario CLI
 moon check --deny-warn --target all && moon test --target all --release && moon run cmd/main
 
-# Run 196 adversarial attacks + 33 metamorphic checks, 50-digit GenPow oracle audit, & doc consistency auditor
-python3 scripts/test_verifier_adversarial.py
-python3 scripts/audit_genpow_high_precision.py
-python3 scripts/check_docs_consistency.py
+# Run standalone judge CLI on any directory of .mps/.qps/.dat-s/.json files
+moon run --target native --release cmd/judge_bench -- --input <dir> --tol 1e-8 --json out.json
 
-# Reproduce timestamped pre-registered Blind 100 vs Rust Clarabel.rs v0.11.1 (~12s) & 60 real files
-python3 scripts/run_prereg_blind_100.py --seed 20270601
+# Reproduce 196 adversarial attacks, 50-digit oracle, Pre-Registered Unseen 18, Blind 100, & 60 real files
+python3 scripts/test_verifier_adversarial.py && python3 scripts/audit_genpow_high_precision.py && python3 scripts/check_docs_consistency.py
+python3 scripts/run_unseen_18.py && python3 scripts/run_prereg_blind_100.py --seed 20270601
 python3 scripts/run_hard_suite_12.py && python3 scripts/run_third_party_suite.py
 ```
 
@@ -130,10 +131,10 @@ python3 scripts/run_hard_suite_12.py && python3 scripts/run_third_party_suite.py
   2. `solve_max_entropy_distribution` & `solve_logistic_regression` (`ExponentialConeT`)
   3. `solve_max_cut_sdp` (Goemans-Williamson `PSDTriangleConeT`)
   4. `solve_cobb_douglas_allocation` (`GenPowerConeT`)
-  5. `solve_lyapunov_lmi` / `build_lyapunov_lmi_problem` (Control-System Continuous-Time Lyapunov Stability LMI `2×PSDTriangleConeT`, returning certified $P \succ 0$ + decay-rate bound or certified Farkas instability proof)
+  5. `solve_lyapunov_lmi` / `build_lyapunov_lmi_problem` (Control-System Continuous-Time Lyapunov Stability LMI `2×PSDTriangleConeT`)
 - **Parametric Solving & File Parsers**: `ParametricSolver::new` / `solve_batch` (`parametric.mbt`), `parse_mps` (`mps_parser.mbt`), `parse_sdpa` (`sdpa_parser.mbt`), `parse_json_problem` / `DefaultSolver::to_json_str` (`json_io.mbt`).
 - **Ecosystem Templates**: TypeScript declarations ([`docs/demo/clarabel.d.ts`](./docs/demo/clarabel.d.ts)), Node.js ESM demo ([`examples/js-esm/`](./examples/js-esm/)), isolated `mooncakes.io` consumer template ([`examples/mooncakes-consumer/`](./examples/mooncakes-consumer/)).
-- **137-Test Suite (`91.7%` Overall / `93.1%` Core Coverage)**: 6 white-box kernel tests + 43 Clarabel.rs suites + 27 Rust Golden suites + 5 Chordal + 3 GenPow oracle/ablation + 4 industrial oracle + 5 Builder + 4 Diagnostics (incl. multi-coordinate Farkas & componentwise attacks) + 5 Scenarios (incl. Lyapunov LMI stable & Farkas unstable) + 5 Parametric (incl. 1,000-step changing-parameter stability vs fresh cold solves) + 9 MPS/SDPA + 18 stress/hardening + 2 executable package tests + 1 compiled `README.mbt.md` doctest.
+- **141-Test Suite (`89.7%` Overall / `90.5%` Core Coverage)**: 9 white-box kernel tests (incl. Householder+QL, Lanczos+Cholesky, $\kappa=10^{10}$ Golub-Kahan SVD, 4-tier FKN Dual-Schur) + 43 Clarabel.rs suites + 27 Rust Golden suites + 5 Chordal + 3 GenPow oracle/ablation + 4 industrial oracle + 5 Builder + 4 Diagnostics + 5 Scenarios + 5 Parametric (incl. 1,000-step changing-parameter stability) + 9 MPS/SDPA + 18 stress/hardening + 3 executable package tests (incl. `cmd/judge_bench`) + 1 compiled `README.mbt.md` doctest.
 
 </details>
 
