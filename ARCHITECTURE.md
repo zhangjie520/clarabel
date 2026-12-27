@@ -1,4 +1,4 @@
-# Architecture & Engineering Design (`clarabel.mbt v0.11.0`)
+# Architecture & Engineering Design (`clarabel.mbt v0.11.1`)
 
 `clarabel.mbt` is a **100% pure-MoonBit, zero-FFI** interior-point solver for convex conic quadratic programs across all 7 Clarabel cones (`Zero`, `Nonnegative`, `SecondOrder`, `Exponential`, `Power`, `GenPower`, and `PSDTriangle` with sparse chordal decomposition). One single MoonBit codebase compiles without conditional native glue to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`** across Linux, macOS, and Windows.
 
@@ -64,7 +64,7 @@ Total library + executable + test footprint: **~32.1k lines of pure MoonBit** (`
 | `sdpa_parser.mbt` | 371 | Zero-dependency SDPLIB sparse `.dat-s` parser supporting mixed PSD blocks (`> 0`) and diagonal LP blocks (`< 0`), with dual slack block extraction. |
 | `json_io.mbt` | 601 | `Clarabel.rs` `SolverJSONReadWrite`-compatible JSON problem import (`parse_json_problem`) and unscaled export (`DefaultSolver::to_json_str`). |
 | `cmd/main/main.mbt` | 224 | Native/JS/Wasm runnable showcase exercising all 5 turnkey scenarios + Markowitz frontier sweep + certified Farkas proofs. |
-| `cmd/wasm_demo/` | 2,051 | Zero-dependency Int32 byte-buffer WebAssembly ABI (`clarabel_demo.wasm`, `530.8 KB` raw) powering the offline browser workbench and Node/TS ESM bridge (`docs/demo/wasm_bridge.js`, `clarabel.d.ts`). |
+| `cmd/wasm_demo/` | 2,051 | Zero-dependency Int32 byte-buffer WebAssembly ABI (`clarabel_demo.wasm`, `441.3 KB` raw via `moonc v1.0.0-rc3`) powering the offline browser workbench and Node/TS ESM bridge (`docs/demo/wasm_bridge.js`, `clarabel.d.ts`). |
 | `cmd/industrial_bench/` | 1,935 | Native benchmark driver for the 66-case synthetic scaling suite, 60-file third-party runner, and `GenPowerCone` ablation/holdout/blind runners. |
 
 ---
@@ -73,7 +73,7 @@ Total library + executable + test footprint: **~32.1k lines of pure MoonBit** (`
 
 ### 3.1 Why 100% Pure MoonBit with Zero FFI?
 - **Portable Single-Binary Distribution**: Every target (`wasm`, `wasm-gc`, `js`, `native`) executes the exact same linear algebra, AMD, QDLDL, chordal decomposition, and Jacobi eigensolver with zero external C/Fortran toolchains.
-- **Concrete Portability Edge vs Upstream Rust**: Upstream `Clarabel.rs v0.11.1` requires external BLAS/LAPACK (`openblas-src` / `accelerate-src` / `intel-mkl-src`) for `--features sdp`. As verified in GitHub Actions workflow `.github/workflows/rust_wasm32_probe.yml` (run `51848260752`), `cargo build --target wasm32-unknown-unknown --features sdp` fails to compile without an external C/Fortran cross-toolchain, whereas `clarabel.mbt` ships all 7 cones + MPS/SDPA parsers + hardened componentwise verifier in a single **`540.5 KB` raw (`240.3 KB` gzip / `185.6 KB` Brotli)** Wasm binary.
+- **Concrete Portability Edge vs Upstream Rust**: Upstream `Clarabel.rs v0.11.1` requires external BLAS/LAPACK (`openblas-src` / `accelerate-src` / `intel-mkl-src`) for `--features sdp`. As verified in GitHub Actions workflow `.github/workflows/rust_wasm32_probe.yml` (run `51848260752`), `cargo build --target wasm32-unknown-unknown --features sdp` fails to compile without an external C/Fortran cross-toolchain, whereas `clarabel.mbt` ships all 7 cones + MPS/SDPA parsers + hardened componentwise verifier in a single **`441.3 KB` raw (`179.2 KB` gzip / `144.4 KB` Brotli)** Wasm binary compiled with `moonc v1.0.0-rc3`.
 - **Honest Cost of Zero-FFI**: On large dense or high-treewidth SDPs (`dim >= 50` after chordal decomposition), our scalar pure-MoonBit Cyclic Jacobi eigensolver and dense Cholesky cannot match hardware-tuned SIMD BLAS/LAPACK (`faer` / OpenBLAS / Accelerate) — running `2.28×–3.85×` slower on dense SDPLIB instances (`control2`, `control3`, `qap5`, `mcp100`) and guarding undecomposable dense PSD blocks at `dim <= 256` (`SIZE_GUARD`, preventing `Int32` index overflow in $O(d^4)$ triangular Kronecker blocks).
 
 ### 3.2 Hot-Path Zero-Allocation & Cross-Platform Determinism

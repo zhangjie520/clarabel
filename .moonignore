@@ -1,0 +1,12 @@
+.DS_Store
+_build/
+target/
+target
+.mooncakes/
+.moonagent/
+cross_family_critic_*.md
+
+# Exclude GitHub Pages Wasm Studio bundle, audit/benchmark scripts, and large fixture bundles
+docs/
+scripts/
+examples/

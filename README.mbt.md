@@ -5,7 +5,7 @@
 
 **English** | [**中文文档 (Chinese)**](./README_zh.md) · [**Live Browser Wasm Studio →**](https://zhangjie520.github.io/clarabel/demo/)
 
-**`clarabel.mbt`** (`v0.11.0`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP`) with publicly documented numerical boundaries, compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with arbitrary-dimensional **`GenPowerCone` Rank-(3,3) primal-dual scaling + exact $O(d)$ 3rd-order correction** and ships all 7 cones offline in WebAssembly.
+**`clarabel.mbt`** (`v0.11.1`, Apache-2.0) is a **100% pure-MoonBit, zero-FFI** convex conic interior-point solver (`LP · QP · SOCP · Exp · Power · GenPower · Chordal SDP`) with publicly documented numerical boundaries, compiling from one codebase to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`**. Ported from [**Clarabel.rs v0.11.1**](https://github.com/oxfordcontrol/Clarabel.rs), it extends the upstream engine with arbitrary-dimensional **`GenPowerCone` Rank-(3,3) primal-dual scaling + exact $O(d)$ 3rd-order correction** and ships all 7 cones offline in WebAssembly.
 
 ### 30-Second Overview: Capabilities, Algorithmic Contribution & Honest Boundaries
 
@@ -14,14 +14,14 @@
   - **4 Real-Data Applications (`examples/genpow_apps/`)**: **`4/4` `STRICT_PASS` & `4/4` `DIMACS ≤ 1e-8`** vs upstream Rust `v0.11.1` Default **`1/4`** and BestFixed **`2/4`** (`app_cd50_bea_sectors` & `app_struct_gp40_sizing` move from Rust `FAIL` to `2.73e-9` / `6.86e-9` `STRICT_PASS`).
   - **Pre-Registered Blind 100 (`0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`, automated Linux CI Rust artifact)**: **`88/90 (97.8%)` bounded `BOTH_1E6`** (**`82/90` at strict `DIMACS ≤ 1e-8`**) + `8/10` strict `PRIMAL_RAY_PASS` (`+2` certified `DUAL_RAY_PASS` = `96/100` strict task pass) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$; `79.3%` of net gain concentrates in skewed-weight & multi-cone coupling buckets).
   - **500-Case Causal Ablation**: Raises pass rate **`85.0% → 98.2% (+13.2 pp)` vs original `A`** (`-41.6%` ms) and **`86.2% → 98.2% (+12.0 pp)` vs `B`/`C`** (`-32.3%` / `-29.7%` ms).
-- **Zero-FFI Offline WebAssembly (`540.5 KB` raw · `240.3 KB` gz · `185.6 KB` Br)**: Runs all 7 cones (including pure-MoonBit SDP & Control Lyapunov LMI) plus custom `.mps`/`.qps`/`.dat-s`/JSON paste/drop solving offline in Chromium with `0` C/Fortran BLAS toolchains, and exports raw `(x, s, z)` certificates for offline audit via **`scripts/judge_audit.py`**.
+- **Zero-FFI Offline WebAssembly (`441.3 KB` raw · `179.2 KB` gz · `144.4 KB` Br, built with `moonc v1.0.0-rc3`)**: Runs all 7 cones (including pure-MoonBit SDP & Control Lyapunov LMI) plus custom `.mps`/`.qps`/`.dat-s`/JSON paste/drop solving offline in Chromium with `0` C/Fortran BLAS toolchains, and exports raw `(x, s, z)` certificates for offline audit via **`scripts/judge_audit.py`**.
 - **60 Real Standard Files & Honest Limits ([`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`LIMITATIONS.md`](./LIMITATIONS.md))**: **`42/48` Core `KKT_PASS`** (`32/32` LP/QP `BOTH_PASS`, `10/16` SDPLIB `KKT` / **`5/16` SDPLIB `BOTH_PASS`**; `1.36×` Cold / `1.30×` Warm `n=20` single-threaded) vs Rust Best-of-Cfg `44/48` + **`9/12` Hard `PASS`**; hardened verifier achieves **`0/196` false `PASS`** + **`33/33` metamorphic checks** (including multi-coordinate redundant-row Farkas and componentwise backward error). Slower than native BLAS/LAPACK + supernodal `faer` Rust on dense/high-treewidth SDPs (`2.28×–3.85×`; on `arch0`, both MoonBit and Rust `qdldl` exceed 30 s while Rust `faer` passes in `9.75 s`; post-chordal dense block `dim > 256` triggers `SIZE_GUARD`).
 
 [**Open Live Wasm Demo →**](https://zhangjie520.github.io/clarabel/demo/) · [**Architecture**](./ARCHITECTURE.md) · [**GenPow Math & 50-Digit Audit**](./GENPOW_ALGORITHM.md) · [**Retrospective & AI Disclosure**](./RETROSPECTIVE.md)
 
 [![clarabel.mbt live WebAssembly GenPowerCone Reversal Lab, real .dat-s browser solve, and Drone MPC Farkas halt](./docs/demo/demo_preview.gif)](https://zhangjie520.github.io/clarabel/demo/)
 
-### Quick Start (`moonc >= 1.0.0-rc1` — Checked by `moon test`)
+### Quick Start (`moonc >= 1.0.0-rc3` — Checked by `moon test`)
 
 ```bash
 moon add zhangjie520/clarabel
@@ -66,7 +66,7 @@ python3 scripts/judge_audit.py --file examples/genpow_reversals/gp500_112_high_d
 python3 scripts/judge_audit.py --verify-only path/to/problem.mps path/to/solution.json
 ```
 
-**Deep-Dive Docs**: [**Pre-Registered Blind 100**](./PREREGISTRATION_BLIND_100.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v0.11.0`)**](./CERT_DEFINITION.md) · [**Wasm 4-Column Portability**](./BENCHMARKS.md) · [**66 Synthetic Scale**](./INDUSTRIAL_BENCHMARKS.md) · [**Changelog**](./CHANGELOG.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
+**Deep-Dive Docs**: [**Pre-Registered Blind 100**](./PREREGISTRATION_BLIND_100.md) · [**60 Real Benchmarks**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow Ablation & Fuzz**](./FUZZ_VERIFICATION.md) · [**Certificate Spec (`v0.11.1`)**](./CERT_DEFINITION.md) · [**Wasm 4-Column Portability**](./BENCHMARKS.md) · [**66 Synthetic Scale**](./INDUSTRIAL_BENCHMARKS.md) · [**Changelog**](./CHANGELOG.md) · [**Release Checklist**](./RELEASE_CHECKLIST.md)
 
 ---
 
@@ -88,11 +88,11 @@ $$
 
 ---
 
-## Verification & Benchmark Summary (`v0.11.0`)
+## Verification & Benchmark Summary (`v0.11.1`)
 
-Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`) = 12/12 CI green** + automated Linux CI Rust comparison artifact, **`137 / 137` tests passed** (incl. 1,000-step changing-parameter `ParametricSolver` stability check), **`91.7%` overall line coverage (`93.1%` core)**, solver core frozen at `6b54c32`, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
+Verified across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 targets (`wasm`, `wasm-gc`, `js`, `native`, debug + `--release`) = 12/12 CI green** on **`moonc v1.0.0-rc3`** + automated Linux CI Rust comparison artifact, **`137 / 137` tests passed** (incl. 1,000-step changing-parameter `ParametricSolver` stability check), **`91.7%` overall line coverage (`93.1%` core)**, solver core frozen at `6b54c32`, strictly single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`):
 
-| Verification Suite | Scope & Auditor | `clarabel.mbt v0.11.0` | Upstream `Clarabel.rs v0.11.1` | Report |
+| Verification Suite | Scope & Auditor | `clarabel.mbt v0.11.1` | Upstream `Clarabel.rs v0.11.1` | Report |
 | :--- | :--- | :---: | :---: | :--- |
 | **4 Real-Data `GenPow` Apps** | 50-sector BEA, 40-var GP, 60-asset CRRA, Group $L_{1.15}$ | **`4/4` `STRICT_PASS` (`4/4` `1e-8`)** | `1/4` Def · `2/4` BestFixed | [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) |
 | **Pre-Registered Blind `GenPow` (100)** | Commit `0b8d623` → `seed=20270601`, `d2 ∩ dev = ∅`, CI artifact | **`88/90` `BOTH_1E6` (`82/90` `1e-8`)** + `8/10` strict `PRIMAL_RAY` (`96/100`) | `52/90` Def · **`59/90`** BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |

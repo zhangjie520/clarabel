@@ -4,6 +4,18 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ---
 
+## `v0.11.1` (2026-12-27) — `moonc v1.0.0-rc3` Upgrade, 3-OS Debug+Release CI & Mooncakes Package Hygiene
+
+> **Frozen Solver Core**: Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical changes across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, `60` real standard files, and `50`-digit oracle audit).
+
+- **`moonc v1.0.0-rc3` Toolchain & Artifact Refresh**:
+  - Upgraded toolchain baseline to **`moonc >= 1.0.0-rc3`** (`moonc v1.0.0-rc3+59b6157b9`), regenerating all 4 `pkg.generated.mbti` interface headers (`// Generated file, DON'T EDIT IT`) with zero warnings across all 4 targets.
+  - Rebuilt `docs/demo/clarabel_demo.wasm` with `moonc v1.0.0-rc3`, reducing the all-7-cone offline Wasm binary by `-18.4%` (`540.5 KB → 441.3 KB` raw, `240.3 KB → 179.2 KB` gzip, `185.6 KB → 144.4 KB` Brotli) and re-verified all Node E2E & JS/ESM tests.
+- **3-OS × 4-Target Debug + Release CI Hardening** (`.github/workflows/ci.yml`, `scripts/verify.sh`):
+  - Switched macOS CI runner from `macos-15` to `macos-latest` and added full debug `moon test --target all` alongside `moon test --target all --release` across Linux, macOS, and Windows.
+- **Mooncakes Package Hygiene** (`.moonignore`):
+  - Removed unused `AGENTS.md` template file and added `.moonignore` excluding `docs/`, `scripts/`, and `examples/` so the published `mooncakes.io` package ships only clean library sources, CLI packages, and documentation.
+
 ## `v0.11.0` (2026-12-26) — Final Release: Multi-Coordinate Componentwise Verifier, 50-Digit GenPow Audit & Judge CLI
 
 > **Versioning & Frozen Solver Core**: Published as `v0.11.0` to comply with `mooncakes.io`'s current `0.x.y` registry policy (`Publishing versions with a major version greater than 0 is not enabled`). Core numerical kernel (`cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`) remains 100% identical to `6b54c32` (zero numerical regression across `88/90` Blind 100, `491/500` ablation, `286/300` holdout, and `60` real standard files).
