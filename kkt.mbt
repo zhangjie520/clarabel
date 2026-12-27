@@ -639,8 +639,14 @@ fn DirectLDLKKTSolver::solve(
 }
 
 ///|
+priv enum KKTSolverBackend {
+  DirectLDL(DirectLDLKKTSolver)
+  SchurPSD(SchurPSDKKTSolver)
+}
+
+///|
 priv struct DefaultKKTSystem {
-  kktsolver : DirectLDLKKTSolver
+  backend : KKTSolverBackend
   x1 : Array[Double]
   z1 : Array[Double]
   x2 : Array[Double]
@@ -658,11 +664,17 @@ fn DefaultKKTSystem::new(
   amat : CscMatrix,
   cones : CompositeCone,
   settings : DefaultSettings,
+  use_schur_psd : Bool,
 ) -> DefaultKKTSystem {
   let m = amat.nrows()
   let n = amat.ncols()
+  let backend = if use_schur_psd {
+    SchurPSD(SchurPSDKKTSolver::new(pmat, amat, cones))
+  } else {
+    DirectLDL(DirectLDLKKTSolver::new(pmat, amat, cones, m, n, settings))
+  }
   {
-    kktsolver: DirectLDLKKTSolver::new(pmat, amat, cones, m, n, settings),
+    backend,
     x1: Array::make(n, 0.0),
     z1: Array::make(m, 0.0),
     x2: Array::make(n, 0.0),
@@ -676,8 +688,27 @@ fn DefaultKKTSystem::new(
 }
 
 ///|
+fn DefaultKKTSystem::nnza(self : DefaultKKTSystem) -> Int32 {
+  match self.backend {
+    DirectLDL(s) => s.ldl.nnga()
+    SchurPSD(s) => s.amat.nnz() + s.pmat.nnz()
+  }
+}
+
+///|
+fn DefaultKKTSystem::nnzl(self : DefaultKKTSystem) -> Int32 {
+  match self.backend {
+    DirectLDL(s) => s.ldl.nnzl()
+    SchurPSD(s) => triangular_number(s.n)
+  }
+}
+
+///|
 fn DefaultKKTSystem::invalidate_init_cache(self : DefaultKKTSystem) -> Unit {
-  self.kktsolver.init_cache_valid = false
+  match self.backend {
+    DirectLDL(s) => s.init_cache_valid = false
+    SchurPSD(s) => s.init_cache_valid = false
+  }
 }
 
 ///|
@@ -686,7 +717,36 @@ fn DefaultKKTSystem::update_for_initial_point(
   cones : CompositeCone,
   settings : DefaultSettings,
 ) -> Bool {
-  self.kktsolver.update_for_initial_point(cones, settings)
+  match self.backend {
+    DirectLDL(s) => s.update_for_initial_point(cones, settings)
+    SchurPSD(s) => s.update_for_initial_point(cones, settings)
+  }
+}
+
+///|
+fn DefaultKKTSystem::setrhs(
+  self : DefaultKKTSystem,
+  rhsx : Array[Double],
+  rhsz : Array[Double],
+) -> Unit {
+  match self.backend {
+    DirectLDL(s) => s.setrhs(rhsx, rhsz)
+    SchurPSD(s) => s.setrhs(rhsx, rhsz)
+  }
+}
+
+///|
+fn DefaultKKTSystem::solve_raw(
+  self : DefaultKKTSystem,
+  lhsx : Array[Double]?,
+  lhsz : Array[Double]?,
+  cones : CompositeCone,
+  settings : DefaultSettings,
+) -> Bool {
+  match self.backend {
+    DirectLDL(s) => s.solve(lhsx, lhsz, settings)
+    SchurPSD(s) => s.solve(lhsx, lhsz, cones, settings)
+  }
 }
 
 ///|
@@ -698,14 +758,18 @@ fn DefaultKKTSystem::update(
   cones : CompositeCone,
   settings : DefaultSettings,
 ) -> Bool {
-  if !self.kktsolver.update(cones, settings) {
+  let factor_ok = match self.backend {
+    DirectLDL(s) => s.update(cones, settings)
+    SchurPSD(s) => s.update(cones, settings)
+  }
+  if !factor_ok {
     return false
   }
   for i in 0..<q.length() {
     self.workx[i] = -q[i]
   }
-  self.kktsolver.setrhs(self.workx, b)
-  let ok = self.kktsolver.solve(Some(self.x2), Some(self.z2), settings)
+  self.setrhs(self.workx, b)
+  let ok = self.solve_raw(Some(self.x2), Some(self.z2), cones, settings)
   if ok {
     self.qb_dot_2 = vec_dot(q[:], self.x2[:]) + vec_dot(b[:], self.z2[:])
     self.p_quad_x2 = if pmat.nnz() > 0 {
@@ -722,15 +786,22 @@ fn DefaultKKTSystem::update_P(
   self : DefaultKKTSystem,
   pmat : CscMatrix,
 ) -> Unit {
-  self.kktsolver.update_P(pmat)
+  match self.backend {
+    DirectLDL(s) => s.update_P(pmat)
+    SchurPSD(s) => s.init_cache_valid = false
+  }
 }
 
 ///|
 fn DefaultKKTSystem::update_A(
   self : DefaultKKTSystem,
   amat : CscMatrix,
+  cones : CompositeCone,
 ) -> Unit {
-  self.kktsolver.update_A(amat)
+  match self.backend {
+    DirectLDL(s) => s.update_A(amat)
+    SchurPSD(s) => s.refresh_a(cones)
+  }
 }
 
 ///|
@@ -742,13 +813,14 @@ fn DefaultKKTSystem::solve_initial_point(
   var_x : Array[Double],
   var_s : Array[Double],
   var_z : Array[Double],
+  cones : CompositeCone,
   settings : DefaultSettings,
 ) -> Bool {
   if pmat.nnz() == 0 {
     slice_fill(MutSlice::from_array(self.workx), 0.0)
     slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
-    self.kktsolver.setrhs(self.workx, self.workz)
-    if !self.kktsolver.solve(Some(var_x), Some(var_s), settings) {
+    self.setrhs(self.workx, self.workz)
+    if !self.solve_raw(Some(var_x), Some(var_s), cones, settings) {
       return false
     }
     slice_negate(MutSlice::from_array(var_s))
@@ -756,15 +828,15 @@ fn DefaultKKTSystem::solve_initial_point(
       self.workx[i] = -q[i]
     }
     slice_fill(MutSlice::from_array(self.workz), 0.0)
-    self.kktsolver.setrhs(self.workx, self.workz)
-    self.kktsolver.solve(None, Some(var_z), settings)
+    self.setrhs(self.workx, self.workz)
+    self.solve_raw(None, Some(var_z), cones, settings)
   } else {
     for i in 0..<q.length() {
       self.workx[i] = -q[i]
     }
     slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
-    self.kktsolver.setrhs(self.workx, self.workz)
-    let ok = self.kktsolver.solve(Some(var_x), Some(var_z), settings)
+    self.setrhs(self.workx, self.workz)
+    let ok = self.solve_raw(Some(var_x), Some(var_z), cones, settings)
     for i in 0..<var_z.length() {
       var_s[i] = -var_z[i]
     }
@@ -816,8 +888,8 @@ fn DefaultKKTSystem::solve_step(
   for i in 0..<m {
     workz[i] = work_conic[i] - rhs_z[i]
   }
-  self.kktsolver.setrhs(workx, workz)
-  if !self.kktsolver.solve(Some(self.x1), Some(self.z1), settings) {
+  self.setrhs(workx, workz)
+  if !self.solve_raw(Some(self.x1), Some(self.z1), cones, settings) {
     return false
   }
   let has_p = pmat.nnz() > 0
@@ -850,9 +922,23 @@ fn DefaultKKTSystem::solve_step(
   for i in 0..<m {
     lhs_z[i] = z1[i] + dtau * z2[i]
   }
-  cones.mul_hs(lhs_s, lhs_z, workz)
-  for i in 0..<m {
-    lhs_s[i] = -lhs_s[i] - work_conic[i]
+  // Recover exact primal step lhs_s:
+  // For SchurPSD, compute lhs_s = dtau * b - rhs_z - A * lhs_x directly from the
+  // linear primal equation (eliminating H * H^{-1} cancellation when kappa(W) > 1e6
+  // AND saving 2 d x d GEMMs per step!). For DirectLDL, keep cones.mul_hs.
+  match self.backend {
+    SchurPSD(s) => {
+      for i in 0..<m {
+        lhs_s[i] = dtau * b[i] - rhs_z[i]
+      }
+      s.amat.gemv(lhs_s, lhs_x[:], -1.0, 1.0)
+    }
+    DirectLDL(_) => {
+      cones.mul_hs(lhs_s, lhs_z, workz)
+      for i in 0..<m {
+        lhs_s[i] = -lhs_s[i] - work_conic[i]
+      }
+    }
   }
   lhs_kappa.val = -(rhs_kappa + var_kappa * dtau) / var_tau
   true

@@ -17,6 +17,7 @@ pub struct DefaultProblemData {
   priv presolver : Presolver?
   priv chordal_info : ChordalInfo?
   priv dropped_zeros : Int32
+  priv use_schur_psd : Bool
 }
 
 ///|
@@ -48,12 +49,20 @@ pub fn DefaultProblemData::new(
   if settings.input_sparse_dropzeros {
     dropped_zeros += p_new.dropzeros() + a_new.dropzeros()
   }
-  let chordal_info = ChordalInfo::try_new(
+  let raw_chordal_info = ChordalInfo::try_new(
     a_new,
     b_new[:],
     cones_new[:],
     settings,
   )
+  let use_schur_psd = should_use_schur_psd(
+    a_new.ncols(),
+    a_new,
+    cones_new[:],
+    raw_chordal_info,
+    settings,
+  )
+  let chordal_info = if use_schur_psd { None } else { raw_chordal_info }
   match chordal_info {
     Some(ci) => {
       let (cp, cq, ca, cb, cc) = ci.decomp_augment(
@@ -92,6 +101,7 @@ pub fn DefaultProblemData::new(
     presolver,
     chordal_info,
     dropped_zeros,
+    use_schur_psd,
   }
 }
 
