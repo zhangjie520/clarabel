@@ -1,7 +1,7 @@
 # Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v0.12.0`)
 
 > **Cryptographically Verifiable Pre-Registration Chain**:
-> - **Frozen Solver Core**: Commit `6b54c32` (`v0.9.0`; zero diffs across `cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`).
+> - **Frozen `GenPowerCone` Engine**: Commit `6b54c32` (`v0.9.0`; zero changes to `GenPowerCone` math, re-verified with identical `88/90` bounded & `8/10` + `2` infeasible results on `v0.12.0` core `92a8642`).
 > - **Pre-Registration Commit (Pushed to GitHub BEFORE Execution)**: Commit `0b8d623` committed this protocol, fresh generator [`scripts/run_prereg_blind_100.py`](./scripts/run_prereg_blind_100.py), and Linux CI workflow [`.github/workflows/prereg_rust_comparison.yml`](./.github/workflows/prereg_rust_comparison.yml) before executing a single instance of `seed = 20270601`.
 > - **Single Unaltered Execution**: Results below and full per-instance raw JSON ([`examples/prereg_blind_100/results_blind_100.json`](./examples/prereg_blind_100/results_blind_100.json)) come from running `seed = 20270601` **once** with zero solver, generator, seed, or threshold edits.
 > - **Automated Linux CI Artifact**: [`.github/workflows/prereg_rust_comparison.yml`](./.github/workflows/prereg_rust_comparison.yml) reproduces this exact 100-case comparison on `ubuntu-latest` (`clarabel==0.11.1`) and uploads the raw JSON as a downloadable GitHub Actions Artifact.
@@ -11,7 +11,7 @@
 ## 1. Frozen Protocol & Observed Parameter Overlap Check
 
 - **Thread Pinning**: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `RAYON_NUM_THREADS=1`.
-- **Verifier**: `v0.11.0` multi-coordinate + componentwise hardened [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) (`0 / 196` false `PASS`, `33 / 33` metamorphic checks; zero false rejections on any valid Farkas ray).
+- **Verifier**: `v0.12.0` multi-coordinate, componentwise & split-cone-invariant [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) (`0 / 220` false `PASS`, `36 / 36` metamorphic/invariance checks; zero false rejections on any valid Farkas ray).
 - **Post-Hoc Strict `DIMACS ≤ 1e-8` Audit (Unaltered Same Execution)**: `E_full`: **`82/90` (`91.1%`)** vs `B_norm_only` `45/90`, `C_norm_pd` `60/90`, Rust Default `46/90`, **Rust BestFixed `53/90` (`+29/90 = +32.2 pp` identical margin at `1e-8`)**, Rust Oracle-4 `65/90`. Full 100-case accounting: `88/90` bounded `BOTH_1E6` + `8/10` strict `PRIMAL_RAY_PASS` = `96/100` strict pre-registered task pass (`98/100` valid certificates incl. `2` certified `DUAL_RAY_PASS`). Notice **`79.3%` (`23/29`)** of the net gain over Rust `BestFixed` concentrates in skewed-weight (`+13`) and multi-cone coupling (`+10`) buckets.
 - **Observed Parameter Ranges across All 100 Instances**:
   - `d1 ∈ [3, 14]`, observed normalized `α_min ∈ [9.6e-5, 0.1207]`

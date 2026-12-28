@@ -688,24 +688,61 @@ def verify_external(
                     atz_colwise_rel = rj
                     worst_dual_col = j
 
-        # Per-cone-block ray-relative violation check (prevents one huge block masking another)
+        # Per-cone-block ray-relative violation check + exact Nonneg projection invariance:
+        # 1) Splitting NonnegativeConeT(d) into d x NonnegativeConeT(1) MUST produce identical verdicts.
+        # 2) Projecting illegal negative Nonneg dual coordinates z_i -> max(0, z_i) MUST preserve
+        #    both the Farkas margin (-b^T z_proj >= (1 - tol) * delta) AND stationarity (A^T z_proj == 0).
+        #    This defeats intra-Nonneg-block scale pollution (e.g. A=[0,1,-1]^T, b=[1e9,0,0]^T,
+        #    K=R+^3, z=[-1e-9, 1, 1]^T where projecting z -> z_+ destroys 100% of the margin!)
+        #    AND A-weighted negative-coordinate cancellation (A=[1e9,1]^T, b=[0,-1]^T, z=[-1e-9,1]^T).
         cone_d_hat = 0.0
         cone_d_block_rel = 0.0
+        nonneg_mask = np.zeros(len(z), dtype=bool)
+        margin_loss = 0.0
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
             z_blk = z[off_f : off_f + cdim]
             z_hat_blk = z_hat[off_f : off_f + cdim]
+            b_blk = b[off_f : off_f + cdim]
             cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat_blk, True))
-            blk_inf = float(np.max(np.abs(z_blk))) if cdim > 0 else 0.0
-            blk_margin = float(np.sum(row_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
-            if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * z_inf):
+            if ctype == "nonneg":
+                nonneg_mask[off_f : off_f + cdim] = True
+                if cdim > 0:
+                    neg_z = np.maximum(0.0, -z_blk)
+                    margin_loss += float(np.dot(np.abs(b_blk), neg_z))
+            elif ctype != "zero":
+                blk_inf = float(np.max(np.abs(z_blk))) if cdim > 0 else 0.0
+                blk_margin = float(np.sum(row_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
                 v_blk = cone_violation_external(ctype, param, z_blk, True)
-                cone_d_block_rel = max(cone_d_block_rel, v_blk / blk_inf)
+                if v_blk > 0.0 and cdim > 0:
+                    scale_f = math.sqrt(float(int(param))) if ctype == "psd" else 1.0
+                    margin_loss += float(np.linalg.norm(b_blk)) * scale_f * v_blk
+                if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * z_inf):
+                    cone_d_block_rel = max(cone_d_block_rel, v_blk / blk_inf)
             off_f += cdim
+        margin_loss_rel = margin_loss / delta
+        # Projected Nonneg stationarity check: A^T z_proj == 0 (unit-margin + colwise relative)
+        atz_proj_hat_inf = 0.0
+        atz_proj_colwise_rel = 0.0
+        if np.any(nonneg_mask) and np.any(z[nonneg_mask] < 0.0):
+            z_proj = np.where(nonneg_mask, np.maximum(0.0, z), z)
+            atz_proj = A.T @ z_proj
+            atz_proj_hat_inf = float(np.max(np.abs(atz_proj))) / delta if len(atz_proj) else 0.0
+            abs_z_proj = np.abs(z_proj)
+            col_abs_proj = np.asarray(A_abs.T @ abs_z_proj).ravel() if A.shape[1] > 0 else np.zeros(0)
+            row_margin_proj = np.abs(b * z_proj)
+            col_margin_proj = np.asarray(A_pattern.T @ row_margin_proj).ravel() if A.shape[1] > 0 else np.zeros(0)
+            for j in range(len(atz_proj)):
+                cj = float(col_abs_proj[j])
+                if cj > 0.0 and (float(col_margin[j]) > tol_pass * delta or float(col_margin_proj[j]) > tol_pass * delta):
+                    rj = abs(float(atz_proj[j])) / cj
+                    if rj > atz_proj_colwise_rel:
+                        atz_proj_colwise_rel = rj
+                        worst_dual_col = j
         cone_d_ray_rel = cone_d_raw / max(1e-300, z_inf)
-        infeas_rel = max(infeas_hat, atz_ray_rel, atz_colwise_rel)
-        worst_cone_d = max(cone_d_hat, cone_d_ray_rel, cone_d_block_rel)
+        infeas_rel = max(infeas_hat, atz_ray_rel, atz_colwise_rel, atz_proj_hat_inf, atz_proj_colwise_rel)
+        worst_cone_d = max(cone_d_hat, cone_d_ray_rel, cone_d_block_rel, margin_loss_rel)
         max_rel = max(infeas_rel, worst_cone_d)
         if not math.isfinite(max_rel):
             verdict, reason = "FAIL", "farkas_nonfinite"
@@ -838,19 +875,41 @@ def verify_external(
         cone_p_ray_rel = (cone_p_raw / max(1e-300, s_inf)) if s_inf > 0.0 else cone_p_raw
         cone_p_hat = 0.0
         cone_p_block_rel = 0.0
+        nonneg_mask_p = np.zeros(len(s), dtype=bool)
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
             s_blk = s[off_f : off_f + cdim]
             s_hat_blk = s_hat[off_f : off_f + cdim]
             cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat_blk, False))
-            blk_inf = float(np.max(np.abs(s_blk))) if cdim > 0 else 0.0
-            blk_margin = float(np.sum(row_var_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
-            if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * max(1e-300, s_inf)):
-                v_blk = cone_violation_external(ctype, param, s_blk, False)
-                cone_p_block_rel = max(cone_p_block_rel, v_blk / blk_inf)
+            if ctype == "nonneg":
+                nonneg_mask_p[off_f : off_f + cdim] = True
+            else:
+                blk_inf = float(np.max(np.abs(s_blk))) if cdim > 0 else 0.0
+                blk_margin = float(np.sum(row_var_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
+                if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * max(1e-300, s_inf)):
+                    v_blk = cone_violation_external(ctype, param, s_blk, False)
+                    cone_p_block_rel = max(cone_p_block_rel, v_blk / blk_inf)
             off_f += cdim
-        infeas_rel = max(px_inf, axs_inf, px_ray_rel, axs_ray_rel, px_rowwise_rel, axs_rowwise_rel)
+        # Projected Nonneg primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
+        axs_proj_hat_inf = 0.0
+        axs_proj_rowwise_rel = 0.0
+        if np.any(nonneg_mask_p) and np.any(s[nonneg_mask_p] < 0.0):
+            s_proj = np.where(nonneg_mask_p, np.maximum(0.0, s), s)
+            axs_proj = A @ x + s_proj
+            axs_proj_hat_inf = float(np.max(np.abs(axs_proj))) / delta if len(axs_proj) else 0.0
+            axs_proj_scale = (np.asarray(A_abs @ abs_x).ravel() + np.abs(s_proj)) if len(axs_proj) else np.zeros(0)
+            for i in range(len(axs_proj)):
+                ci = float(axs_proj_scale[i])
+                if ci > 0.0 and float(row_var_margin[i]) > tol_pass * delta:
+                    ri = abs(float(axs_proj[i])) / ci
+                    if ri > axs_proj_rowwise_rel:
+                        axs_proj_rowwise_rel = ri
+                        worst_primal_row = i
+        infeas_rel = max(
+            px_inf, axs_inf, px_ray_rel, axs_ray_rel, px_rowwise_rel, axs_rowwise_rel,
+            axs_proj_hat_inf, axs_proj_rowwise_rel,
+        )
         worst_cone_p = max(cone_p_hat, cone_p_ray_rel, cone_p_block_rel)
         max_rel = max(infeas_rel, worst_cone_p)
         if not math.isfinite(max_rel):

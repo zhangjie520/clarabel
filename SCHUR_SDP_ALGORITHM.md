@@ -6,8 +6,8 @@ This technical note documents the **second original algorithmic contribution** i
 
 ## 1. Why Explicit-Kronecker Direct KKT Breaks on Large/Dense SDPs
 
-In Clarabel's standard symmetric-cone KKT formulation for `PSDTriangleConeT(d)`, the Nesterov-Todd (NT) scaling operator $H = W \otimes_s W$ has dimension $m_{\text{psd}} = d(d+1)/2$. Materializing $H$ explicitly inside the sparse KKT matrix costs:
-- **Memory**: $O(m_{\text{psd}}^2) = O(d^4)$ bytes — `16.3 GiB` for `theta6` ($d=300$, $m=45{,}150$), `125.5 GiB` for `mcp500-1` / `gpp500-1` ($d=500$, $m=125{,}250$), and `> 2 TiB` for `maxG51` ($d=1{,}000$, $m=500{,}500$), overflowing 32-bit `Int` offsets above $d = 256$.
+In Clarabel's standard symmetric-cone KKT formulation for `PSDTriangleConeT(d)`, the Nesterov-Todd (NT) scaling operator $H = W \otimes_s W$ has dimension $m_{\text{psd}} = d(d+1)/2$. Materializing the dense $m_{\text{psd}} \times m_{\text{psd}}$ `f64` block $H$ explicitly (`8 * m^2` bytes) costs:
+- **Memory**: $O(m_{\text{psd}}^2) = O(d^4)$ bytes — **`15.19 GiB` (`16.31 GB`)** for `theta6` ($d=300$, $m=45{,}150$), **`116.88 GiB` (`125.50 GB`)** for `mcp500-1` / `gpp500-1` ($d=500$, $m=125{,}250$), and **`1.82 TiB` (`2.00 TB`)** for `maxG51` ($d=1{,}000$, $m=500{,}500$). Moreover, dense flat index $m_{\text{psd}}^2$ mathematically overflows signed 32-bit `Int` ($2^{31}-1$) at **$d \ge 304$** (guarded conservatively in `v0.8–v0.11` at $d > 256$).
 - **Factorization Flops**: $O(m_{\text{psd}}^3) = O(d^6)$ per IPM iteration whenever a PSD block is dense or has high chordal treewidth (e.g., `theta1`, `theta2`, `theta6`, `control2/3/4`, `arch0`, `arch2`, `gpp124-1`, `gpp500-1`).
 
 ---
@@ -16,14 +16,14 @@ In Clarabel's standard symmetric-cone KKT formulation for `PSDTriangleConeT(d)`,
 
 For pure PSD and mixed PSD + Nonnegative problems where Dual-Schur outperforms Chordal DirectLDL, `clarabel.mbt` automatically routes the KKT solve to `SchurPSDKKTSolver` while preserving Chordal DirectLDL on genuinely low-treewidth sparse SDPs (e.g. `mcp250-1`, `maxG11`, banded chains).
 
-### 2.1 Analytical Elimination Using Only $O(d^2)$ Scaling Matrices
-Instead of forming the $m \times m$ matrix $H = W \otimes_s W$, we keep only the $d \times d$ symmetric inverse scaling matrix $V = W^{-1} = R^{-T} R^{-1}$ (computed via stride-1 `DenseMat::syrk_t_sym`) and eliminate $\Delta z$ analytically:
+### 2.1 Analytical Elimination Using Only $O(d^2)$ Scaling Matrices + $O(n^2)$ Schur Matrix
+Instead of forming the $m \times m$ Kronecker matrix $H = W \otimes_s W$, we keep only the $d \times d$ symmetric inverse scaling matrix $V = W^{-1} = R^{-T} R^{-1}$ (computed via stride-1 `DenseMat::syrk_t_sym`) and eliminate $\Delta z$ analytically into the $n \times n$ dense Schur complement $S$:
 $$
 \underbrace{\left(P + A^T H^{-1} A\right)}_{S \in \mathbb{R}^{n \times n}} \Delta x = r_x + A^T H^{-1} r_z,
 \qquad
 \Delta z = H^{-1}\left(A \Delta x - r_z\right).
 $$
-Memory drops from $O(d^4)$ to **$O(n^2 + d^2)$** (e.g., `< 160 MiB` for `theta6`, `< 10 MiB` for `mcp500-1`, enforced by an exact `Int64` `1.5 GiB` pre-allocation budget).
+This eliminates explicit $O(d^4)$ Kronecker Hessian storage in favor of **$O(n^2 + d^2)$** storage (`< 160 MiB` for `theta6`, `< 10 MiB` for `mcp500-1`, enforced by an exact `Int64` `1.5 GiB` pre-allocation budget).
 
 ### 2.2 4-Tier Adaptive Fujisawa-Kojima-Nakata (FKN) Schur Assembly
 For each PSD block, every column $F_j = \operatorname{smat}(A_j)$ is partitioned once at setup into 4 disjoint sparsity tiers:
@@ -61,13 +61,13 @@ To complement Dual-Schur without external BLAS/LAPACK FFI, `dense.mbt` replaces 
 
 | Real SDPLIB 1.2 File | Matrix Dim `(n, m, max PSD)` | `v0.11.1` (`clarabel.mbt`) | **`v0.12.0` (`clarabel.mbt` Default)** | Upstream Rust `Clarabel.rs v0.11.1` | Highlight vs Rust |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`theta2`** *(Unseen 18)* | `(498, 5050, 100×100)` | *(untested)* | **`415.8 ms` · `STRICT 1e-8` (`4.56e-10`)** | `14.81 s` · `BOTH 1e-6` (`9.04e-8`) | **`35.6×` faster, `200×` tighter** |
-| **`theta1`** *(Hard 12)* | `(104, 1275, 50×50)` | `2.96 s` (`1.7e-8`) | **`50.5 ms` · `BOTH 1e-6` (`1.6e-8`)** | `479.7 ms` · `BOTH 1e-6` (`1.7e-8`) | **`9.5×` faster** |
-| **`arch0`** *(Hard 12)* | `(174, 13215, 161×161)` | `>30 s TIMEOUT` | **`3.53 s` · `STRICT 1e-8` (`2.5e-9`)** | `5.18 s` (`faer`) · `BOTH 1e-6` (`1.0e-7`) | **`1.47×` faster, `40×` tighter** |
-| **`control4`** *(Unseen 18)* | `(231, 1030, 40×40)` | *(untested)* | **`645.6 ms` · `BOTH 1e-6` (`1.17e-7`)** | `726.2 ms` · `KKT only` (`2.88e-3`) | **Faster, `24,600×` tighter DIMACS** |
-| **`control3`** *(Core 48)* | `(136, 585, 30×30)` | `708.7 ms` (`3.85×`) | **`173.2 ms` · `BOTH 1e-6` (`7.91e-8`)** | `187.0 ms` · `KKT only` (`5.18e-4`) | **Faster, `6,500×` tighter DIMACS** |
-| **`control2`** *(Core 48)* | `(66, 265, 20×20)` | `75.1 ms` (`2.28×`) | **`25.4 ms` · `BOTH 1e-6` (`9.68e-8`)** | `33.8 ms` · `KKT only` (`8.26e-6`) | **`1.33×` faster, `85×` tighter** |
-| **`truss2 / 6 / 7`** *(Core 48)* | up to `(172, 901)` | `3/3 REDUCED` | **`3/3 BOTH 1e-6 PASS` (`2.1e-8..9.0e-8`)** | `truss6/7 REDUCED` (`Best-of-Cfg`) | **`+2` SDPLIB passes over Rust Best** |
-| **`mcp500-1`** *(Unseen 18)* | `(500, 125250, 500×500)` | `SIZE_GUARD` | **`5.95 s` · `STRICT 1e-8` (`2.94e-9`)** | `1.06 s` · `BOTH 1e-6` (`1.18e-8`) | **`0` FFI, `4×` tighter, `0` SIZE_GUARD** |
-| **`theta6`** *(Hard 12, 60 s)* | `(4375, 45150, 300×300)` | `SIZE_GUARD` | **`43.0 s` · `STRICT 1e-8` (`2.92e-9`)** | `>62 s OS TIMEOUT` (`>16 GiB`) | **Solves where Rust times out** |
-| **Core SDPLIB 1.2 (16)** | 16 classic SDPs | `10/16 KKT · 5/16 BOTH` (`2.46×` Cold) | **`14/16 KKT · 10/16 BOTH` (`1.06×` Cold)** | `8/16 Def` · `12/16 Best` (`6/16 BOTH`) | **`+2` KKT & `+4` BOTH over Rust Best** |
+| **`theta2`** *(Unseen 18)* | `(498, 5050, 100×100)` | *(untested)* | **`415.8 ms` · `CERT_1E8` (`4.56e-10`)** | `14.81 s` · `BOTH_1E6` (`9.04e-8`) | **`35.6×` faster, `200×` tighter** |
+| **`theta1`** *(Hard 12)* | `(104, 1275, 50×50)` | `2.96 s` (`1.7e-8`) | **`50.5 ms` · `STRICT_1E6` (`1.6e-8`)** | `479.7 ms` · `STRICT_1E6` (`1.7e-8`) | **`9.5×` faster** |
+| **`arch0`** *(Hard 12)* | `(174, 13215, 161×161)` | `>30 s TIMEOUT` | **`3.53 s` · `CERT_1E8` (`2.5e-9`)** | `5.18 s` (`faer`) · `STRICT_1E6` (`1.0e-7`) | **`1.47×` faster, `40×` tighter** |
+| **`control4`** *(Unseen 18)* | `(231, 1030, 40×40)` | *(untested)* | **`645.6 ms` · `STRICT_1E6` (`1.17e-7`)** | `726.2 ms` · `KKT_1E6` only (`2.88e-3`) | **Faster, `24,600×` tighter DIMACS** |
+| **`control3`** *(Core 48)* | `(136, 585, 30×30)` | `708.7 ms` (`3.85×`) | **`173.2 ms` · `STRICT_1E6` (`7.91e-8`)** | `187.0 ms` · `KKT_1E6` only (`5.18e-4`) | **Faster, `6,500×` tighter DIMACS** |
+| **`control2`** *(Core 48)* | `(66, 265, 20×20)` | `75.1 ms` (`2.28×`) | **`25.4 ms` · `STRICT_1E6` (`9.68e-8`)** | `33.8 ms` · `KKT_1E6` only (`8.26e-6`) | **`1.33×` faster, `85×` tighter** |
+| **`truss2 / 6 / 7`** *(Core 48)* | up to `(172, 901)` | `3/3 REDUCED` | **`3/3 STRICT_1E6` (`2.1e-8..9.0e-8`)** | `truss6/7 REDUCED` (`Best-of-Cfg`) | **`+2` SDPLIB passes over Rust Best** |
+| **`mcp500-1`** *(Unseen 18)* | `(500, 125250, 500×500)` | `SIZE_GUARD` | **`5.95 s` · `CERT_1E8` (`2.94e-9`)** | `1.06 s` · `STRICT_1E6` (`1.18e-8`) | **`0` FFI, `4×` tighter, `0` SIZE_GUARD** |
+| **`theta6`** *(Hard 12, 60 s)* | `(4375, 45150, 300×300)` | `SIZE_GUARD` | **`43.0 s` · `CERT_1E8` (`2.92e-9`)** | `>62 s OS TIMEOUT` (`15.19 GiB` Kron.) | **Solves where Rust times out** |
+| **Core SDPLIB 1.2 (16)** | 16 classic SDPs | `10/16 KKT · 5/16 BOTH` (`2.46×` Cold) | **`14/16 KKT_1E6 · 10/16 STRICT_1E6` (`1.06×` Cold)** | `8/16 Def` · `12/16 Best` (`6/16 STRICT_1E6`) | **`+2` KKT & `+4` STRICT_1E6 over Rust Best** |

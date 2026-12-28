@@ -554,6 +554,9 @@ pub fn verify_solution(
       }
       let mut max_d_viol_hat = 0.0
       let mut max_d_blk_rel = 0.0
+      let nonneg_mask = Array::make(m, false)
+      let mut has_neg_nonneg = false
+      let mut margin_loss = 0.0
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -561,29 +564,90 @@ pub fn verify_solution(
         if dv_hat > max_d_viol_hat {
           max_d_viol_hat = dv_hat
         }
-        let blk_inf = vec_norm_inf(sol.z[rptr:rptr + nv])
-        let mut blk_margin = 0.0
-        for i in rptr..<(rptr + nv) {
-          blk_margin += row_margin[i]
-        }
-        if blk_inf > 0.0 &&
-          (blk_margin > tol * delta || blk_inf > 1.0e-10 * z_inf_raw) {
-          let dv_blk = cone_dual_violation(cone, sol.z[rptr:rptr + nv])
-          let br = dv_blk / blk_inf
-          if br > max_d_blk_rel {
-            max_d_blk_rel = br
+        match cone {
+          NonnegativeConeT(_) =>
+            for i in rptr..<(rptr + nv) {
+              nonneg_mask[i] = true
+              if !eliminated[i] && sol.z[i] < 0.0 {
+                has_neg_nonneg = true
+                margin_loss += b[i].abs() * -sol.z[i]
+              }
+            }
+          ZeroConeT(_) => ()
+          _ => {
+            let blk_inf = vec_norm_inf(sol.z[rptr:rptr + nv])
+            let mut blk_margin = 0.0
+            let mut b_sq = 0.0
+            for i in rptr..<(rptr + nv) {
+              blk_margin += row_margin[i]
+              if !eliminated[i] {
+                b_sq += b[i] * b[i]
+              }
+            }
+            let dv_blk = cone_dual_violation(cone, sol.z[rptr:rptr + nv])
+            if dv_blk > 0.0 && b_sq > 0.0 {
+              let scale_f = match cone {
+                PSDTriangleConeT(d) => d.to_double().sqrt()
+                _ => 1.0
+              }
+              margin_loss += b_sq.sqrt() * scale_f * dv_blk
+            }
+            if blk_inf > 0.0 &&
+              (blk_margin > tol * delta || blk_inf > 1.0e-10 * z_inf_raw) {
+              let br = dv_blk / blk_inf
+              if br > max_d_blk_rel {
+                max_d_blk_rel = br
+              }
+            }
           }
         }
         rptr += nv
       }
+      let margin_loss_rel = margin_loss / delta
+      // Projected Nonneg stationarity check: A^T z_proj == 0 (split-cone invariant)
+      let mut atz_proj_hat_inf = 0.0
+      let mut atz_proj_colwise_rel = 0.0
+      if has_neg_nonneg {
+        let z_proj = Array::makei(m, fn(i) {
+          if nonneg_mask[i] && sol.z[i] < 0.0 {
+            0.0
+          } else {
+            sol.z[i]
+          }
+        })
+        let atz_proj = Array::make(n, 0.0)
+        a.gemv_t(atz_proj, z_proj[:], 1.0, 0.0)
+        atz_proj_hat_inf = vec_norm_inf(atz_proj[:]) / delta
+        for j in 0..<n {
+          let mut cs = 0.0
+          let mut cm = 0.0
+          for p in a.colptr[j]..<a.colptr[j + 1] {
+            let r = a.rowval[p]
+            let av = a.nzval[p].abs()
+            if av > 0.0 {
+              cs += av * z_proj[r].abs()
+              if !eliminated[r] {
+                cm += (b[r] * z_proj[r]).abs()
+              }
+            }
+          }
+          if cs > 0.0 && (col_margin[j] > tol * delta || cm > tol * delta) {
+            let rj = atz_proj[j].abs() / cs
+            if rj > atz_proj_colwise_rel {
+              atz_proj_colwise_rel = rj
+              worst_col = j
+            }
+          }
+        }
+      }
       let cone_d_ray_rel = max_d_viol / @cmp.maximum(1.0e-300, z_inf_raw)
       let infeas_res = @cmp.maximum(
-        @cmp.maximum(infeas_res_hat, atz_ray_rel),
-        atz_colwise_rel,
+        @cmp.maximum(@cmp.maximum(infeas_res_hat, atz_ray_rel), atz_colwise_rel),
+        @cmp.maximum(atz_proj_hat_inf, atz_proj_colwise_rel),
       )
       let worst_cone_d = @cmp.maximum(
         @cmp.maximum(max_d_viol_hat, cone_d_ray_rel),
-        max_d_blk_rel,
+        @cmp.maximum(max_d_blk_rel, margin_loss_rel),
       )
       let certified = infeas_res.is_finite() &&
         worst_cone_d.is_finite() &&
@@ -781,6 +845,8 @@ pub fn verify_solution(
       )
       let mut max_p_viol_hat = 0.0
       let mut max_p_blk_rel = 0.0
+      let nonneg_mask_p = Array::make(m, false)
+      let mut has_neg_nonneg_p = false
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -788,24 +854,66 @@ pub fn verify_solution(
         if pv_hat > max_p_viol_hat {
           max_p_viol_hat = pv_hat
         }
-        let blk_inf = vec_norm_inf(sol.s[rptr:rptr + nv])
-        let mut blk_margin = 0.0
-        for i in rptr..<(rptr + nv) {
-          blk_margin += row_var_margin[i]
-        }
-        if blk_inf > 0.0 &&
-          (
-            blk_margin > tol * delta ||
-            blk_inf > 1.0e-10 * @cmp.maximum(1.0e-300, s_inf_raw)
-          ) {
-          let pv_blk = cone_primal_violation(cone, sol.s[rptr:rptr + nv])
-          let br = pv_blk / blk_inf
-          if br > max_p_blk_rel {
-            max_p_blk_rel = br
+        match cone {
+          NonnegativeConeT(_) =>
+            for i in rptr..<(rptr + nv) {
+              nonneg_mask_p[i] = true
+              if !eliminated[i] && sol.s[i] < 0.0 {
+                has_neg_nonneg_p = true
+              }
+            }
+          _ => {
+            let blk_inf = vec_norm_inf(sol.s[rptr:rptr + nv])
+            let mut blk_margin = 0.0
+            for i in rptr..<(rptr + nv) {
+              blk_margin += row_var_margin[i]
+            }
+            if blk_inf > 0.0 &&
+              (
+                blk_margin > tol * delta ||
+                blk_inf > 1.0e-10 * @cmp.maximum(1.0e-300, s_inf_raw)
+              ) {
+              let pv_blk = cone_primal_violation(cone, sol.s[rptr:rptr + nv])
+              let br = pv_blk / blk_inf
+              if br > max_p_blk_rel {
+                max_p_blk_rel = br
+              }
+            }
           }
         }
         rptr += nv
       }
+      // Projected Nonneg primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
+      let mut axs_proj_hat_inf = 0.0
+      let mut axs_proj_rowwise_rel = 0.0
+      if has_neg_nonneg_p {
+        for i in 0..<m {
+          if !eliminated[i] {
+            let sp = if nonneg_mask_p[i] && sol.s[i] < 0.0 {
+              0.0
+            } else {
+              sol.s[i]
+            }
+            let rp = (ax_raw[i] + sp).abs()
+            let rph = rp / delta
+            if rph > axs_proj_hat_inf {
+              axs_proj_hat_inf = rph
+            }
+            let ci = axs_abs_scale[i] - sol.s[i].abs() + sp.abs()
+            if ci > 0.0 && row_var_margin[i] > tol * delta {
+              let ri = rp / ci
+              if ri > axs_proj_rowwise_rel {
+                axs_proj_rowwise_rel = ri
+                worst_row = i
+              }
+            }
+          }
+        }
+      }
+      let infeas_res = @cmp.maximum(
+        infeas_res,
+        @cmp.maximum(axs_proj_hat_inf, axs_proj_rowwise_rel),
+      )
       let worst_cone_p = @cmp.maximum(
         @cmp.maximum(max_p_viol_hat, cone_p_ray_rel),
         max_p_blk_rel,

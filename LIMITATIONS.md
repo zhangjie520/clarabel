@@ -1,11 +1,11 @@
 # Known Numerical Boundaries, Scaling Limits & Engineering Trade-offs (`v0.12.0`)
 
-`clarabel.mbt` is engineered for **zero-FFI portability** (`wasm`, `wasm-gc`, `js`, `native`) — compiling all 7 cones, **Matrix-Free FKN Dual-Schur & Chordal SDP**, and MPS/QPS/SDPA parsers with zero external C/Fortran toolchain into a single **`478.2 KB` raw (`172.6 KB` gzip / `139.0 KB` Brotli, `moonc v1.0.0-rc3`)** WebAssembly binary (whereas upstream `Clarabel.rs`'s `sdp` feature depends on external `blas` and `lapack` crates in `Cargo.toml`, failing `wasm32-unknown-unknown` in `lapack-sys v0.14.0` without an external C/Fortran cross-compilation toolchain).
+`clarabel.mbt` is engineered for **zero-FFI portability** (`wasm`, `wasm-gc`, `js`, `native`) — compiling all 7 cones, **Matrix-Free FKN Dual-Schur & Chordal SDP**, and MPS/QPS/SDPA parsers with zero external C/Fortran toolchain into a single **`480.8 KB` raw (`173.5 KB` gzip / `139.7 KB` Brotli, `moonc v1.0.0-rc3`)** WebAssembly binary (whereas upstream `Clarabel.rs`'s `sdp` feature depends on external `blas` and `lapack` crates in `Cargo.toml`, failing `wasm32-unknown-unknown` in `lapack-sys v0.14.0` without an external C/Fortran cross-compilation toolchain).
 
 Every number below traces directly to our `v0.12.0` single-threaded (`OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`) benchmark reports (solver core frozen at `92a8642`):
 - [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md): **60 unmodified third-party standard files** (**48 Core** `n=5` Cold / `n=20` Warm + **12 Hard / Large Stress** under 30 s cap)
 - [**`PREREGISTRATION_UNSEEN_18.md`**](./PREREGISTRATION_UNSEEN_18.md): **18 timestamped pre-registered unseen third-party files** locked at commit `f51554f` before any `v0.12.0` solver edits
-- [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md) & [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md): **Blind 100 (`seed=20270601`)**, **500-case causal ablation**, **300-case holdout**, **4 real-data apps**, **3,000 differential**, **10,002 malformed mutations**, and **`0/196` adversarial false `PASS` + `33/33` metamorphic checks**
+- [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md) & [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md): **Blind 100 (`seed=20270601`)**, **500-case causal ablation**, **300-case holdout**, **4 real-data apps**, **3,000 differential**, **10,002 malformed mutations**, and **`0/220` adversarial false `PASS` + `36/36` metamorphic/split-cone checks**
 
 ---
 
@@ -54,4 +54,4 @@ Every number below traces directly to our `v0.12.0` single-threaded (`OPENBLAS_N
 - Elementary transcendentals (`exp`, `ln`, `pow`) differ by up to 1 ULP across Linux/macOS/Windows `libm` and V8 JS engines, causing occasional ±1 iteration shifts on nonsymmetric cones while converging to identical optima.
 - **Continuous convex only** (no MILP/MIQP branch-and-bound); unsupported sections (`SOS`, `INDICATORS`, `QSECTION`, dense SDPA `.dat`) raise explicit `SolverError::BadInputData`.
 - **10,002 malformed input mutations**: `8,909` rejected + `899` solved & certified + `194` valid non-optimal terminations + `0` silent false `Solved` = `10,002` (`0` panics).
-- **196 adversarial certificate attacks + 33 metamorphic checks**: **`0 / 196` false `PASS`** and **`33 / 33` metamorphic PASS** in [`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py) (finite-precision `NUMERICALLY_VERIFIED` predicate, not an exact-arithmetic theorem prover).
+- **220 adversarial certificate attacks + 36 metamorphic & split-cone invariance checks**: **`0 / 220` false `PASS`** and **`36 / 36` metamorphic PASS** in [`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py) (finite-precision `NUMERICALLY_VERIFIED` predicate, not an exact-arithmetic theorem prover).

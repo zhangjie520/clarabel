@@ -564,4 +564,123 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
   assert_true(cert_comp.componentwise_primal_err >= 0.99)
   assert_eq(cert_comp.worst_primal_row, 1)
   assert_false(cert_comp.is_strict_certified)
+
+  // 8) Counterexample C — Intra-Nonneg-block projected-margin destruction (v0.12.0 hardening):
+  //    Feasible LP: A = [0, 1, -1]^T, b = [1e9, 0, 0]^T, K = R+^3 (x=0, s=[1e9,0,0] is feasible!).
+  //    Fake ray z = (-1e-9, 1, 1)^T has -b^T z = 1, A^T z = 0, d_inf(z, R+^3)/||z||_inf = 1e-9,
+  //    YET projecting z -> z_+ = (0, 1, 1)^T destroys 100% of the Farkas margin (-b^T z_+ = 0)!
+  //    Must be rejected identically for NonnegativeConeT(3) AND 3 x NonnegativeConeT(1)!
+  let a_c = @clarabel.CscMatrix::new(3, 1, [0, 2], [1, 2], [1.0, -1.0])
+  let fake_c = @clarabel.DefaultSolution::new(1, 3)
+  fake_c.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_c.z[0] = -1.0e-9
+  fake_c.z[1] = 1.0
+  fake_c.z[2] = 1.0
+  let cert_c_grp = @clarabel.verify_solution(
+    p,
+    q[:],
+    a_c,
+    [1.0e9, 0.0, 0.0][:],
+    [@clarabel.NonnegativeConeT(3)][:],
+    fake_c,
+  )
+  let cert_c_spl = @clarabel.verify_solution(
+    p,
+    q[:],
+    a_c,
+    [1.0e9, 0.0, 0.0][:],
+    [
+      @clarabel.NonnegativeConeT(1),
+      @clarabel.NonnegativeConeT(1),
+      @clarabel.NonnegativeConeT(1),
+    ][:],
+    fake_c,
+  )
+  assert_false(cert_c_grp.is_certified)
+  assert_false(cert_c_spl.is_certified)
+
+  // 9) Counterexample D — A-weighted negative-Nonneg cancellation:
+  //    Feasible LP: A = [1e9, 1]^T, b = [0, -1]^T, K = R+^2 (x=-1, s=[1e9, 0] is feasible!).
+  //    Fake ray z = (-1e-9, 1)^T satisfies A^T z = 0, -b^T z = 1, YET A^T z_+ = 1 != 0!
+  let a_d = @clarabel.CscMatrix::new(2, 1, [0, 2], [0, 1], [1.0e9, 1.0])
+  let fake_d = @clarabel.DefaultSolution::new(1, 2)
+  fake_d.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_d.z[0] = -1.0e-9
+  fake_d.z[1] = 1.0
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_d,
+      [0.0, -1.0][:],
+      [@clarabel.NonnegativeConeT(2)][:],
+      fake_d,
+    ).is_certified,
+  )
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_d,
+      [0.0, -1.0][:],
+      [@clarabel.NonnegativeConeT(1), @clarabel.NonnegativeConeT(1)][:],
+      fake_d,
+    ).is_certified,
+  )
+
+  // 10) Symmetric DualInfeasible intra-Nonneg-block attack + split-cone invariance:
+  //     Bounded LP: min -1e9 x s.t. x + s0 = 0, s0 >= 0, s1 >= 0; fake x = 1e-9, s = (-1e-9, 1)
+  let a_di_nn = @clarabel.CscMatrix::new(2, 1, [0, 1], [0], [1.0])
+  let fake_di_nn = @clarabel.DefaultSolution::new(1, 2)
+  fake_di_nn.status = @clarabel.SolverStatus::DualInfeasible
+  fake_di_nn.x[0] = 1.0e-9
+  fake_di_nn.s[0] = -1.0e-9
+  fake_di_nn.s[1] = 1.0
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      [-1.0e9][:],
+      a_di_nn,
+      [0.0, 0.0][:],
+      [@clarabel.NonnegativeConeT(2)][:],
+      fake_di_nn,
+    ).is_certified,
+  )
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      [-1.0e9][:],
+      a_di_nn,
+      [0.0, 0.0][:],
+      [@clarabel.NonnegativeConeT(1), @clarabel.NonnegativeConeT(1)][:],
+      fake_di_nn,
+    ).is_certified,
+  )
+
+  // 11) Valid PrimalInfeasible ray with 1e-14 negative dust MUST PASS identically grouped & split!
+  let ok_dust = @clarabel.DefaultSolution::new(1, 2)
+  ok_dust.status = @clarabel.SolverStatus::PrimalInfeasible
+  ok_dust.z[0] = 1.0
+  ok_dust.z[1] = -1.0e-14
+  let a_z2 = @clarabel.CscMatrix::zeros(2, 1)
+  assert_true(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_z2,
+      [-1.0, 0.0][:],
+      [@clarabel.NonnegativeConeT(2)][:],
+      ok_dust,
+    ).is_strict_certified,
+  )
+  assert_true(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_z2,
+      [-1.0, 0.0][:],
+      [@clarabel.NonnegativeConeT(1), @clarabel.NonnegativeConeT(1)][:],
+      ok_dust,
+    ).is_strict_certified,
+  )
 }

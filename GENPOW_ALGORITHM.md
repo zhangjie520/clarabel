@@ -113,21 +113,23 @@ $$
 
 ---
 
-## 4. Empirical Validation Summary (Frozen Solver Core `6b54c32`)
+## 4. Empirical Validation Summary (Frozen `GenPowerCone` Engine `6b54c32`, Re-Verified Unchanged on `v0.12.0` Core `92a8642`)
 
-### 4.1 Real-Data Applications Head-to-Head (`examples/genpow_apps/`, Strict `STRICT_PASS` & `DIMACS ≤ 1e-8`)
+### 4.1 Real-Data Applications Head-to-Head (`examples/genpow_apps/`, Strict `CERT_1E8 = STRICT_1E6 ∧ DIMACS ≤ 1e-8`)
 
-| Real-Data Application | Size `(n, m)` | `mbt A` (Orig) | `mbt B` (Norm) | `mbt C` (PD) | **`mbt E` (Full `v0.11.1`)** | Rust `v0.11.1` Default | Rust `v0.11.1` BestFixed |
+| Real-Data Application | Size `(n, m)` | `mbt A` (Orig) | `mbt B` (Norm) | `mbt C` (PD) | **`mbt E` (Full `v0.12.0`: `max_rel / dimacs_rel`)** | Rust `v0.11.1` Default | Rust `v0.11.1` BestFixed |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`app_cd50_bea_sectors`** (50-sector US BEA Cobb-Douglas) | `(51, 57)` | `FAIL` (15 it) | `FAIL` (15 it) | `REDUCED` (200 it) | **`STRICT_PASS · 1e-8` (23 it, `2.73e-9`)** | `FAIL` (200 it) | `FAIL` (500 it) |
-| **`app_struct_gp40_sizing`** (40-var Structural GP Sizing) | `(40, 84)` | `FAIL` (82 it) | `FAIL` (82 it) | `REDUCED` (66 it) | **`STRICT_PASS · 1e-8` (19 it, `6.86e-9`)** | `FAIL` (82 it) | `FAIL` (80 it) |
-| **`app_crra60_portfolio`** (60-asset CRRA Utility SOCP/GP) | `(72, 161)` | `FAIL` (9 it) | `FAIL` (9 it) | `STRICT` (36 it) | **`STRICT_PASS · 1e-8` (13 it, `9.67e-9`)** | `FAIL` (12 it) | `STRICT` (79 it) |
-| **`app_group_lp115_d12`** (Group $L_{1.15}$ Regression, $d_2=12$) | `(25, 140)` | `STRICT` (17 it) | `STRICT` (17 it) | `STRICT` (18 it) | **`STRICT_PASS · 1e-8` (12 it, `1.80e-8`)** | `STRICT` (17 it) | `STRICT` (17 it) |
-| **Total `STRICT_PASS` (`DIMACS ≤ 1e-8`)** | **4 apps** | `1 / 4` (`1/4`) | `1 / 4` (`1/4`) | `2 / 4` (`1/4`) | **`4 / 4` (`4 / 4`)** | **`1 / 4`** (`1/4`) | **`2 / 4`** (`2/4`) |
+| **`app_cd50_bea_sectors`** (50-sector US BEA Cobb-Douglas) | `(51, 57)` | `FAIL` (15 it) | `FAIL` (15 it) | `REDUCED` (200 it) | **`CERT_1E8` (23 it, `2.73e-9 / 4.65e-9`)** | `FAIL` (200 it) | `FAIL` (500 it) |
+| **`app_struct_gp40_sizing`** (40-var Structural GP Sizing) | `(40, 84)` | `FAIL` (82 it) | `FAIL` (82 it) | `REDUCED` (66 it) | **`CERT_1E8` (19 it, `6.86e-9 / 3.39e-9`)** | `FAIL` (82 it) | `FAIL` (80 it) |
+| **`app_crra60_portfolio`** (60-asset CRRA Utility SOCP/GP) | `(72, 161)` | `FAIL` (9 it) | `FAIL` (9 it) | `STRICT_1E6` (36 it) | **`CERT_1E8` (13 it, `3.37e-9 / 7.29e-9`)** | `FAIL` (12 it) | `CERT_1E8` (79 it) |
+| **`app_group_lp115_d12`** (Group $L_{1.15}$ Regression, $d_2=12$) | `(25, 140)` | `STRICT_1E6` (17 it) | `STRICT_1E6` (17 it) | `STRICT_1E6` (18 it) | **`CERT_1E8` (12 it, `6.88e-9 / 8.82e-9`)** | `CERT_1E8` (17 it) | `CERT_1E8` (17 it) |
+| **Total `STRICT_1E6` (`CERT_1E8`)** | **4 apps** | `1 / 4` (`1/4`) | `1 / 4` (`1/4`) | `2 / 4` (`1/4`) | **`4 / 4` (`4 / 4`)** | **`1 / 4`** (`1/4`) | **`2 / 4`** (`2/4`) |
+
+> Verified identically via `moon run --target native --release cmd/judge_bench -- --input examples/genpow_apps --tol 1e-8`: all 4 applications satisfy both `max_rel <= 6.88e-9` and `dimacs_rel <= 8.82e-9` (`CERT_1E8 = 4/4`).
 
 ### 4.2 5-Way Same-Solver Causal Ablation (500 Cases) & Pre-Registered Blind 100 (`0b8d623` → `seed = 20270601`)
-- **500-Case Causal Ablation (`FUZZ_VERIFICATION.md`)**: Headline pass-rate gain is **`85.0% → 98.2% (+13.2 pp)` vs original `A`** (`425 → 491 / 500`, wall time **`-41.6%`**) and **`86.2% → 98.2% (+12.0 pp)` vs `B`/`C`** (`431 → 491 / 500`, wall time **`-32.3%` / `-29.7%`**). Adding 3rd-order correction *without* PD scaling (`D`, `173/500`) destabilizes dual-only curvature, whereas pairing PD + 3rd-order produces a `+318/500` additive interaction $(E-C)-(D-B)$ explaining why both mechanisms must be combined.
-- **Timestamped Pre-Registered Blind 100 (`PREREGISTRATION_BLIND_100.md`, `d2 ∩ dev = ∅`, automated Linux CI Rust artifact)**:
-  - **90 Bounded Optimal**: **`88/90 (97.8%)` `BOTH_1E6`** (`82/90 = 91.1%` at strict `DIMACS ≤ 1e-8`, `124.3 ms`, `0` panics) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$).
+- **500-Case Causal Ablation (`FUZZ_VERIFICATION.md`)**: Headline pass-rate gain is **`78.4% → 98.2% (+19.8 pp)` vs same-solver original `A`** (`392 → 491 / 500`, wall time **`-41.6%`**), **`85.0% → 98.2% (+13.2 pp)` vs Rust Default** (`425 → 491 / 500`), and **`86.2% → 98.2% (+12.0 pp)` vs `C`** (`431 → 491 / 500`, wall time **`-29.7%`**). Adding 3rd-order correction *without* PD scaling (`D`, `135/500`) destabilizes dual-only curvature, whereas pairing PD + 3rd-order produces a `+318/500 (+63.6 pp)` additive interaction $(E-C)-(D-B)$ explaining why both mechanisms must be combined.
+- **Timestamped Pre-Registered Blind 100 (`PREREGISTRATION_BLIND_100.md`, `d2 ∩ dev = ∅`, automated Linux CI Rust artifact, re-verified identical on `v0.12.0` core `92a8642`)**:
+  - **90 Bounded Optimal**: **`88/90 (97.8%)` `BOTH_1E6`** (`82/90 = 91.1%` at `CERT_1E8`, `124.3 ms`, `0` panics) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$).
   - **10 Infeasible (Full-100 Transparent Breakdown)**: `8/10` strict `PRIMAL_RAY_PASS` + `2` simultaneously primal-and-dual-infeasible instances with certified `DUAL_RAY_PASS` (`96/100` strict pre-registered task pass; `98/100` valid certificates).
   - **Honest Scope of Gain**: **`79.3%`** (`23/29`) of the net gain over Rust `BestFixed` concentrates in two challenging regimes: skewed exponents (`+13/20`) and multi-cone coupling (`+10/20`). Extreme skew ($\alpha_{\min} \approx 1.8\times 10^{-4}$, e.g. `b2_skew_d2_22_01`) can still stall.

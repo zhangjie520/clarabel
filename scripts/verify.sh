@@ -17,7 +17,7 @@ moon test --target all --release
 
 echo "==> [4/7] Running CLI showcase, pure-Wasm browser demo E2E, and JS/ESM example"
 moon run cmd/main
-moon build --target wasm --release cmd/wasm_demo
+moon build --target wasm-gc --release cmd/wasm_demo
 if command -v node >/dev/null 2>&1; then
   node docs/demo/verify_wasm_demo.mjs
   node examples/js-esm/solve_qp_and_sdp.mjs

@@ -182,8 +182,8 @@ def main() -> int:
     # 4. Coverage & test count consistency across README, README_zh, RELEASE_CHECKLIST
     for rel in ("README.mbt.md", "README_zh.md", "RELEASE_CHECKLIST.md"):
         txt = docs_text[rel]
-        if "89.7%" not in txt or "90.5%" not in txt:
-            fail(f"{rel}: coverage must cite canonical 89.7% overall / 90.5% core", errors)
+        if "90.8%" not in txt or "91.8%" not in txt:
+            fail(f"{rel}: coverage must cite canonical 90.8% overall / 91.8% core", errors)
         if "141" not in txt:
             fail(f"{rel}: must cite canonical 141 test count", errors)
 
