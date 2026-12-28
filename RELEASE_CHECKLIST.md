@@ -16,7 +16,7 @@ Final release verification ledger for publishing `zhangjie520/clarabel@0.12.0` (
 - [x] **Standalone Pure-MoonBit Judge CLI (`cmd/judge_bench`) & Multi-Target CI**:
   - `moon run --target native --release cmd/judge_bench -- --input <dir> --tol 1e-8 --json out.json` verified with strict `PASS_STRICT` / `PASS_1E6` / `KKT_ONLY_1E6` / `RAY_CERT` / `NON_PASS` separation.
   - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings on `moonc v1.0.0-rc3`).
-  - `moon test --target all` (debug) AND `moon test --target all --release`: **`141 / 141` native (`140 / 140` all 4 targets) passed, `0` failed** across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 Targets = 12 / 12 GREEN**.
+  - `moon test --target all` (debug) AND `moon test --target all --release`: **`141 / 141` native (`140 / 140` all 4 targets) passed, `0` failed** across **3 OS (`ubuntu-latest`, `macos-15-intel`, `windows-latest`) × 4 Targets = 12 / 12 GREEN**.
   - **`90.8%` overall line coverage (`91.8%` core library)**.
 - [x] **Live Browser Wasm Workbench v5 (`v0.12.0`, compiled with `moonc v1.0.0-rc3`)**:
   - `docs/demo/clarabel_demo.wasm`: **`480.8 KB` raw / `173.5 KB` gzip / `139.7 KB` Brotli**; isolated `mooncakes.io@0.12.0` consumer verified.
