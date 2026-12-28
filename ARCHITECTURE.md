@@ -15,7 +15,7 @@ flowchart TD
     CH["Chordal DirectLDL Path (Low-Treewidth Sparse SDP & General 7-Cone)<br/>amd.mbt -> qdldl.mbt -> chordal.mbt clique tree & merge"]
     SCHUR["Matrix-Free FKN Dual-Schur Path (Dense / High-Treewidth / Large PSD)<br/>schur_kkt.mbt: 4-tier FKN Schur + Jacobi PCG + factored R^-T(R^-1 X R^-T)R^-1"]
     EQ["Ruiz Equilibration<br/>equilibration.mbt (c, d, e scaling)"]
-    LOOP["Homogeneous Self-Dual Embedding (HSDE) IPM Loop<br/>solver.mbt + zero-risk post-convergence PSD polish"]
+    LOOP["Homogeneous Self-Dual Embedding (HSDE) IPM Loop<br/>solver.mbt + checkpoint-backed PSD polish with rollback"]
     CONES["Cone Scaling, Barriers & 3rd-Order Corrections<br/>cones.mbt + dense.mbt (Householder+QL / Lanczos+Cholesky / Golub-Kahan SVD)"]
     RES["Residuals, Step Lengths & Stopping<br/>variables_residuals.mbt"]
     POST["Dual PSD Completion & Unscaling<br/>chordal.mbt (Vandenberghe-Andersen) + equilibration.mbt"]
@@ -35,7 +35,7 @@ flowchart TD
 
 ## 2. Package & Module Responsibility Map
 
-Total library + executable + test footprint: **~36.0k lines of pure MoonBit** (`0` C/Rust/JS FFI imports across the entire repository).
+Total pure-MoonBit codebase: **~25.1k LOC** across core solver, parsers, and executables listed below + **~10.9k LOC** test suites (**~36.0k LOC total**, `0` C/Rust/JS FFI imports across the entire repository).
 
 ### 2.1 Core Solver Kernel (`v0.12.0`, Frozen at `92a8642`)
 
@@ -54,7 +54,7 @@ Total library + executable + test footprint: **~36.0k lines of pure MoonBit** (`
 | `equilibration.mbt` | 117 | Modified Ruiz equilibration ($c, d, e$ scaling vectors) preserving cone invariance across mixed symmetric/nonsymmetric cone blocks. |
 | `presolver.mbt` | 104 | Structural presolve removing empty/redundant constraint rows and recovering exact full-space dual/slack vectors on postsolve. |
 | `variables_residuals.mbt` | 830 | HSDE primal-dual variables $(x, s, z, \tau, \kappa)$, primal/dual/gap residual evaluators, affine/combined RHS assembly, and fraction-to-the-boundary step-size rules. |
-| `solver.mbt` | 1,024 | `DefaultSolver` lifecycle, Mehrotra predictor-corrector loop, automatic DirectLDL vs Dual-Schur routing, zero-risk post-convergence PSD polish with checkpoint rollback, and convergence/infeasibility termination checks. |
+| `solver.mbt` | 1,024 | `DefaultSolver` lifecycle, Mehrotra predictor-corrector loop, automatic DirectLDL vs Dual-Schur routing, checkpoint-backed post-convergence PSD polish with rollback, and convergence/infeasibility termination checks. |
 
 ### 2.2 High-Level APIs, Parsers, Verification & Executables
 

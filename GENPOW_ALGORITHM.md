@@ -109,7 +109,7 @@ $$
 | **Extreme Scales** ($\|z\| \in [10^{-8}, 10^{+8}]$) | 25 | **25/25** | **25/25** | `1.25e-14` | `1.68e-12` | `1.44e-13` | `1.24e-14` | `3.56e-14` | `4.60e-13` | `1.32e-14` / `1.16e-11` |
 | **Near-Boundary** ($\hat{\zeta} \in [10^{-5}, 10^{-2}]$)† | 20 | **20/20** | **20/20** | `8.37e-12` | `1.63e-11` | `1.57e-10` | `5.55e-07` | `1.12e-06` | `3.45e-03` | `1.41e-08` / `3.50e-03` |
 
-> † **Honest Near-Boundary Conditioning Note**: As $\hat{\zeta} \to 10^{-5}$, $\kappa(H^*) \sim 1/\hat{\zeta}^2 \sim 10^{10}$, so IEEE-754 `f64` linear solves naturally lose ~10 digits of relative precision (`wb_max = 3.45e-3`, matching dense `np.linalg.solve` conditioning). All 100/100 points remain strictly positive-definite (`H_PD > 0`, `μD - B_- B_-^T > 0`).
+> † **Near-Boundary Conditioning**: As $\hat{\zeta} \to 10^{-5}$, $\kappa(H^*) \sim 1/\hat{\zeta}^2 \sim 10^{10}$, so IEEE-754 `f64` linear solves naturally lose ~10 digits of relative precision (`wb_max = 3.45e-3`, matching dense `np.linalg.solve` conditioning). All 100/100 points remain strictly positive-definite (`H_PD > 0`, `μD - B_- B_-^T > 0`).
 
 ---
 
