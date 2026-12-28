@@ -631,9 +631,8 @@ test "json_io_malformed_csc_rejected_without_panic" {
 
 ///|
 test "stress_oversized_undecomposable_psd_block_returns_error_not_abort" {
-  // Regression test for real SIGABRT caught by SDPLIB maxG51 (d=1000):
-  // an undecomposable PSD block with dim > 256 would overflow 32-bit Int in bm*bm
-  // (at dim >= 305) inside DenseMat::zeros(bm, bm) and must raise BadInputData cleanly.
+  // 1) Pure PSD block with dim=305 (svec=46,665) now runs matrix-free via Dual-Schur
+  //    without allocating O(d^4) Kronecker workspace or overflowing Int32!
   let dim = 305
   let svec_dim = dim * (dim + 1) / 2
   let p = @clarabel.CscMatrix::zeros(1, 1)
@@ -642,14 +641,27 @@ test "stress_oversized_undecomposable_psd_block_returns_error_not_abort" {
   let b = Array::make(svec_dim, 0.0)
   let st = @clarabel.DefaultSettings::default()
   st.chordal_decomposition_enable = false
+  let s_mf = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    b[:],
+    [@clarabel.PSDTriangleConeT(dim)][:],
+    st,
+  )
+  assert_eq(s_mf.data.m, svec_dim)
+  // 2) Mixed non-Schur-eligible cone (ZeroConeT + undecomposable PSD dim=305)
+  //    still hits explicit-Kronecker Int64 memory-budget SIZE_GUARD cleanly without abort.
+  let a_mix = @clarabel.CscMatrix::zeros(1 + svec_dim, 1)
+  let b_mix = Array::make(1 + svec_dim, 0.0)
   let mut caught = false
   try {
     let _ = @clarabel.DefaultSolver::new(
       p,
       q[:],
-      a,
-      b[:],
-      [@clarabel.PSDTriangleConeT(dim)][:],
+      a_mix,
+      b_mix[:],
+      [@clarabel.ZeroConeT(1), @clarabel.PSDTriangleConeT(dim)][:],
       st,
     )
   } catch {

@@ -3,30 +3,82 @@
 [![CI](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangjie520/clarabel/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-zhangjie520%2Fclarabel-38bdf8.svg)](https://mooncakes.io/docs/zhangjie520/clarabel)
 
-[**English README**](./README.mbt.md) | **中文文档** · [**在线离线浏览器工作台 →**](https://zhangjie520.github.io/clarabel/demo/)
+[**English README**](./README.mbt.md) | **中文文档** · [**▶ 打开浏览器立即离线求解 →**](https://zhangjie520.github.io/clarabel/demo/)
 
-**`clarabel.mbt`**（`v0.11.1`，Apache-2.0）是一个 **100% 纯 MoonBit、零 FFI**、公开完整数值能力边界的七类凸锥内点法求解器（`LP · QP · SOCP · Exp · Power · GenPower · 弦分解 SDP`），一套源码编译至 **`wasm` / `wasm-gc` / `js` / `native`**。项目移植自牛津大学 [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs)，并**原创扩展了上游缺失的任意维 `GenPowerCone` Rank-(3,3) 原对偶缩放 + 精确 $O(d)$ 三阶校正算法**。
+**只需 `480.8 KB` 原始（`139.7 KB` Brotli）WebAssembly，就能在浏览器里离线运行一个完整的七锥凸优化求解器 — 100% 纯 MoonBit、零 FFI，一套源码编译至 `wasm`、`wasm-gc`、`js` 与 `native`。** 上游 Rust [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs) 的 `sdp` 特性因依赖 `lapack-sys` C/Fortran 工具链而无法直接编译至 `wasm32-unknown-unknown`；`clarabel.mbt`（`v0.12.0`，Apache-2.0）无需任何外部数值库即完整内置七类凸锥（`LP · QP · SOCP · Exp · Power · GenPower · SDP`）。
 
-### 30 秒速览：核心能力、原创突破与坦诚边界
+在移植 `Clarabel.rs` 基础上，本项目开发了**两套纯 MoonBit 数值引擎**（无矩阵 FKN Dual-Schur SDP 与任意维 `GenPowerCone` Rank-(3,3) 原对偶 + $O(d)$ 三阶校正）：
+- 真实 SDPLIB `theta2`（`100×100`）单线程原生求解耗时从 Rust 的 **`14.81 s` 降至 `0.416 s`（快 `35.6×`）**，同时将 DIMACS 残差缩小 `198×`（`4.56e-10`）；`500×500` `mcp500-1` 以 `5.95 s` 达到 `CERT_1E8`（`2.94e-9`）。
+- **78 份未改动真实第三方工业标准文件**：**`62 / 78` 通过 `STRICT_1E6`、`41 / 78` 通过最严 `CERT_1E8`**（Rust 默认 `55 / 37`，Rust 最优配置 `57 / 37`），其中预注册未见集 18 题（`f51554f`）达到 `10 / 18` `CERT_1E8`（Rust 最优 `7 / 18`）。
+- 预注册广义幂锥盲测 90 道有界问题（`0b8d623`）：**`88 / 90`（`97.8%`）通过双重验证**，对比 Rust 最佳固定配置 **`59 / 90`（`65.6%`）**（$p = 2.98\times 10^{-8}$）。
 
-- **开箱即用的 5 类场景与标准格式**：Markowitz SOCP 与有效前沿扫描、无人机实时 MPC（QP）、**控制系统连续时间 Lyapunov 稳定性 LMI（SDP + 失稳 Farkas 证明）**、图 Max-Cut SDP、Cobb-Douglas 广义幂锥分配；内置零依赖 `.mps`/`.qps`/`.dat-s`/JSON 解析器与 1,000 步变参数稳定性验证。
-- **任意维 `GenPowerCone` 算法突破与 50 位独立高精度审计（[`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md)）**：完整公开闭式推导并通过 **100 点 50 位十进制独立稠密 Oracle 审计**（`100/100` $H_{\text{PD}} \succ 0$，内点/偏斜/极端尺度误差 `10^-16..10^-11`）：
-  - **4 项真实数据应用对比**：**`4/4` `STRICT_PASS` 且 `4/4` `DIMACS ≤ 1e-8`**，而上游 Rust 默认仅 **`1/4`**、BestFixed 仅 **`2/4`**（50 部门 BEA 生产分配与 40 维结构几何规划均由 Rust `FAIL` 转为 `10^-9` 级严格认证）；
-  - **时间戳预注册盲测 100（`0b8d623` → `seed=20270601`，`d2 ∩ 开发集 = ∅`，Linux CI 自动 Rust 对照）**：90 题有界达成 **`88/90 (97.8%)` `BOTH_1E6`**（**`82/90` 满足严格 `DIMACS ≤ 1e-8`**）+ 10 题不可行 `8/10` 严格 `PRIMAL_RAY`（另 2 题获认证 `DUAL_RAY`，严格总计 `96/100`），显著超越同源码仅归一化 `51/90`（$p=1.46\times 10^{-11}$）与单线程 1× Rust `BestFixed 59/90`（`53/90` @ `1e-8`，`+32.2 pp`，双方 `0` panic，$p=2.98\times 10^{-8}$；`79.3%` 净增益集中于偏斜权重与多锥耦合）；
-  - **500 题因果消融**：相对原始 `A` 通过率 **`85.0% → 98.2% (+13.2 pp)`**（耗时 `-41.6%`），相对 `B`/`C` **`86.2% → 98.2% (+12.0 pp)`**（耗时 `-32.3%` / `-29.7%`）。
-- **零 FFI 离线 Wasm（`441.3 KB` raw · `179.2 KB` gz · `144.4 KB` Br，`moonc v1.0.0-rc3` 编译）与单命令评委审计**：零 C/Fortran BLAS 工具链即可在浏览器离线求解全 7 锥 + SDP + Lyapunov LMI，并支持通过 **`python3 scripts/judge_audit.py --file <任意文件>`** 离线检验任意陌生文件或篡改证书。
-- **60 份真实标准库与坦诚边界（[`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md)、[`LIMITATIONS.md`](./LIMITATIONS.md)）**：48 核心题 **`42/48` `KKT_PASS`**（LP/QP `32/32` 全 `BOTH_PASS`，SDPLIB `10/16` `KKT` / **`5/16` `BOTH_PASS`**；冷 `1.36×` / 暖 `1.30×`）对比 Rust Best-of-Cfg `44/48` + 12 高难题 `9/12` `PASS`；加固校验器通过 **`0/196` 假 PASS + `33/33` 变形等价测试**（封堵多坐标冗余行 Farkas 污染与跨坐标尺度遮蔽）。单线程纯 MoonBit 在稠密/高树宽 SDP 上慢于链接原生 BLAS/LAPACK + 超节点 `faer` 的 Rust（`2.28×–3.85×`；`arch0` 上 Rust `qdldl` 亦超 30 s，Rust 凭 `faer` 在 `9.75 s` 通过；弦分解后单块 `dim > 256` 触发 `SIZE_GUARD`）。
+> **`480.8 KB` 原始（`139.7 KB` Brotli）· `theta2` 快 `35.6×` · `GenPow` 盲测 `88 / 90` vs `59 / 90` · 78 题 `CERT_1E8` `41` vs `37`**
 
-[**打开在线浏览器工作台 →**](https://zhangjie520.github.io/clarabel/demo/) · [**模块架构设计**](./ARCHITECTURE.md) · [**GenPow 完整推导与 50 位审计**](./GENPOW_ALGORITHM.md) · [**开发复盘与 AI 协作透明说明**](./RETROSPECTIVE.md)
+[**▶ 打开离线浏览器工作台**](https://zhangjie520.github.io/clarabel/demo/) · [**Dual-Schur SDP 白皮书**](./SCHUR_SDP_ALGORITHM.md) · [**GenPow 推导与 50 位审计**](./GENPOW_ALGORITHM.md) · [**78 题完整基准**](./THIRD_PARTY_BENCHMARKS.md)
 
 [![clarabel.mbt 纯 Wasm GenPowerCone Reversal Lab、浏览器求解 SDPLIB control1 与无人机 MPC Farkas 熔断](./docs/demo/demo_preview.gif)](https://zhangjie520.github.io/clarabel/demo/)
 
-### 极速上手与单命令离线审计（`moonc >= 1.0.0-rc3`）
+---
+
+### 核心突破一｜让过去装不下的大型 SDP 在纯 MoonBit 中可解（[`SCHUR_SDP_ALGORITHM.md`](./SCHUR_SDP_ALGORITHM.md)）
+
+直接构造显式 $O(d^4)$ 对称 Kronecker 矩阵在 `300×300` `theta6` 上理论需要 **`15.19 GiB`**，在 `500×500` `mcp500-1` 上需要 **`116.88 GiB`**。我们的隐式 4 层 FKN Dual-Schur 引擎（`schur_kkt.mbt`）配合 Householder/Golub-Kahan 稠密核（`dense.mbt`）将存储压降至 $O(n^2 + d^2)$，并在高条件数区自动切换因子化同余 $R^{-T}(R^{-1} X R^{-T})R^{-1}$：
+
+| 真实 SDPLIB 1.2 问题 | 过去瓶颈（`v0.11.1` / Rust） | **`clarabel.mbt v0.12.0`（单线程默认）** | 相对 Rust `Clarabel.rs v0.11.1` 对比 |
+| :--- | :--- | :---: | :--- |
+| **`theta2`**（`100×100`） | Rust `14.81 s`（`9.04e-8`） | **`0.416 s` · `CERT_1E8`（`4.56e-10`）** | **快 `35.6×`**，DIMACS 残差小 `198×` |
+| **`arch0`**（`161×161`） | `v0.11.1` `>30 s` 超时；Rust `faer` `5.18 s` | **`3.53 s` · `CERT_1E8`（`2.5e-9`）** | **快 `1.47×`**，DIMACS 残差小 `40×` |
+| **`mcp500-1`**（`500×500`） | `v0.11.1` 触发 `SIZE_GUARD`（`116.88 GiB` Kron.） | **`5.95 s` · `CERT_1E8`（`2.94e-9`）** | 比 Rust（`1.06 s`）慢 `5.6×`，精度高 `4×`，零 FFI |
+| **`theta6`**（`300×300`）\* | `v0.11.1` `SIZE_GUARD`；Rust `>62 s` 超时 | **`43.0 s` · `CERT_1E8`（`2.92e-9`）** | 60 s 预算内攻克上游 Rust 超时大题 |
+
+> \*在 Suite D 统一 30 s 限时下，双方在 `theta6` 与 `maxG51` 均触发 `TIMEOUT`；放宽至 60 s 后，`clarabel.mbt` 完成 `theta6`（建表 `28.7 ms`），而 Rust 超过 `62 s` 仍超时。在 48 题核心真实集上，单线程几何平均耗时为 Rust 的 **`1.16×` 冷 / `1.17×` 暖（`>1×` 表示更慢，即整体慢约 `16%`；其中 SDPLIB 为 `1.06×`，Maros-Mészáros QP 为 `1.00×` 持平）**。
+
+---
+
+### 核心突破二｜找到三阶校正真正生效的条件（[`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md)）
+
+在 500 道困难广义幂锥的同源码 5 路消融实验中（`FUZZ_VERIFICATION.md`），不配原对偶缩放单独加入三阶校正反而使通过数从 **`393` 跌至 `135`**；与 Rank-(3,3) 原对偶缩放配对后跃升至 **`491 / 500`**（`+318 / 500` 二阶交互效应，相对原版总耗时减少 `41.6%`）：
+
+```text
+500 道广义幂锥测试 · 同一求解器消融（BOTH_1E6）
+  A  原始对偶缩放               ███████████████░░░░░  392 / 500 (78.4%)
+  B  仅 Mz 尺度归一化           ███████████████░░░░░  393 / 500 (78.6%)
+  C  归一化 + 原对偶缩放        █████████████████░░░  431 / 500 (86.2%)
+  D  归一化 + 仅三阶校正        █████░░░░░░░░░░░░░░░  135 / 500 (27.0%)  <- 单加反退化
+  E  完整：归一化+原对偶+三阶   ████████████████████  491 / 500 (98.2%)  <- +318 二阶交互
+```
+
+在**预注册盲测 100**（`seed = 20270601`，`d2 ∩ dev = ∅`，含 Linux CI 自动 Rust 对照产物，[`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md)）上：**`88 / 90`（`97.8%`）** 通过 `BOTH_1E6`（`82 / 90` 通过 `CERT_1E8`），对比 Rust 默认 `52 / 90`（`57.8%`）、Rust 最佳固定配置 `59 / 90`（`65.6%`，$p = 2.98\times 10^{-8}$）及 Rust 四配置逐题择优 `67 / 90`（`74.4%`）。在 4 项真实数据应用中取得 **`4 / 4` `CERT_1E8`**（`<= 8.82e-9`，Rust 默认 `1 / 4` / BestFixed `2 / 4`），并通过 **100 点 50 位十进制独立稠密审计**（`100/100` $H_{\text{PD}} \succ 0$）。
+
+---
+
+### 78 份真实第三方工业标准文件汇总（`v0.12.0`，单线程）
+
+全部 78 份未改动文件均固定 SHA256，并由零 MoonBit / 零求解器代码依赖的独立 Python/NumPy/SciPy 校验器核验（`scripts/external_kkt_verifier.py`，`220` 伪证书攻击 `0` 误判 + `36` 变形与拆分不变性检查）。四档统一定义见 [`CERT_DEFINITION.md`](./CERT_DEFINITION.md)：`KKT_1E6`（`max_rel ≤ 1e-6`）、`BOTH_1E6`（`KKT_1E6 ∧ DIMACS ≤ 1e-6`）、`STRICT_1E6`（`BOTH_1E6 ∧ 逐行后向误差 ≤ 1e-6`）、`CERT_1E8`（`STRICT_1E6 ∧ DIMACS ≤ 1e-8`）。
+
+| 真实第三方标准集 | 题数 | `clarabel.mbt v0.12.0` (`KKT / BOTH / STRICT / CERT_1E8`) | Rust 默认 (`KKT / BOTH / STRICT / CERT_1E8`) | Rust 最优配置 (`KKT / BOTH / STRICT / CERT_1E8`) | 完整报告 |
+| :--- | :-: | :---: | :---: | :---: | :--- |
+| **核心标准集**（16 LP + 16 QP + 16 SDP） | 48 | **`46 / 42 / 41 / 26`**† | `40 / 37 / 36 / 27` | `44 / 38 / 37 / 27` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+| **高难 / 大规模压力集**（30 s 限时） | 12 | **`10 / 9 / 8 / 5`** | `10 / 9 / 8 / 3` | `10 / 9 / 8 / 3` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+| **预注册未见集**（冻结 `f51554f`，30 s 限时） | 18 | **`15 / 15 / 13 / 10`** | `14 / 13 / 11 / 7` | `16 / 14 / 12 / 7` | [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md) |
+| **全部真实文件合计** | **78** | **`71 / 66 / 62 / 41`** | `64 / 59 / 55 / 37` | `70 / 61 / 57 / 37` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
+
+> †48 题核心集中，`clarabel.mbt` 在 `CERT_1E8` 少 1 题（`26` vs `27`，`qap5` 处于阈值边界 `1.11e-8` vs `1.51e-9`），在 `KKT_1E6`（`+2`）、`BOTH_1E6`（`+4`）、`STRICT_1E6`（`+4`）以及 78 题合计全部四档（相对 Rust 最优 `+1 / +5 / +5 / +4`）领先。
+
+---
+
+### 独立 CLI 复验与开发者接入（`moonc >= 1.0.0-rc3`）
+
+使用纯 MoonBit 零外部依赖原生 CLI 直接对任意未见 `.mps` / `.qps` / `.sif` / `.dat-s` / `.json` 文件或目录运行求解与残差核验：
+
+```bash
+moon run --target native --release cmd/judge_bench -- --input path/to/files --tol 1e-8 --time-limit 30 --json out.json
+```
+
+作为库引入（`141/141` 原生测试——含 `140` 项跨 4 后端测试与 `1` 项原生 `cmd/judge_bench` 测试；**行覆盖率 `90.8%` / 核心库 `91.8%`**；3 操作系统 × 4 后端 debug + release CI 全绿）：
 
 ```bash
 moon add zhangjie520/clarabel
-# 单命令离线 Wasm 求解并输出 KKT_1E6 / DIMACS_1E8 / COMPONENTWISE / STRICT_PASS 逐行定位
-python3 scripts/judge_audit.py --file examples/genpow_reversals/gp500_112_high_dim1_dim2_illcond.json
 ```
 
 ```moonbit
@@ -43,22 +95,19 @@ test "quickstart_qp" {
 }
 ```
 
-**完整文档导航**：[**时间戳预注册盲测 100**](./PREREGISTRATION_BLIND_100.md) · [**60 题真实第三方基准**](./THIRD_PARTY_BENCHMARKS.md) · [**GenPow 消融与 Fuzz 审计**](./FUZZ_VERIFICATION.md) · [**认证规范 (`v0.11.1`)**](./CERT_DEFINITION.md) · [**Wasm 4 列对照与多后端基准**](./BENCHMARKS.md) · [**66 题合成压力套件**](./INDUSTRIAL_BENCHMARKS.md) · [**版本演进日志**](./CHANGELOG.md) · [**发包清单**](./RELEASE_CHECKLIST.md)
+---
+
+### 性能与适用边界（[`LIMITATIONS.md`](./LIMITATIONS.md)）
+
+- **单线程耗时对比**：48 题核心集单线程几何平均耗时为 Rust 的 **`1.16×` 冷 / `1.17×` 暖（`>1×` 表示更慢）**；高填充大稀疏 LP（`pilot87`：`19.77 s` vs `1.79 s`）及低树宽 `faer` 优势 SDP（`truss5`：`7.01 s` vs `0.39 s`，`mcp500-1`：`5.95 s` vs `1.06 s`）在标量单纯形 QDLDL 下仍慢于 Rust。
+- **大规模稠密 SDP 30 s 限时上限**：在 `1000×1000` `maxG51` 与稠密 `500×500` `gpp500-1` 上，无矩阵 Dual-Schur 建表 `< 100 ms`，但单线程 $O(d^3)$ 迭代超过 30 s（双方均 `TIMEOUT`）。
+- **混合锥大块 PSD 预算保护与浏览器堆限制**：纯 PSD 及 PSD + 非负问题走无矩阵 Dual-Schur（78 份真实文件 `0` 例 `SIZE_GUARD`）；若将不可分解 `PSD(dim > 256)` 与 `Zero`/`SOC`/`Exp`/`Power`/`GenPower` 混合建模，超出 `1.5 GiB` `Int64` 预分配预算时返回结构化 `BadInputData` 错误。浏览器 Wasm32 建议交互规模为 `n ≤ 1,500`、`d ≤ 160`。仅支持连续凸规划（不含 MILP/MIQP）。
 
 ---
 
-## 核心验证总览（`v0.11.1`）
+### 文档导航
 
-通过 **`moonc v1.0.0-rc3` 3 操作系统 × 4 后端（debug + `--release`）= 12/12 CI 全绿** + Linux CI 自动 Rust 对照 Artifact，**`137 / 137` 测试全过**（含编译运行的 `README.mbt.md` doctest 与 1,000 步变参数 `ParametricSolver` 稳定性测试），**行覆盖率 `91.7%`（核心库 `93.1%`）**，求解核心严格冻结于 `6b54c32`，全量对比强制单线程：
-
-| 验证套件 | 规模与校验方式 | `clarabel.mbt v0.11.1` | 上游 Rust `Clarabel.rs v0.11.1` | 详细报告 |
-| :--- | :--- | :---: | :---: | :--- |
-| **4 项真实数据 `GenPow` 应用** | 50 部门 BEA / 40 维 GP / 60 资产 CRRA / 组 $L_{1.15}$ | **`4/4` `STRICT_PASS`（`4/4` `1e-8`）** | `1/4` 默认 · `2/4` BestFixed | [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) |
-| **时间戳预注册盲测 `GenPow` (100)** | 先推 `0b8d623` 后执行 `seed=20270601`，`d2 ∩ dev = ∅` | **`88/90` `BOTH_1E6`（`82/90` `1e-8`）** + `8/10` 严格 `PRIMAL_RAY` (`96/100`) | `52/90` 默认 · **`59/90`** BestFixed (`53/90` `1e-8`, $p=2.98\times 10^{-8}$) | [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) |
-| **500 题 5 组同源码因果消融** | `A→B→C→D→E` + 100 点 50 位独立稠密审计 | **`491/500`（`+13.2 pp` vs `A`, `+12.0 pp` vs `B`/`C`, `-41.6%` ms）** | `425/500` 默认 (`19` panic) · **`447/500`** 单一最优 | [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md) |
-| **48 题核心真实标准库** | 16 Netlib + 16 MM QP + 16 SDPLIB（冷 `n=5` / 暖 `n=20`） | **`42/48` `KKT`**（LP/QP `32/32` `BOTH`、SDP `5/16` `BOTH`，冷 `1.36×` / 暖 `1.30×`） | `40/48` 默认 · **`44/48`** Best-of-Cfg | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
-| **12 题高难大文件压力** *(30 s 限时)* | `pilot87`、`AUG2D`、`theta1`、`maxG11`、`arch0`、`theta6`、`maxG51` | **`9/12` `PASS`** · `1` `TIMEOUT`（`arch0`*） · `2` `SIZE_GUARD` | `10/12` `PASS`（`faer`） · `2` `TIMEOUT` | [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md) |
-| **加固校验器与全 7 锥 Fuzz** | `196` 伪证书攻击 + `33` 变形测试 + `3,000` 差分 + `10,002` 畸形 | **`0/196` 假 `PASS`** · `33/33` 变形 · `2,998/3,000` · `0` 崩溃 | 多坐标 Farkas + 逐行后向误差 + 50 位算子审计 | [`CERT_DEFINITION.md`](./CERT_DEFINITION.md) |
+[**模块架构**](./ARCHITECTURE.md) · [**Dual-Schur SDP**](./SCHUR_SDP_ALGORITHM.md) · [**GenPow 推导**](./GENPOW_ALGORITHM.md) · [**60 题真实基准**](./THIRD_PARTY_BENCHMARKS.md) · [**预注册未见 18**](./PREREGISTRATION_UNSEEN_18.md) · [**预注册盲测 100**](./PREREGISTRATION_BLIND_100.md) · [**消融与 Fuzz**](./FUZZ_VERIFICATION.md) · [**认证规范**](./CERT_DEFINITION.md) · [**Wasm 对照**](./BENCHMARKS.md) · [**已知边界**](./LIMITATIONS.md) · [**开发复盘与 AI 协作说明**](./RETROSPECTIVE.md) · [**版本日志**](./CHANGELOG.md)
 
 ---
 

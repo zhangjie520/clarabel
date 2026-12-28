@@ -1094,16 +1094,34 @@ fn ChordalInfo::try_new(
               if sntree.n_cliques > 1 {
                 sntree.reorder_snode_consecutively(ordering)
                 sntree.calculate_block_dimensions()
-                // Non-expansive guard for default clique_graph merging:
-                // on near-dense hub-star PSD cones (e.g. SDPLIB control1/2/3, dim >= 8),
-                // splitting into heavily overlapping cliques can *expand* total svec
-                // dimension above the original cone and severely degrade dual conditioning.
+                // Principled cost & conditioning guard for default `clique_graph` merging:
+                // 1) For tiny PSD cones (dim <= 6, svec <= 21), splitting introduces overlap
+                //    equality variables that degrade dual conditioning (e.g. SDPLIB truss2/hinf3)
+                //    for negligible or negative flop savings.
+                // 2) On near-dense hub-star cones (e.g. control1/2/3), splitting can expand
+                //    total svec dimension or fail to reduce dense Hessian nnz.
                 let mut accept = true
-                if settings.chordal_decomposition_merge_method == "clique_graph" &&
-                  dim >= 8 {
-                  let (decomp_svec, _) = sntree.get_decomposed_dim_and_overlaps()
-                  if decomp_svec >= triangular_number(dim) {
+                if settings.chordal_decomposition_merge_method == "clique_graph" {
+                  if dim <= 6 {
                     accept = false
+                  } else {
+                    let orig_svec = triangular_number(dim)
+                    let (decomp_svec, n_overlaps) = sntree.get_decomposed_dim_and_overlaps()
+                    if decomp_svec >= orig_svec {
+                      accept = false
+                    } else {
+                      let orig_hess = orig_svec.to_int64() *
+                        (orig_svec.to_int64() + 1L) /
+                        2L
+                      let mut decomp_hess = 2L * n_overlaps.to_int64()
+                      for ci_k in 0..<sntree.n_cliques {
+                        let c_svec = triangular_number(sntree.get_nblk(ci_k)).to_int64()
+                        decomp_hess += c_svec * (c_svec + 1L) / 2L
+                      }
+                      if decomp_hess >= orig_hess {
+                        accept = false
+                      }
+                    }
                   }
                 }
                 if accept {

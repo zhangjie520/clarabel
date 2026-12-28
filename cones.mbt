@@ -233,6 +233,7 @@ priv struct PSDTriangleCone {
   lambda_isqrt : Array[Double]
   r_mat : DenseMat
   rinv_mat : DenseMat
+  w_mat : DenseMat // cached symmetric W = R * R^T (d x d) for 2x faster matrix-free mul_hs
   hs_mat : DenseMat
   workmat1 : DenseMat
   workmat2 : DenseMat
@@ -241,7 +242,10 @@ priv struct PSDTriangleCone {
 }
 
 ///|
-fn PSDTriangleCone::new(n : Int32) -> PSDTriangleCone {
+fn PSDTriangleCone::new_with_mode(
+  n : Int32,
+  matrix_free : Bool,
+) -> PSDTriangleCone {
   let bm = triangular_number(n)
   {
     n,
@@ -254,7 +258,12 @@ fn PSDTriangleCone::new(n : Int32) -> PSDTriangleCone {
     lambda_isqrt: Array::make(n, 0.0),
     r_mat: DenseMat::zeros(n, n),
     rinv_mat: DenseMat::zeros(n, n),
-    hs_mat: DenseMat::zeros(bm, bm),
+    w_mat: DenseMat::zeros(n, n),
+    hs_mat: if matrix_free {
+      DenseMat::zeros(0, 0)
+    } else {
+      DenseMat::zeros(bm, bm)
+    },
     workmat1: DenseMat::zeros(n, n),
     workmat2: DenseMat::zeros(n, n),
     workmat3: DenseMat::zeros(n, n),
@@ -277,6 +286,7 @@ priv enum ConeImpl {
 fn make_cone_impl_with_settings(
   t : SupportedConeT,
   settings : DefaultSettings,
+  matrix_free_psd : Bool,
 ) -> ConeImpl {
   match t {
     ZeroConeT(dim) => Zero(ZeroCone::new(dim))
@@ -294,7 +304,8 @@ fn make_cone_impl_with_settings(
           use_third_order_correction=settings.genpow_third_order_correction,
         ),
       )
-    PSDTriangleConeT(dim) => PSD(PSDTriangleCone::new(dim))
+    PSDTriangleConeT(dim) =>
+      PSD(PSDTriangleCone::new_with_mode(dim, matrix_free_psd))
   }
 }
 
@@ -364,6 +375,7 @@ priv struct CompositeCone {
   blk_lens : Array[Int32]
   symmetric : Bool
   allows_pd : Bool
+  has_psd : Bool
 }
 
 ///|
@@ -430,12 +442,14 @@ fn ConeImpl::hs_is_diagonal(self : ConeImpl) -> Bool {
 fn CompositeCone::new_with_settings(
   types : ArrayView[SupportedConeT],
   settings : DefaultSettings,
+  matrix_free_psd~ : Bool = false,
 ) -> CompositeCone {
   let cones : Array[ConeImpl] = []
   let mut numel = 0
   let mut degree = 0
   let mut symmetric = true
   let mut allows_pd = true
+  let mut has_psd = false
   let rng_starts : Array[Int32] = []
   let rng_lens : Array[Int32] = []
   let blk_starts : Array[Int32] = []
@@ -443,12 +457,22 @@ fn CompositeCone::new_with_settings(
   let mut r_pos = 0
   let mut b_pos = 0
   for i in 0..<types.length() {
-    let c = make_cone_impl_with_settings(types[i], settings)
+    let c = make_cone_impl_with_settings(types[i], settings, matrix_free_psd)
+    match c {
+      PSD(_) => has_psd = true
+      _ => ()
+    }
     symmetric = symmetric && c.is_symmetric()
     allows_pd = allows_pd && c.allows_primal_dual_scaling()
     let nv = c.numel()
     let dg = c.degree()
-    let bsz = if c.hs_is_diagonal() { nv } else { triangular_number(nv) }
+    let bsz = if matrix_free_psd {
+      0
+    } else if c.hs_is_diagonal() {
+      nv
+    } else {
+      triangular_number(nv)
+    }
     rng_starts.push(r_pos)
     rng_lens.push(nv)
     blk_starts.push(b_pos)
@@ -469,6 +493,7 @@ fn CompositeCone::new_with_settings(
     blk_lens,
     symmetric,
     allows_pd,
+    has_psd,
   }
 }
 
@@ -2267,6 +2292,7 @@ fn psd_mul_wx(
 fn psd_step_length_component(
   work_delta : DenseMat,
   eig : DenseEig,
+  chol : DenseCholesky,
   d : MutSlice[Double],
   lambda_isqrt : Array[Double],
   alpha_max : Double,
@@ -2276,13 +2302,7 @@ fn psd_step_length_component(
   }
   svec_to_mat(work_delta, d)
   work_delta.lrscale(lambda_isqrt[:], lambda_isqrt[:])
-  eig.eigvals(work_delta)
-  let gamma = vec_minimum(eig.lambda[:])
-  if gamma < 0.0 {
-    @cmp.minimum(-1.0 / gamma, alpha_max)
-  } else {
-    alpha_max
-  }
+  eig.min_eigval_step_length(work_delta, chol, alpha_max)
 }
 
 // =========================================================================
@@ -2449,7 +2469,10 @@ fn ConeImpl::set_identity_scaling(self : ConeImpl) -> Unit {
     PSD(c) => {
       c.r_mat.set_identity()
       c.rinv_mat.set_identity()
-      c.hs_mat.set_identity()
+      c.w_mat.set_identity()
+      if c.hs_mat.nrows > 0 {
+        c.hs_mat.set_identity()
+      }
     }
     Exp(_) | Pow(_) | GenPow(_) =>
       abort("set_identity_scaling not valid on nonsymmetric cones")
@@ -2583,9 +2606,19 @@ fn ConeImpl::update_scaling(
       c.r_mat.rscale(c.lambda_isqrt[:])
       c.rinv_mat.mul(true, c.svd.u, true, l2, 1.0, 0.0)
       c.rinv_mat.lscale(c.lambda_isqrt[:])
-      c.workmat1.fill(0.0)
-      c.workmat1.syrk_triu(c.r_mat, 1.0, 0.0)
-      skron_triu(c.hs_mat, c.workmat1)
+      c.w_mat.syrk_triu(c.r_mat, 1.0, 0.0)
+      // Symmetrize w_mat so mul_hs computes W * X * W in 2 GEMMs instead of 4!
+      let wd = c.w_mat.data
+      let cn = c.n
+      for col in 1..<cn {
+        let ccol = col * cn
+        for row in 0..<col {
+          wd[row * cn + col] = wd[ccol + row]
+        }
+      }
+      if c.hs_mat.nrows > 0 {
+        skron_triu(c.hs_mat, c.w_mat)
+      }
       true
     }
   }
@@ -2724,28 +2757,12 @@ fn ConeImpl::mul_hs(
       }
     }
     PSD(c) => {
-      psd_mul_wx(
-        N,
-        work,
-        x,
-        1.0,
-        0.0,
-        c.r_mat,
-        c.workmat1,
-        c.workmat2,
-        c.workmat3,
-      )
-      psd_mul_wx(
-        T,
-        y,
-        work,
-        1.0,
-        0.0,
-        c.r_mat,
-        c.workmat1,
-        c.workmat2,
-        c.workmat3,
-      )
+      // H * x = svec(W * smat(x) * W) using cached symmetric W = R * R^T (2 GEMMs instead of 4!)
+      ignore(work)
+      svec_to_mat(c.workmat1, x)
+      c.workmat2.mul(false, c.workmat1, false, c.w_mat, 1.0, 0.0)
+      c.workmat3.mul(false, c.w_mat, false, c.workmat2, 1.0, 0.0)
+      mat_to_svec(y, c.workmat3, false)
     }
   }
 }
@@ -3172,6 +3189,7 @@ fn ConeImpl::step_length(
       let az = psd_step_length_component(
         c.workmat1,
         c.eig,
+        c.chol1,
         d,
         c.lambda_isqrt,
         alpha_max,
@@ -3190,6 +3208,7 @@ fn ConeImpl::step_length(
       let a_s = psd_step_length_component(
         c.workmat1,
         c.eig,
+        c.chol1,
         d,
         c.lambda_isqrt,
         alpha_max,

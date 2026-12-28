@@ -1,8 +1,8 @@
-# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v0.11.1`)
+# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v0.12.0`)
 
-To eliminate self-verification bias and ambiguity between global norms, raw unscaled residuals, and per-coordinate feasibility, all third-party, `GenPowerCone`, and pre-registered blind benchmark certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable author-written Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](./diagnostics.mbt) (`verify_solution`) and accessible via [`scripts/judge_audit.py`](./scripts/judge_audit.py).
+All real-world third-party (`48` Core + `12` Hard + `18` Pre-Registered Unseen), `GenPowerCone`, and Pre-Registered Blind 100 certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](./diagnostics.mbt) (`verify_solution`) and accessible via [`cmd/judge_bench`](./cmd/judge_bench) and [`scripts/judge_audit.py`](./scripts/judge_audit.py).
 
-> **Scope of Certification**: Every predicate below is a **finite-precision IEEE-754 `f64` numerical verification check (`NUMERICALLY_VERIFIED`)** under explicit tolerances ($\varepsilon = 10^{-6}$ primary, plus $10^{-8}$ strict DIMACS reporting), **not** an unconditional exact-arithmetic formal proof.
+> **Scope of Certification**: Every predicate below is a **finite-precision IEEE-754 `f64` numerical verification check (`NUMERICALLY_VERIFIED`)** under explicit tolerances ($\varepsilon = 10^{-6}$ primary, plus $10^{-8}$ strict `CERT_1E8`), **not** an unconditional exact-arithmetic formal proof.
 
 ---
 
@@ -63,60 +63,67 @@ $$
 \end{aligned}
 $$
 
-### E. Componentwise Backward Error (`eta_p`, `eta_d`, `v0.11.0`)
+### E. Componentwise Backward Error (`eta_p`, `eta_d`, `v0.11.0+`)
 
-Global $\ell_\infty$ and $\ell_2$ denominators allow a single large coordinate to mask a 100% violation on a small coordinate — e.g., **Counterexample B**: $A = I_2, b = (10^8, 1)^T, \mathcal{K}=\{0\}^2$, candidate $x = (10^8, 0)^T$ violates $x_2 = 1$ by 100%, yet yields $r_p^{\text{rel}} = 10^{-8}$ and $\text{err}_1 \approx 10^{-8}$ (`BOTH_PASS = True`).
+Global $\ell_\infty$ and $\ell_2$ denominators allow a single large coordinate to mask a 100% violation on a small coordinate — e.g., **Counterexample B**: $A = I_2, b = (10^8, 1)^T, \mathcal{K}=\{0\}^2$, candidate $x = (10^8, 0)^T$ violates $x_2 = 1$ by 100%, yet yields $r_p^{\text{rel}} = 10^{-8}$ and $\text{err}_1 \approx 10^{-8}$ (`BOTH_1E6 = True`).
 
-In `v0.11.0`, both verifiers additionally compute **per-row / per-column componentwise backward errors** and localize the worst constraint/variable:
+Both verifiers additionally compute **per-row / per-column componentwise backward errors** and localize the worst constraint/variable:
 $$
 \eta_p = \max_i \frac{|(Ax + s - b)_i|}{\max\!\bigl(1,\; (|A||x|)_i + |s_i| + |b_i|\bigr)}, \qquad
 \eta_d = \max_j \frac{|(Px + q + A^T z)_j|}{\max\!\bigl(1,\; (|P||x|)_j + |q_j| + (|A|^T |z|)_j\bigr)}
 $$
-along with `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, and `STRICT_PASS = BOTH_PASS ∧ COMPONENTWISE_1E6_PASS` (immediately rejecting Counterexample B with $\eta_p = 1.0$ at row `1`).
+along with `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6`, and `STRICT_1E6 = BOTH_1E6 ∧ COMPONENTWISE_1E6` (immediately rejecting Counterexample B with $\eta_p = 1.0$ at row `1`).
 
 ---
 
-## 2. Multi-Coordinate & Data-Scale-Hardened Farkas Verification (`v0.11.0`)
+## 2. Multi-Coordinate, Data-Scale & Cone-Splitting-Invariant Farkas Verification (`v0.12.0`)
 
-Successive adversarial red-team reviews exposed three distinct families of finite-precision Farkas attacks:
+Successive adversarial red-team reviews exposed five distinct families of finite-precision Farkas attacks:
 1. **Ray-scale attack**: Feasible LP $0x + s = 1,\, s \ge 0$, fake ray $z = -10^{-8}$ fools unnormalized checks.
 2. **1D Data-scale attack**: Feasible LP $1x + s = 10^8,\, s \in \{0\}$, fake ray $z = -10^{-8}$ gives $\delta = -b^T z = 1$ and fools unit-margin checks alone.
-3. **Multi-coordinate redundant-row / multi-block scale pollution (Counterexample A)**: Feasible LP $A = \begin{bmatrix}1 \\ 0\end{bmatrix}, b = \begin{bmatrix}10^8 \\ 0\end{bmatrix}, \mathcal{K}=\{0\}^2$ with fake ray $z = \begin{bmatrix}-10^{-8} \\ 1\end{bmatrix}$ gives $\delta = 1$, $v_D(z) = 0$, and global $\|A^T z\|_\infty / (\|A\|_{\max}\|z\|_\infty) = 10^{-8} \le 10^{-6}$ because the unrelated padding coordinate $z_2 = 1$ inflates $\|z\|_\infty$.
+3. **Multi-coordinate redundant-row scale pollution (Counterexample A)**: Feasible LP $A = \begin{bmatrix}1 \\ 0\end{bmatrix}, b = \begin{bmatrix}10^8 \\ 0\end{bmatrix}, \mathcal{K}=\{0\}^2$ with fake ray $z = \begin{bmatrix}-10^{-8} \\ 1\end{bmatrix}$ inflates $\|z\|_\infty = 1$ via padding row $z_2 = 1$.
+4. **Intra-`Nonneg`-block projected-margin destruction (Counterexample C, `v0.12.0`)**: Feasible LP $A = [0, 1, -1]^T, b = [10^9, 0, 0]^T, \mathcal{K} = \mathbb{R}_+^3$ with fake ray $z = (-10^{-9}, 1, 1)^T$ gives $\delta = 1$, $A^T z = 0$, and $d_\infty(z, \mathbb{R}_+^3) / \|z\|_\infty = 10^{-9} \le 10^{-6}$ inside the grouped `NonnegativeConeT(3)` block, yet projecting $z \mapsto z_+ = (0, 1, 1)^T$ destroys 100% of the Farkas margin ($-b^T z_+ = 0$) — and splitting `NonnegativeConeT(3)` into $3 \times \text{NonnegativeConeT}(1)$ previously changed the verdict!
+5. **$A$-weighted negative-`Nonneg` stationarity cancellation (Counterexample D, `v0.12.0`)**: Feasible LP $A = [10^9, 1]^T, b = [0, -1]^T, \mathcal{K} = \mathbb{R}_+^2$ ($x = -1$ is feasible) with fake ray $z = (-10^{-9}, 1)^T$ gives $-b^T z = 1$, $A^T z = 0$, and zero margin loss, yet projecting $z \mapsto z_+ = (0, 1)^T$ breaks stationarity ($A^T z_+ = 1 \ne 0$).
 
-In `v0.11.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all four checks simultaneously**:
+In `v0.12.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all five checks simultaneously**, guaranteeing **100% invariance to splitting `NonnegativeConeT(d)` into `d × NonnegativeConeT(1)`**:
 
 - **`PrimalInfeasible` (`PRIMAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $z$ finite, $\|z\|_\infty \ge 10^{-300}$, and $\delta = -b^T z \ge 10^{-300}$; set $\hat{z} = z / \delta$ ($b^T \hat{z} = -1$).
   2. **Unit-margin check**: $\|A^T \hat{z}\|_\infty \le \varepsilon$ **AND** $v_D(\hat{z}) \le \varepsilon$.
-  3. **Active-support global ray-relative check**: restricting to rows with $\max(|b_i|, \|A_i\|_\infty) > 0$ (dropping completely zero rows), enforce $\|A^T z\|_\infty / (\|A\|_{\max} \|z_{\text{active}}\|_\infty) \le \varepsilon$ and $v_D(z) / \|z\|_\infty \le \varepsilon$.
-  4. **Margin-bearing column-wise relative cancellation & per-cone-block check**:
-     - For every column $j$ with $c_j = (|A|^T |z|)_j > 0$ touching rows carrying $> \varepsilon \delta$ of the Farkas margin ($\sum_{i : A_{ij} \ne 0} |b_i z_i| > \varepsilon \delta$), enforce $|(A^T z)_j| / c_j \le \varepsilon$ *(immediately rejects Counterexample A with $\rho_0 = 1.0 > 10^{-6}$, while permitting $10^{-14}$ IPM dust on zero-margin inactive coordinates)*;
-     - For every cone block $k$ with $\|z_{(k)}\|_\infty > 0$ that either carries $> \varepsilon \delta$ margin or has $\|z_{(k)}\|_\infty > 10^{-10}\|z\|_\infty$, enforce $v_D(z_{(k)}) / \|z_{(k)}\|_\infty \le \varepsilon$ *(defeats multi-block cone scale masking)*.
+  3. **Active-support global ray-relative check**: restricting to rows with $\max(|b_i|, \|A_i\|_\infty) > 0$, enforce $\|A^T z\|_\infty / (\|A\|_{\max} \|z_{\text{active}}\|_\infty) \le \varepsilon$ and $v_D(z) / \|z\|_\infty \le \varepsilon$.
+  4. **Margin-bearing column-wise relative cancellation & irreducible-block check**:
+     - For every column $j$ with $c_j = (|A|^T |z|)_j > 0$ touching rows carrying $> \varepsilon \delta$ margin, enforce $|(A^T z)_j| / c_j \le \varepsilon$ *(rejects Counterexample A with $\rho_0 = 1.0$)*;
+     - For every non-`Nonneg`, non-`Zero` irreducible cone block $k$ with $\|z_{(k)}\|_\infty > 0$ carrying $> \varepsilon\delta$ margin or $\|z_{(k)}\|_\infty > 10^{-10}\|z\|_\infty$, enforce $v_D(z_{(k)}) / \|z_{(k)}\|_\infty \le \varepsilon$.
+  5. **Projected-margin preservation & exact `Nonneg`-projected stationarity (`v0.12.0`, split-cone invariant)**:
+     - Compute $\text{margin\_loss} = \sum_{i \in \text{Nonneg}} |b_i| \max(0, -z_i) + \sum_{k \notin \{\text{Zero},\text{Nonneg}\}} \|b_{(k)}\|_2 \cdot s_k \cdot v_D(z_{(k)})$ (with $s_k = \sqrt{d_k}$ for PSD, $1$ otherwise) and require **$\text{margin\_loss} / \delta \le \varepsilon$** *(rejects Counterexample C with `1.0` identically whether grouped or split)*;
+     - Form $z_{\text{proj}}$ by clamping $z_i \mapsto \max(0, z_i)$ on all `Nonneg` coordinates and enforce $\|A^T z_{\text{proj}}\|_\infty / \delta \le \varepsilon$ and margin-bearing column-wise $|(A^T z_{\text{proj}})_j| / (|A|^T |z_{\text{proj}}|)_j \le \varepsilon$ *(rejects Counterexample D with `1.0` while admitting genuine rays with $10^{-14}$ IPM dust identically whether grouped or split)*.
 
 - **`DualInfeasible` (`DUAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $(x, s)$ finite, $\|x\|_\infty \ge 10^{-300}$, and $\delta = -q^T x \ge 10^{-300}$; set $(\hat{x}, \hat{s}) = (x, s) / \delta$ ($q^T \hat{x} = -1$).
   2. **Unit-margin check**: $\|P \hat{x}\|_\infty \le \varepsilon$, $\|A \hat{x} + \hat{s}\|_\infty \le \varepsilon$, **AND** $v_P(\hat{s}) \le \varepsilon$.
   3. **Global ray-relative check**: $v_P(s) / \|s\|_\infty \le \varepsilon$, $\|P x\|_\infty / (\|P\|_{\max}\|x\|_\infty) \le \varepsilon$, and $\|Ax + s\|_\infty / \max(\|A\|_{\max}\|x\|_\infty, \|s\|_\infty) \le \varepsilon$.
-  4. **Margin-bearing row-wise relative cancellation & per-cone-block check**: symmetrically enforce $|(Px)_i| / (|P||x|)_i \le \varepsilon$ whenever $|q_i x_i| > \varepsilon \delta$, $|(Ax+s)_i| / ((|A||x|)_i + |s_i|) \le \varepsilon$ whenever $\sum_{j: A_{ij}\ne 0} |q_j x_j| > \varepsilon \delta$, and per-cone-block $v_P(s_{(k)}) / \|s_{(k)}\|_\infty \le \varepsilon$.
+  4. **Margin-bearing row-wise cancellation & irreducible-block check**: symmetrically enforce $|(Px)_i| / (|P||x|)_i \le \varepsilon$, $|(Ax+s)_i| / ((|A||x|)_i + |s_i|) \le \varepsilon$, and irreducible-block $v_P(s_{(k)}) / \|s_{(k)}\|_\infty \le \varepsilon$.
+  5. **Exact `Nonneg`-projected primal-ray feasibility (`v0.12.0`, split-cone invariant)**: forming $s_{\text{proj}}$ by clamping $s_i \mapsto \max(0, s_i)$ on all `Nonneg` coordinates, enforce $\|A x + s_{\text{proj}}\|_\infty / \delta \le \varepsilon$ and margin-bearing row-wise $|(Ax + s_{\text{proj}})_i| / ((|A||x|)_i + |s_{\text{proj},i}|) \le \varepsilon$ *(rejects intra-`Nonneg` dual-ray attacks identically whether grouped or split)*.
 
 ---
 
-## 3. Independent Boolean Predicates & Non-Contradictory Status Routing (`v0.11.0`)
+## 3. Unified Canonical Boolean Predicates & Non-Contradictory Status Routing (`v0.12.0`)
 
-### A. Bounded-Optimum Boolean Predicates (Strictly Independent)
+### A. Four Canonical Bounded-Optimum Strictness Tiers (Used Consistently Across All Docs)
 
 For bounded-optimum candidates (`valid_bounded`: all entries of $x, s, z, p^*, d^*$ finite, `status == "Solved"`, $\|x\|_\infty < 10^9$, and $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-6}$):
 
 ```text
-KKT_PASS               = valid_bounded  AND  (max_rel          <= 1e-6)
-DIMACS_1E6_PASS        = valid_bounded  AND  (dimacs_rel       <= 1e-6)   // independent of KKT_PASS
-DIMACS_1E8_PASS        = valid_bounded  AND  (dimacs_rel       <= 1e-8)   // strict industry DIMACS level
-BOTH_PASS              = KKT_PASS       AND  DIMACS_1E6_PASS
-COMPONENTWISE_1E6_PASS = valid_bounded  AND  (max(eta_p,eta_d) <= 1e-6)   // blocks cross-coordinate masking
-STRICT_PASS            = BOTH_PASS      AND  COMPONENTWISE_1E6_PASS
+KKT_1E6                = valid_bounded  AND  (max_rel          <= 1e-6)   // primary Clarabel-style KKT pass
+DIMACS_1E6             = valid_bounded  AND  (dimacs_rel       <= 1e-6)   // independent of KKT_1E6
+BOTH_1E6               = KKT_1E6        AND  DIMACS_1E6                   // simultaneous KKT + DIMACS at 1e-6
+COMPONENTWISE_1E6      = valid_bounded  AND  (max(eta_p,eta_d) <= 1e-6)   // blocks cross-coordinate masking
+STRICT_1E6             = BOTH_1E6       AND  COMPONENTWISE_1E6            // all 3 residual families <= 1e-6
+DIMACS_1E8             = valid_bounded  AND  (dimacs_rel       <= 1e-8)   // industry 1e-8 DIMACS level
+CERT_1E8               = STRICT_1E6     AND  DIMACS_1E8                   // strictest tier: STRICT_1E6 + 1e-8 DIMACS
 ```
 
-By construction, $\text{count}(\texttt{STRICT\_PASS}) \le \text{count}(\texttt{BOTH\_PASS}) \le \min(\text{count}(\texttt{KKT\_PASS}), \text{count}(\texttt{DIMACS\_1E6\_PASS}))$.
+By construction, $\text{count}(\texttt{CERT\_1E8}) \le \text{count}(\texttt{STRICT\_1E6}) \le \text{count}(\texttt{BOTH\_1E6}) \le \min(\text{count}(\texttt{KKT\_1E6}), \text{count}(\texttt{DIMACS\_1E6}))$.
 
 ### B. Exact Status Dispatch & Mutually Exclusive Verdict Priority
 
@@ -129,18 +136,21 @@ Every candidate is routed strictly in order (eliminating all ambiguity between i
 | **3** | `status ∈ {"DualInfeasible", "AlmostDualInfeasible"}` | Route to **§2 Dual Farkas Check**: `PASS` (`DualInfeasible` ∧ `max_rel ≤ 1e-6`), `REDUCED` (`≤ 1e-4`), else `FAIL` |
 | **4** | `status ∉ {"Solved", "AlmostSolved"}` | **`FAIL`** (e.g., `MaxIterations`, `InsufficientProgress`, `NumericalError`) |
 | **5** | Bounded branch: $\|x\|_\infty \ge 10^9$ | **`LARGE_SCALE_UNVERIFIED`** (exceeds raw-residual audit ceiling, e.g., SDPLIB `hinf12`) |
-| **6** | Bounded branch: `KKT_PASS == true` | **`PASS`** (with `DIMACS_1E6`, `DIMACS_1E8`, `BOTH`, `COMPONENTWISE`, `STRICT` reported alongside) |
+| **6** | Bounded branch: `KKT_1E6 == true` | **`PASS`** (with `BOTH_1E6`, `STRICT_1E6`, `CERT_1E8` reported alongside) |
 | **7** | Bounded branch: $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-4}$ ∧ ((`Solved` ∧ `max_rel ≤ 1e-4`) ∨ (`AlmostSolved` ∧ `max_rel ≤ 1e-3`)) | **`REDUCED`** |
 | **8** | All remaining bounded candidates | **`FAIL`** |
 
-Operational non-convergence labels: **`SIZE_GUARD`** (post-chordal dense PSD block `dim > 256` capability boundary — not OOM) and **`TIMEOUT`** (OS-enforced 30.0 s wall-clock cap in Suite D).
+Operational non-convergence labels:
+- **`SIZE_GUARD`**: Pre-allocation `Int64` `1.5 GiB` capability guard. In `v0.12.0`, pure PSD and PSD + Nonneg SDPs route to the matrix-free Dual-Schur backend (`0 / 78` `SIZE_GUARD` across all real-world third-party files, solving `300×300` `theta6` and `500×500` `mcp500-1`); only mixed-cone problems pairing an undecomposable `PSDTriangleConeT(dim > 256)` with `Zero`/`SOC`/`Exp`/`Power`/`GenPower` cones still invoke the explicit-Kronecker DirectLDL guard (`dim > 256` / `1.5 GiB`).
+- **`TIMEOUT`**: OS-enforced 30.0 s wall-clock cap (Suite D & Unseen 18; internal `time_limit = 30.0 s` with `35.0 s` outer kill guard, any run exceeding `30.0 s` or returning `MaxTime` is scored `TIMEOUT`).
 
 ---
 
-## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v0.11.0`)
+## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v0.12.0`)
 
-1. **196-Case Adversarial + 33-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
-   - Attacks the verifier with **196 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), **multi-coordinate redundant-row Farkas pollution (`Counterexample A`, decoy rows `1e-20`, multi-block cone scale masking, multi-variable `DualInfeasible` QP/LP pollution)**, **cross-coordinate scale masking (`Counterexample B`)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
-   - Verified result: **`0 / 196` false `PASS`** + **`33 / 33` metamorphic & invariance checks PASS** (redundant zero rows, variable permutations, positive row scaling, independent subproblem direct sum, genuine Farkas ray with `1e-14` inactive dust, and dual-direction `KKT` vs `DIMACS` separation), mirrored in [`diagnostics_test.mbt`](./diagnostics_test.mbt) with `0` false rejections across all 137 MoonBit tests and the unaltered Blind 100.
-2. **Single-Command Judge Audit CLI ([`scripts/judge_audit.py`](./scripts/judge_audit.py))**:
-   - Run `python3 scripts/judge_audit.py --file <any .mps/.qps/.dat-s/.json>` or `--verify-only <problem> <solution.json>` to audit any unseen file or tampered certificate offline and inspect `STRICT_PASS`, `DIMACS_1E8`, `worst_primal_row`, and `worst_dual_col`.
+1. **220-Case Adversarial + 36-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
+   - Attacks the verifier with **220 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), multi-coordinate redundant-row pollution (`Counterexample A`), cross-coordinate scale masking (`Counterexample B`), **intra-`Nonneg`-block projected-margin destruction (`Counterexample C`, grouped & split)**, **$A$-weighted negative-`Nonneg` stationarity cancellation (`Counterexample D`, grouped & split)**, **symmetric `DualInfeasible` intra-`Nonneg` attacks (grouped & split)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
+   - Verified result: **`0 / 220` false `PASS`** + **`36 / 36` metamorphic & invariance checks PASS** (including **`NonnegativeConeT(d)` vs `d × NonnegativeConeT(1)` split-cone invariance** on both valid Farkas rays with `1e-14` dust and adversarial attacks), mirrored in [`diagnostics_test.mbt`](./diagnostics_test.mbt) with `0` false rejections across all 141 MoonBit tests and the unaltered Blind 100.
+2. **Standalone Pure-MoonBit & External Audit CLIs**:
+   - Pure-MoonBit native CLI (zero external deps): `moon run --target native --release cmd/judge_bench -- --input <file-or-dir> --tol 1e-8 --time-limit 30 --json out.json`
+   - Zero-MoonBit external Python verifier CLI: `python3 scripts/judge_audit.py --file <any .mps/.qps/.dat-s/.json>` or `--verify-only <problem> <solution.json>`.

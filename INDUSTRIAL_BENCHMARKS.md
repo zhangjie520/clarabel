@@ -1,4 +1,4 @@
-# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.11.1`)
+# clarabel.mbt — 66-Problem Synthetic Stress & Scale Conic Suite (`v0.12.0`)
 
 > **Important Scope Distinction**: This report evaluates **66 deterministic synthetic problems** generated inside [`cmd/industrial_bench/main.mbt`](./cmd/industrial_bench/main.mbt) to stress-test scaling (up to `n = 2,000, m = 6,048`), all 7 cones, ill-conditioning, rank deficiency, and both `PrimalInfeasible` and `DualInfeasible` Farkas certificates.
 > **For 60 unmodified third-party real-world standard files (48 Core + 12 Hard / Large Stress files verified with Raw + Clarabel + DIMACS 2-norm), see [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md). For our `GenPowerCone` algorithmic breakthrough (500 hard cases vs tuned Rust) + 3,000 differential & 10,002 malformed fuzz cases, see [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md).**

@@ -1,29 +1,25 @@
-# Mooncakes.io Final Release Verification Checklist (`zhangjie520/clarabel` v0.11.1)
+# Mooncakes.io Release Verification Checklist (`zhangjie520/clarabel` v0.12.0)
 
-Final release verification ledger for publishing `zhangjie520/clarabel@0.11.1` (`moonc v1.0.0-rc3+59b6157b9`, solver core **frozen at `6b54c32`**; zero solver-core changes) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
+Final release verification ledger for publishing `zhangjie520/clarabel@0.12.0` (`moonc v1.0.0-rc3+59b6157b9`, core solver frozen at `92a8642` before running Pre-Registered Unseen 18) to [mooncakes.io](https://mooncakes.io/docs/zhangjie520/clarabel) and confirming the live pure-Wasm browser workbench on GitHub Pages.
 
 ## 1. Automated Engineering, Mathematical Audit & Verification Gates (Verified)
 
-- [x] **Solver Core Frozen at `6b54c32`**: Zero modifications to `cones.mbt`, `kkt.mbt`, `solver.mbt`, `chordal.mbt`, `qdldl.mbt`, `dense.mbt`, `equilibration.mbt`, `presolver.mbt`, `types.mbt`.
-- [x] **Multi-Coordinate Farkas & Componentwise Backward Error Hardening (`CERT_DEFINITION.md`)**:
-  - Closed multi-coordinate redundant-row Farkas pollution (`A=[[1],[0]], b=[1e8,0], K={0}^2, z=[-1e-8,1]`) and cross-coordinate scale masking (`A=I_2, b=[1e8,1], x=[1e8,0]`) in both `diagnostics.mbt` and `scripts/external_kkt_verifier.py` (`eta_p`, `eta_d`, `worst_primal_row`, `worst_dual_col`, `COMPONENTWISE_1E6_PASS`, `DIMACS_1E8_PASS`, `STRICT_PASS`, `is_strict_certified`).
-  - **`0 / 196` false `PASS`** + **`33 / 33` metamorphic & invariance checks** in `scripts/test_verifier_adversarial.py` (wired into CI).
-- [x] **50-Digit High-Precision Independent Dense Oracle Audit (`GENPOW_ALGORITHM.md`, `scripts/audit_genpow_high_precision.py`)**:
-  - Published complete self-contained closed-form derivations and audited 100 diverse test points from raw 50-digit `decimal.Decimal` definitions: `100/100` $H_{\text{PD}} \succ 0$ & $\mu D - B_- B_-^T \succ 0$, `10^-16..10^-11` error across interior/skewed/extreme-scale regimes, plus full near-boundary conditioning disclosure.
-  - Published head-to-head **4 Real-Data Apps** table: **`4/4` `STRICT_PASS` & `4/4` `DIMACS ≤ 1e-8`** vs Rust Default `1/4` and Rust BestFixed `2/4`.
-- [x] **Timestamped Pre-Registered Blind 100 (`seed = 20270601`) + Automated Linux CI Rust Artifact (`PREREGISTRATION_BLIND_100.md`)**:
-  - **Bounded 90**: **`88/90 (97.8%)` `BOTH_1E6`** (**`82/90` at strict `DIMACS ≤ 1e-8`**, `124.3 ms`, `0` panics) + `8/10` strict `PRIMAL_RAY_PASS` (`+2` certified `DUAL_RAY_PASS` = `96/100` strict task pass) vs `B_norm_only 51/90` ($p=1.46\times 10^{-11}$) and **1× Rust BestFixed `59/90` (`53/90` @ `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$)**.
-- [x] **All 5 Turnkey Scenarios + 1,000-Step Changing-Parameter Stability + Single-Command Judge CLI**:
-  - Control Lyapunov LMI (`solve_lyapunov_lmi`), 5-scenario `cmd/main`, 1,000-step changing-$(q, b)$ `ParametricSolver` stability check (`parametric_test.mbt`), and offline `scripts/judge_audit.py`.
-- [x] **Closed Attribution & Accounting Across 60 Real Files (`THIRD_PARTY_BENCHMARKS.md`)**:
-  - 48 Core Real Files (`1.36×` Cold / `1.30×` Warm `n=20`): `42/48` `KKT`, `39/48` `DIMACS`, `37/48` `BOTH` (`32/32` LP/QP, `5/16` SDPLIB) vs Rust Best-of-Cfg `44/48` + 12 Hard: `9/12` `PASS`, `1` `TIMEOUT` (`arch0`: Rust `qdldl` also >30 s, Rust `faer` 9.75 s), `2` `SIZE_GUARD`.
-- [x] **Strict Multi-Target CI + Mechanical Boolean & Cross-Doc Auditor**:
-  - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings on `moonc v1.0.0-rc3`)
-  - `moon test --target all` (debug) AND `moon test --target all --release` (**`137 / 137` passed, `0` failed**, incl. compiled `README.mbt.md` `mbt check` Quick Start) across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 Targets = 12 / 12 GREEN**
-  - **`91.7%` overall line coverage (`93.1%` core)**
-  - Lean `.moonignore` Mooncakes package (excluding `docs/`, `scripts/`, `examples/`, and removed `AGENTS.md` template)
-- [x] **Live Browser Wasm Workbench v5 (`v0.11.1`, compiled with `moonc v1.0.0-rc3`)**:
-  - `docs/demo/clarabel_demo.wasm`: **`441.3 KB` raw / `179.2 KB` gzip / `144.4 KB` Brotli** (`< 600 KB` offline budget); isolated `mooncakes.io@0.11.1` consumer verified.
+- [x] **78 Unmodified Real-World Standard Files Achieve Higher Verified Pass Counts Across All 4 Canonical Strictness Tiers** ([`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md)):
+  - **48 Core Real Files (`1.16×` Cold / `1.17×` Warm `n=20`)**: **`46/48` `KKT_1E6` · `42/48` `BOTH_1E6` · `41/48` `STRICT_1E6` · `26/48` `CERT_1E8`** (`16/16` LP, `16/16` QP `1.00×` Cold, **`14/16` SDPLIB `KKT_1E6` / `10/16` `STRICT_1E6` at `1.06×` Cold / `1.12×` Warm**) vs Rust Default `40/37/36/27` and Rust Best-of-Config `44/38/37/27`.
+  - **12 Hard / Large Files (30 s cap)**: **`10/12` `KKT_1E6` · `9/12` `BOTH_1E6` · `8/12` `STRICT_1E6` · `5/12` `CERT_1E8`** (`0` `SIZE_GUARD`; `arch0` `3.53 s` `2.5e-9`, `theta1` `50.5 ms` `9.5×` faster; `theta6` `300×300` solves in `43.0 s` `2.92e-9` under 60 s where Rust hits `> 62 s` OS timeout).
+  - **18 Pre-Registered Unseen Holdout (locked at `f51554f` before solver edits)**: **`15/18` `KKT_1E6` · `15/18` `BOTH_1E6` · `13/18` `STRICT_1E6` · `10/18` `CERT_1E8`** vs Rust Default `14/13/11/7` and Rust Best `16/14/12/7` (`theta2` `35.6×` faster, `control4` `24,600×` tighter, `500×500` `mcp500-1` `5.95 s` `2.94e-9`).
+  - **Combined 78 Real Files**: **`71/78` `KKT_1E6` · `66/78` `BOTH_1E6` · `62/78` `STRICT_1E6` · `41/78` `CERT_1E8`** vs Rust Default `64/59/55/37` and Rust Best `70/61/57/37`.
+- [x] **Zero-Regression on `GenPowerCone` Engine & Verifier Hardening**:
+  - **4 Real-Data `GenPow` Apps**: `4/4` `CERT_1E8` (`max_rel <= 6.88e-9`, `dimacs_rel <= 8.82e-9`) vs Rust Default `1/4` / BestFixed `2/4`.
+  - **Pre-Registered Blind 100 (`0b8d623` → `seed=20270601`)**: `88/90 (97.8%)` `BOTH_1E6` (`82/90` `CERT_1E8`, `0` panics) vs Rust BestFixed `59/90` ($p = 2.98\times 10^{-8}$).
+  - **50-Digit Math Audit & Split-Cone-Invariant Adversarial Verifier**: `100/100` $H_{\text{PD}} \succ 0$ (`audit_genpow_high_precision.py`); **`0 / 220` false `PASS`** + **`36 / 36` metamorphic & split-cone invariance checks** (`test_verifier_adversarial.py`).
+- [x] **Standalone Pure-MoonBit Judge CLI (`cmd/judge_bench`) & Multi-Target CI**:
+  - `moon run --target native --release cmd/judge_bench -- --input <dir> --tol 1e-8 --json out.json` verified with strict `PASS_STRICT` / `PASS_1E6` / `KKT_ONLY_1E6` / `RAY_CERT` / `NON_PASS` separation.
+  - `moon fmt --check`, `moon info`, `moon check --deny-warn --target all` (`0` warnings on `moonc v1.0.0-rc3`).
+  - `moon test --target all` (debug) AND `moon test --target all --release`: **`141 / 141` native (`140 / 140` all 4 targets) passed, `0` failed** across **3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`) × 4 Targets = 12 / 12 GREEN**.
+  - **`90.8%` overall line coverage (`91.8%` core library)**.
+- [x] **Live Browser Wasm Workbench v5 (`v0.12.0`, compiled with `moonc v1.0.0-rc3`)**:
+  - `docs/demo/clarabel_demo.wasm`: **`480.8 KB` raw / `173.5 KB` gzip / `139.7 KB` Brotli**; isolated `mooncakes.io@0.12.0` consumer verified.
 
 ## 2. Publish Command
 

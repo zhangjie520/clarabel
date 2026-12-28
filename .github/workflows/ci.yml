@@ -49,14 +49,14 @@ jobs:
 
       - name: Build and verify pure-Wasm browser demo & JS/ESM example
         run: |
-          moon build --target wasm --release cmd/wasm_demo
+          moon build --target wasm-gc --release cmd/wasm_demo
           node docs/demo/verify_wasm_demo.mjs
           node examples/js-esm/solve_qp_and_sdp.mjs
 
       - name: Verify cross-document consistency and zero private path leaks
         run: python3 scripts/check_docs_consistency.py
 
-      - name: Run 196-case adversarial & 33-case metamorphic verifier suite (Linux)
+      - name: Run 220-case adversarial & 36-case metamorphic verifier suite (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 -m pip install --quiet numpy scipy

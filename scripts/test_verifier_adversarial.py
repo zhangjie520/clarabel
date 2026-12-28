@@ -442,6 +442,89 @@ def main() -> int:
     if not rep_fi_noise["strict_pass"]:
         failures.append(f"metamorphic_valid_farkas_with_dust failed: {rep_fi_noise}")
 
+    # 11. Intra-Nonneg-block scale pollution & Nonneg cone-splitting invariance (v0.12.0 hardening)
+    # 11a. Counterexample C: Feasible LP A=[0, 1, -1]^T, b=[1e9, 0, 0]^T, K=R+^3 (x=0, s=[1e9,0,0] is feasible!).
+    #      Fake ray z=(-1e-9, 1, 1)^T has -b^T z = 1, A^T z = 0, d_inf(z, R+^3)/||z||_inf = 1e-9,
+    #      YET projecting z -> z_+ = (0, 1, 1)^T destroys 100% of the Farkas margin (-b^T z_+ = 0)!
+    A_c = sp.csc_matrix(np.array([[0.0], [1.0], [-1.0]]))
+    for b_exp in (7, 8, 9, 12):
+        b_big = 10.0 ** b_exp
+        for split_name, cones_c in (("grouped", [("nonneg", 3)]), ("split", [("nonneg", 1), ("nonneg", 1), ("nonneg", 1)])):
+            rep_c = extv.verify_external(
+                P1, q1, A_c, np.array([b_big, 0.0, 0.0]), cones_c,
+                [0.0], [0.0, 0.0, 0.0], [-1.0 / b_big, 1.0, 1.0], "PrimalInfeasible"
+            )
+            assert_verdict(f"counterexample_C_intra_nonneg_margin_{split_name}_b=1e{b_exp}", rep_c, "FAIL", is_adversarial=True)
+
+    # 11b. Counterexample D: Feasible LP A=[1e9, 1]^T, b=[0, -1]^T, K=R+^2 (x=-1, s=[1e9, 0] is feasible!).
+    #      Fake ray z=(-1e-9, 1)^T has -b^T z = 1, A^T z = 0, margin_loss = 0,
+    #      YET projecting z -> z_+ = (0, 1)^T destroys stationarity (A^T z_+ = 1 != 0)!
+    for a_exp in (7, 8, 9, 12):
+        a_big = 10.0 ** a_exp
+        A_d = sp.csc_matrix(np.array([[a_big], [1.0]]))
+        for split_name, cones_d in (("grouped", [("nonneg", 2)]), ("split", [("nonneg", 1), ("nonneg", 1)])):
+            rep_d = extv.verify_external(
+                P1, q1, A_d, np.array([0.0, -1.0]), cones_d,
+                [0.0], [0.0, 0.0], [-1.0 / a_big, 1.0], "PrimalInfeasible"
+            )
+            assert_verdict(f"counterexample_D_nonneg_proj_stationarity_{split_name}_a=1e{a_exp}", rep_d, "FAIL", is_adversarial=True)
+
+    # 11c. Symmetric DualInfeasible intra-Nonneg-block attack:
+    #      Bounded LP: min -1e9 x s.t. x + s0 = 0, s0 >= 0, s1 >= 0 (x <= 0, bounded below by 0!).
+    #      Fake ray x = [1e-9], s = (-1e-9, 1)^T has -q^T x = 1, A x + s = 0, d(s, R+^2)/||s||_inf = 1e-9,
+    #      YET projecting s -> s_+ = (0, 1)^T gives (A x + s_+)_0 = 1e-9 with rowwise rel = 1.0!
+    A_di_nn = sp.csc_matrix(np.array([[1.0], [0.0]]))
+    for q_exp in (7, 8, 9, 12):
+        q_big = 10.0 ** q_exp
+        for split_name, cones_nn in (("grouped", [("nonneg", 2)]), ("split", [("nonneg", 1), ("nonneg", 1)])):
+            rep_di_nn = extv.verify_external(
+                P1, np.array([-q_big]), A_di_nn, np.zeros(2), cones_nn,
+                [1.0 / q_big], [-1.0 / q_big, 1.0], [0.0, 0.0], "DualInfeasible"
+            )
+            assert_verdict(f"dual_farkas_intra_nonneg_{split_name}_q=1e{q_exp}", rep_di_nn, "FAIL", is_adversarial=True)
+
+    # 11d. Metamorphic Nonneg cone-splitting invariance checks on VALID rays & solutions:
+    #      Nonneg(d) vs d x Nonneg(1) MUST produce identical strict_pass=True even with 1e-14 IPM dust!
+    A_fi_valid = sp.csc_matrix(np.array([[0.0], [1.0], [-1.0]]))
+    rep_split_p1 = extv.verify_external(
+        P1, q1, A_fi_valid, np.array([-1.0, 0.0, 0.0]), [("nonneg", 3)],
+        [0.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], "PrimalInfeasible"
+    )
+    rep_split_p2 = extv.verify_external(
+        P1, q1, A_fi_valid, np.array([-1.0, 0.0, 0.0]), [("nonneg", 1), ("nonneg", 1), ("nonneg", 1)],
+        [0.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], "PrimalInfeasible"
+    )
+    total_valid_checks += 1
+    if not (rep_split_p1["strict_pass"] and rep_split_p2["strict_pass"]):
+        failures.append(f"metamorphic_split_nonneg_primal_ray failed: {rep_split_p1} vs {rep_split_p2}")
+
+    # Valid PrimalInfeasible with tiny negative IPM dust (-1e-14) on zero-b row: BOTH grouped & split PASS!
+    rep_dust_g = extv.verify_external(
+        P1, q1, sp.csc_matrix(np.array([[0.0], [0.0]])), np.array([-1.0, 0.0]), [("nonneg", 2)],
+        [0.0], [0.0, 0.0], [1.0, -1e-14], "PrimalInfeasible"
+    )
+    rep_dust_s = extv.verify_external(
+        P1, q1, sp.csc_matrix(np.array([[0.0], [0.0]])), np.array([-1.0, 0.0]), [("nonneg", 1), ("nonneg", 1)],
+        [0.0], [0.0, 0.0], [1.0, -1e-14], "PrimalInfeasible"
+    )
+    total_valid_checks += 1
+    if not (rep_dust_g["strict_pass"] and rep_dust_s["strict_pass"]):
+        failures.append(f"metamorphic_split_nonneg_dust_primal_ray failed: {rep_dust_g} vs {rep_dust_s}")
+
+    # Valid DualInfeasible with tiny negative IPM dust (-1e-14) on active Nonneg row: BOTH grouped & split PASS!
+    A_di_ok = sp.csc_matrix(np.array([[1.0, -1.0], [-1.0, 0.0]]))
+    rep_di_g = extv.verify_external(
+        P2_z, np.array([-1.0, -1.0]), A_di_ok, np.zeros(2), [("nonneg", 2)],
+        [1.0, 1.0], [-1e-14, 1.0], [0.0, 0.0], "DualInfeasible"
+    )
+    rep_di_s = extv.verify_external(
+        P2_z, np.array([-1.0, -1.0]), A_di_ok, np.zeros(2), [("nonneg", 1), ("nonneg", 1)],
+        [1.0, 1.0], [-1e-14, 1.0], [0.0, 0.0], "DualInfeasible"
+    )
+    total_valid_checks += 1
+    if not (rep_di_g["strict_pass"] and rep_di_s["strict_pass"]):
+        failures.append(f"metamorphic_split_nonneg_dust_dual_ray failed: {rep_di_g} vs {rep_di_s}")
+
     print(
         f"[ADVERSARIAL VERIFIER SUITE] adversarial_cases={total_adversarial_bad}, "
         f"false_PASS={false_pass_count}/{total_adversarial_bad}, "
