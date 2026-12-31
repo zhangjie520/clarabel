@@ -1,16 +1,16 @@
 {
   "package": "zhangjie520/clarabel",
   "version": "0.13.0",
-  "git_commit": "4a826bedb00759cad3b510d04a4703e20a06e0c4",
+  "git_commit": "bd0c102cb2a08fe678423e6c94b73326905fa2e2",
   "moon_version": "moon 0.1.20261218 (6ec65ea 2026-12-18)",
   "platform": "Darwin arm64",
-  "timestamp_utc": "2026-12-31T14:21:48.821021+00:00",
-  "total_seconds": 4.65,
+  "timestamp_utc": "2026-12-31T15:09:22.600579+00:00",
+  "total_seconds": 42.31,
   "all_passed": true,
   "checks": {
     "build_judge_bench_native_release": {
       "pass": true,
-      "ms": 70.8
+      "ms": 12471.1
     },
     "genpow_gp500_122_rust_panic_reversal": {
       "pass": true,
@@ -18,7 +18,7 @@
       "iters": 16,
       "max_rel": 3.5335743685804618e-09,
       "dimacs_rel": 3.5335379324879648e-09,
-      "ms": 1.5
+      "ms": 2.66
     },
     "mixed_cone_psd260_zero_soc_cert_1e8": {
       "pass": true,
@@ -26,21 +26,21 @@
       "iters": 17,
       "max_rel": 4.093442885929632e-09,
       "dimacs_rel": 3.355899603291098e-09,
-      "solve_ms": 2692.12,
+      "solve_ms": 2800.28,
       "time_limit_overrun": false
     },
     "farkas_projected_stationarity_tests": {
       "pass": true,
-      "ms": 734.2
+      "ms": 24621.6
     },
     "moon_prove_verified": {
       "pass": true,
       "goals_proved": 15,
-      "ms": 577.0
+      "ms": 631.7
     },
     "wasm_demo_node_e2e": {
       "pass": true,
-      "ms": 446.4
+      "ms": 370.2
     }
   }
 }
