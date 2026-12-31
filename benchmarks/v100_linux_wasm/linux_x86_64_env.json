@@ -1,0 +1,10 @@
+{
+  "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "arch": "x86_64",
+  "cpu_info": "CPU(s):                                  4\nOn-line CPU(s) list:                     0-3\nModel name:                              AMD EPYC 9V74 80-Core Processor\nThread(s) per core:                      2\nCore(s) per socket:                      2\nNUMA node0 CPU(s):                       0-3",
+  "moon_version": "moon 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moon\nmoonc v1.0.0-rc3+59b6157b9 (2026-12-22) ~/.moon/bin/moonc\nmoonrun 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moonrun",
+  "node_version": "v24.24.0",
+  "z3_version": "Z3 version 5.5.0 - 64 bit - build hashcode a73b5d76aeb833b3e5a7cc4be0d5d4a300994b6c",
+  "python_version": "3.14.4",
+  "git_commit": "4a826bedb00759cad3b510d04a4703e20a06e0c4"
+}

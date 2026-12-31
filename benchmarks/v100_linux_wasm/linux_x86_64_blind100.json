@@ -1,7 +1,7 @@
 {
   "seed": 20270601,
   "clarabel_rust_version": "0.11.1",
-  "elapsed_s": 23.06,
+  "elapsed_s": 27.03,
   "n_total": 100,
   "n_bounded": 90,
   "n_infeasible": 10,
@@ -50,8 +50,8 @@
       "reduced": 11,
       "fail_nonpanic": 29,
       "panic": 0,
-      "tot_ms": 295.68466400000005,
-      "tot_4cfg_ms": 295.68466400000005
+      "tot_ms": 351.2477579999999,
+      "tot_4cfg_ms": 351.2477579999999
     },
     "C_norm_pd": {
       "kkt": 68,
@@ -60,8 +60,8 @@
       "reduced": 6,
       "fail_nonpanic": 16,
       "panic": 0,
-      "tot_ms": 292.1035930000002,
-      "tot_4cfg_ms": 292.1035930000002
+      "tot_ms": 340.512108,
+      "tot_4cfg_ms": 340.512108
     },
     "E_full_v09": {
       "kkt": 88,
@@ -70,8 +70,8 @@
       "reduced": 1,
       "fail_nonpanic": 1,
       "panic": 0,
-      "tot_ms": 167.08649799999998,
-      "tot_4cfg_ms": 167.08649799999998
+      "tot_ms": 191.40719399999995,
+      "tot_4cfg_ms": 191.40719399999995
     },
     "Rust_Default": {
       "kkt": 55,
@@ -80,8 +80,8 @@
       "reduced": 13,
       "fail_nonpanic": 21,
       "panic": 1,
-      "tot_ms": 231.33850500028075,
-      "tot_4cfg_ms": 231.33850500028075
+      "tot_ms": 289.9846489999618,
+      "tot_4cfg_ms": 289.9846489999618
     },
     "Rust_BestFixed": {
       "kkt": 59,
@@ -90,8 +90,8 @@
       "reduced": 11,
       "fail_nonpanic": 19,
       "panic": 1,
-      "tot_ms": 206.34073899896066,
-      "tot_4cfg_ms": 206.34073899896066
+      "tot_ms": 258.70118600001035,
+      "tot_4cfg_ms": 258.70118600001035
     },
     "Rust_Oracle4": {
       "kkt": 68,
@@ -100,8 +100,8 @@
       "reduced": 13,
       "fail_nonpanic": 9,
       "panic": 0,
-      "tot_ms": 192.72259199965447,
-      "tot_4cfg_ms": 885.0174279988323
+      "tot_ms": 238.01413499999313,
+      "tot_4cfg_ms": 1109.5570769999617
     }
   },
   "infeasible_10_summary": {
@@ -241,7 +241,7 @@
       "E_full_v09": {
         "status": "InsufficientProgress",
         "iters": 98,
-        "ms": 4.77,
+        "ms": 5.631,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -257,7 +257,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 143,
-        "ms": 3.523,
+        "ms": 4.243,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -273,7 +273,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 137,
-        "ms": 3.388,
+        "ms": 4.117,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -286,7 +286,7 @@
         "dimacs_rel": 0.08219624858508574,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 13.943
+        "sum_4cfg_ms": 16.669
       }
     },
     {
@@ -299,7 +299,7 @@
       "E_full_v09": {
         "status": "AlmostSolved",
         "iters": 24,
-        "ms": 5.04,
+        "ms": 5.721,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -315,7 +315,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 26,
-        "ms": 2.592,
+        "ms": 3.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -331,7 +331,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 26,
-        "ms": 2.592,
+        "ms": 3.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -344,7 +344,7 @@
         "dimacs_rel": 2.779124437661549e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 14.749
+        "sum_4cfg_ms": 18.267
       }
     },
     {
@@ -357,7 +357,7 @@
       "E_full_v09": {
         "status": "DualInfeasible",
         "iters": 17,
-        "ms": 0.341,
+        "ms": 0.382,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -373,7 +373,7 @@
       "Rust_BestFixed": {
         "status": "DualInfeasible",
         "iters": 8,
-        "ms": 0.074,
+        "ms": 0.084,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -389,7 +389,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 7,
-        "ms": 0.081,
+        "ms": 0.083,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -402,7 +402,7 @@
         "dimacs_rel": 1.590413456866517e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.298
+        "sum_4cfg_ms": 0.332
       }
     },
     {
@@ -415,7 +415,7 @@
       "E_full_v09": {
         "status": "DualInfeasible",
         "iters": 14,
-        "ms": 0.463,
+        "ms": 0.518,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -431,7 +431,7 @@
       "Rust_BestFixed": {
         "status": "DualInfeasible",
         "iters": 9,
-        "ms": 0.128,
+        "ms": 0.136,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -447,7 +447,7 @@
       "Rust_Oracle4": {
         "status": "DualInfeasible",
         "iters": 8,
-        "ms": 0.122,
+        "ms": 0.13,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -460,7 +460,7 @@
         "dimacs_rel": 8.164898549899576e-10,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.495
+        "sum_4cfg_ms": 0.525
       }
     }
   ],
@@ -476,7 +476,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.685,
+        "ms": 0.779,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -492,7 +492,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.345,
+        "ms": 0.409,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -508,7 +508,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.296,
+        "ms": 0.347,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -524,7 +524,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.306,
+        "ms": 0.336,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -540,7 +540,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.201,
+        "ms": 0.211,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -556,7 +556,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.306,
+        "ms": 0.336,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -569,7 +569,7 @@
         "dimacs_rel": 2.758789611697593e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.938
+        "sum_4cfg_ms": 1.032
       }
     },
     {
@@ -583,7 +583,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.644,
+        "ms": 0.738,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -599,7 +599,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.379,
+        "ms": 0.455,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -615,7 +615,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.28,
+        "ms": 0.328,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -631,7 +631,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.195,
+        "ms": 0.23,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -647,7 +647,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.178,
+        "ms": 0.242,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -663,7 +663,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.178,
+        "ms": 0.242,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -676,7 +676,7 @@
         "dimacs_rel": 1.7442084927754166e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.753
+        "sum_4cfg_ms": 0.896
       }
     },
     {
@@ -690,7 +690,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.44,
+        "ms": 0.353,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -706,7 +706,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.304,
+        "ms": 0.344,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -722,7 +722,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 11,
-        "ms": 0.246,
+        "ms": 0.274,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -738,7 +738,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.155,
+        "ms": 0.161,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -754,7 +754,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.12,
+        "ms": 0.145,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -770,7 +770,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.125,
+        "ms": 0.146,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -783,7 +783,7 @@
         "dimacs_rel": 1.49245126037714e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.532
+        "sum_4cfg_ms": 0.596
       }
     },
     {
@@ -797,7 +797,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 21,
-        "ms": 0.775,
+        "ms": 0.848,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -813,7 +813,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.636,
+        "ms": 0.724,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -829,7 +829,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.525,
+        "ms": 0.601,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -845,7 +845,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.328,
+        "ms": 0.372,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -861,7 +861,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.265,
+        "ms": 0.295,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -877,7 +877,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.265,
+        "ms": 0.295,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -890,7 +890,7 @@
         "dimacs_rel": 3.1393289782908027e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.205
+        "sum_4cfg_ms": 1.416
       }
     },
     {
@@ -904,7 +904,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 11,
-        "ms": 1.475,
+        "ms": 2.105,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -920,7 +920,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.374,
+        "ms": 1.613,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -936,7 +936,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.138,
+        "ms": 1.351,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -952,7 +952,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 73,
-        "ms": 2.176,
+        "ms": 2.719,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -968,7 +968,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 86,
-        "ms": 2.473,
+        "ms": 3.14,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -984,7 +984,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 73,
-        "ms": 2.176,
+        "ms": 2.719,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -997,7 +997,7 @@
         "dimacs_rel": 3.4473216570690308e-06,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 9.406
+        "sum_4cfg_ms": 11.793
       }
     },
     {
@@ -1011,7 +1011,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 39,
-        "ms": 2.487,
+        "ms": 3.001,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1027,7 +1027,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.225,
+        "ms": 1.412,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1043,7 +1043,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 1.113,
+        "ms": 1.299,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1059,7 +1059,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 23,
-        "ms": 0.827,
+        "ms": 0.996,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1075,7 +1075,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 40,
-        "ms": 1.247,
+        "ms": 1.541,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1091,7 +1091,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 23,
-        "ms": 0.786,
+        "ms": 0.939,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1104,7 +1104,7 @@
         "dimacs_rel": 1.1349081802453988e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 3.652
+        "sum_4cfg_ms": 4.427
       }
     },
     {
@@ -1118,7 +1118,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 15,
-        "ms": 4.248,
+        "ms": 4.835,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1134,7 +1134,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 78,
-        "ms": 10.573,
+        "ms": 12.6,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1150,7 +1150,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.861,
+        "ms": 3.517,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1166,7 +1166,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 91,
-        "ms": 6.619,
+        "ms": 8.618,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1182,7 +1182,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 86,
-        "ms": 6.131,
+        "ms": 8.143,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1198,7 +1198,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 70,
-        "ms": 5.066,
+        "ms": 6.601,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1211,7 +1211,7 @@
         "dimacs_rel": 9.895605822989326e-10,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 24.485
+        "sum_4cfg_ms": 31.938
       }
     },
     {
@@ -1225,7 +1225,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 15,
-        "ms": 4.589,
+        "ms": 5.703,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1241,7 +1241,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 3.729,
+        "ms": 4.428,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1257,7 +1257,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 3.794,
+        "ms": 4.467,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1273,7 +1273,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 62,
-        "ms": 5.708,
+        "ms": 7.415,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1289,7 +1289,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 61,
-        "ms": 5.619,
+        "ms": 7.405,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1305,7 +1305,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 60,
-        "ms": 5.476,
+        "ms": 7.15,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1318,7 +1318,7 @@
         "dimacs_rel": 0.002772259582124577,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 22.471
+        "sum_4cfg_ms": 29.391
       }
     },
     {
@@ -1332,7 +1332,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 18,
-        "ms": 1.681,
+        "ms": 2.448,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1348,7 +1348,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.467,
+        "ms": 0.557,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1364,7 +1364,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.445,
+        "ms": 0.535,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1380,7 +1380,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 42,
-        "ms": 0.556,
+        "ms": 0.654,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1396,7 +1396,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.197,
+        "ms": 0.234,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1412,7 +1412,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.197,
+        "ms": 0.234,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1425,7 +1425,7 @@
         "dimacs_rel": 4.1887025754110395e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.895
+        "sum_4cfg_ms": 2.291
       }
     },
     {
@@ -1439,7 +1439,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.504,
+        "ms": 0.611,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1455,7 +1455,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.472,
+        "ms": 0.574,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1471,7 +1471,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.482,
+        "ms": 0.602,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1487,7 +1487,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.244,
+        "ms": 0.275,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1503,7 +1503,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.201,
+        "ms": 0.243,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1519,7 +1519,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.225,
+        "ms": 0.248,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1532,7 +1532,7 @@
         "dimacs_rel": 1.888871538463233e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.889
+        "sum_4cfg_ms": 1.026
       }
     },
     {
@@ -1546,7 +1546,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.366,
+        "ms": 0.455,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1562,7 +1562,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.44,
+        "ms": 0.51,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1578,7 +1578,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.372,
+        "ms": 0.455,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1594,7 +1594,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.193,
+        "ms": 0.227,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1610,7 +1610,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.201,
+        "ms": 0.22,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1626,7 +1626,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.201,
+        "ms": 0.22,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1639,7 +1639,7 @@
         "dimacs_rel": 1.3721968870283866e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.751
+        "sum_4cfg_ms": 0.852
       }
     },
     {
@@ -1653,7 +1653,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 25,
-        "ms": 0.918,
+        "ms": 1.097,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1669,7 +1669,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.625,
+        "ms": 0.673,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1685,7 +1685,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.609,
+        "ms": 0.687,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1701,7 +1701,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.362,
+        "ms": 0.429,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1717,7 +1717,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.285,
+        "ms": 0.324,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1733,7 +1733,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.362,
+        "ms": 0.429,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1746,7 +1746,7 @@
         "dimacs_rel": 2.29728578759541e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 1.482
+        "sum_4cfg_ms": 1.716
       }
     },
     {
@@ -1760,7 +1760,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 17,
-        "ms": 1.063,
+        "ms": 1.237,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1776,7 +1776,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 1.144,
+        "ms": 1.316,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1792,7 +1792,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.977,
+        "ms": 1.109,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1808,7 +1808,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.581,
+        "ms": 0.682,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1824,7 +1824,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.528,
+        "ms": 0.649,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1840,7 +1840,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.547,
+        "ms": 0.638,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1853,7 +1853,7 @@
         "dimacs_rel": 3.6367976330935745e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.22
+        "sum_4cfg_ms": 2.634
       }
     },
     {
@@ -1867,7 +1867,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 17,
-        "ms": 1.099,
+        "ms": 1.315,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1883,7 +1883,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.169,
+        "ms": 1.326,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1899,7 +1899,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.09,
+        "ms": 1.286,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1915,7 +1915,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.672,
+        "ms": 0.783,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1931,7 +1931,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.594,
+        "ms": 0.693,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1947,7 +1947,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.582,
+        "ms": 0.703,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -1960,7 +1960,7 @@
         "dimacs_rel": 3.2689836231447525e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.473
+        "sum_4cfg_ms": 2.918
       }
     },
     {
@@ -1974,7 +1974,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 10,
-        "ms": 2.822,
+        "ms": 3.234,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -1990,7 +1990,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 4.076,
+        "ms": 4.607,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2006,7 +2006,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 18,
-        "ms": 3.694,
+        "ms": 4.252,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2022,7 +2022,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 84,
-        "ms": 6.868,
+        "ms": 8.955,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2038,7 +2038,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 100,
-        "ms": 7.897,
+        "ms": 10.431,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2054,7 +2054,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 84,
-        "ms": 6.868,
+        "ms": 8.955,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2067,7 +2067,7 @@
         "dimacs_rel": 2.0884985010731077e-08,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 28.707
+        "sum_4cfg_ms": 37.457
       }
     },
     {
@@ -2081,7 +2081,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 9,
-        "ms": 2.771,
+        "ms": 3.216,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2097,7 +2097,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 3.531,
+        "ms": 4.164,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2113,7 +2113,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 3.226,
+        "ms": 3.71,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2129,7 +2129,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 33,
-        "ms": 3.109,
+        "ms": 3.918,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2145,7 +2145,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.914,
+        "ms": 2.376,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2161,7 +2161,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.914,
+        "ms": 2.376,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2174,7 +2174,7 @@
         "dimacs_rel": 2.1045401959411913e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 11.194
+        "sum_4cfg_ms": 14.084
       }
     },
     {
@@ -2188,7 +2188,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.293,
+        "ms": 0.377,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2204,7 +2204,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.331,
+        "ms": 0.411,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2220,7 +2220,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.315,
+        "ms": 0.38,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2236,7 +2236,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.176,
+        "ms": 0.197,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2252,7 +2252,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.149,
+        "ms": 0.174,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2268,7 +2268,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.149,
+        "ms": 0.174,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2281,7 +2281,7 @@
         "dimacs_rel": 5.744778412095762e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.626
+        "sum_4cfg_ms": 0.73
       }
     },
     {
@@ -2295,7 +2295,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.369,
+        "ms": 0.456,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2311,7 +2311,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.379,
+        "ms": 0.476,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2327,7 +2327,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.367,
+        "ms": 0.44,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2343,7 +2343,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.171,
+        "ms": 0.213,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2359,7 +2359,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.148,
+        "ms": 0.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2375,7 +2375,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.153,
+        "ms": 0.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2388,7 +2388,7 @@
         "dimacs_rel": 2.485994045070119e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.638
+        "sum_4cfg_ms": 0.769
       }
     },
     {
@@ -2402,7 +2402,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.646,
+        "ms": 0.805,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2418,7 +2418,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.709,
+        "ms": 0.855,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2434,7 +2434,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.675,
+        "ms": 0.826,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2450,7 +2450,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.351,
+        "ms": 0.398,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2466,7 +2466,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.312,
+        "ms": 0.365,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2482,7 +2482,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.312,
+        "ms": 0.365,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2495,7 +2495,7 @@
         "dimacs_rel": 1.4405161749653313e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.28
+        "sum_4cfg_ms": 1.491
       }
     },
     {
@@ -2509,7 +2509,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 19,
-        "ms": 1.547,
+        "ms": 2.104,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2525,7 +2525,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 50,
-        "ms": 1.674,
+        "ms": 1.969,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2541,7 +2541,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.767,
+        "ms": 0.896,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2557,7 +2557,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 30,
-        "ms": 0.537,
+        "ms": 0.627,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2573,7 +2573,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 26,
-        "ms": 0.455,
+        "ms": 0.531,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2589,7 +2589,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 30,
-        "ms": 0.537,
+        "ms": 0.627,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2602,7 +2602,7 @@
         "dimacs_rel": 1.4807749157843392e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 2.038
+        "sum_4cfg_ms": 2.409
       }
     },
     {
@@ -2616,7 +2616,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.746,
+        "ms": 0.943,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2632,7 +2632,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 129,
-        "ms": 4.458,
+        "ms": 5.741,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2648,7 +2648,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.697,
+        "ms": 0.869,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2664,7 +2664,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.348,
+        "ms": 0.427,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2680,7 +2680,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.331,
+        "ms": 0.435,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2696,7 +2696,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.331,
+        "ms": 0.435,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2709,7 +2709,7 @@
         "dimacs_rel": 5.2098819951070336e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.333
+        "sum_4cfg_ms": 1.638
       }
     },
     {
@@ -2723,7 +2723,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 12,
-        "ms": 1.179,
+        "ms": 1.483,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2739,7 +2739,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 22,
-        "ms": 1.45,
+        "ms": 1.765,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2755,7 +2755,7 @@
       "E_full_v09": {
         "status": "InsufficientProgress",
         "iters": 98,
-        "ms": 4.77,
+        "ms": 5.631,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2771,7 +2771,7 @@
       "Rust_Default": {
         "status": "PANIC",
         "iters": 0,
-        "ms": 3.264,
+        "ms": 4.097,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2787,7 +2787,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 143,
-        "ms": 3.523,
+        "ms": 4.243,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2803,7 +2803,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 137,
-        "ms": 3.388,
+        "ms": 4.117,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2816,7 +2816,7 @@
         "dimacs_rel": 0.08219624858508574,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 13.943
+        "sum_4cfg_ms": 16.669
       }
     },
     {
@@ -2830,7 +2830,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 12,
-        "ms": 1.614,
+        "ms": 1.92,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2846,7 +2846,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 82,
-        "ms": 5.843,
+        "ms": 6.992,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2862,7 +2862,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.602,
+        "ms": 1.866,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2878,7 +2878,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 120,
-        "ms": 4.967,
+        "ms": 6.4,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2894,7 +2894,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 115,
-        "ms": 4.7,
+        "ms": 6.254,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2910,7 +2910,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 120,
-        "ms": 4.967,
+        "ms": 6.4,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -2923,7 +2923,7 @@
         "dimacs_rel": 0.009950580159609021,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 19.236
+        "sum_4cfg_ms": 25.094
       }
     },
     {
@@ -2937,7 +2937,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 20,
-        "ms": 2.175,
+        "ms": 2.534,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2953,7 +2953,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 2.028,
+        "ms": 2.376,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2969,7 +2969,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 1.674,
+        "ms": 1.866,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -2985,7 +2985,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 22,
-        "ms": 1.38,
+        "ms": 1.827,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3001,7 +3001,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.167,
+        "ms": 1.439,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3017,7 +3017,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 22,
-        "ms": 1.38,
+        "ms": 1.827,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3030,7 +3030,7 @@
         "dimacs_rel": 1.682683458537003e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 5.197
+        "sum_4cfg_ms": 6.596
       }
     },
     {
@@ -3044,7 +3044,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.759,
+        "ms": 0.954,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3060,7 +3060,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 114,
-        "ms": 4.476,
+        "ms": 5.312,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3076,7 +3076,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.78,
+        "ms": 0.993,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3092,7 +3092,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.381,
+        "ms": 0.456,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3108,7 +3108,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.337,
+        "ms": 0.408,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3124,7 +3124,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.354,
+        "ms": 0.423,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3137,7 +3137,7 @@
         "dimacs_rel": 2.573251491736424e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.427
+        "sum_4cfg_ms": 1.706
       }
     },
     {
@@ -3151,7 +3151,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 11,
-        "ms": 1.232,
+        "ms": 1.609,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3167,7 +3167,7 @@
       "C_norm_pd": {
         "status": "NumericalError",
         "iters": 105,
-        "ms": 5.153,
+        "ms": 6.323,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3183,7 +3183,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.052,
+        "ms": 1.268,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3199,7 +3199,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 66,
-        "ms": 1.587,
+        "ms": 1.969,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3215,7 +3215,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 67,
-        "ms": 1.575,
+        "ms": 2.028,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3231,7 +3231,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 67,
-        "ms": 1.575,
+        "ms": 2.028,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3244,7 +3244,7 @@
         "dimacs_rel": 6.737698651904541e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 7.445
+        "sum_4cfg_ms": 9.536
       }
     },
     {
@@ -3258,7 +3258,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 15,
-        "ms": 2.046,
+        "ms": 2.749,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3274,7 +3274,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 47,
-        "ms": 2.702,
+        "ms": 3.127,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3290,7 +3290,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 1.127,
+        "ms": 1.361,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3306,7 +3306,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 59,
-        "ms": 1.859,
+        "ms": 2.378,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3322,7 +3322,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 51,
-        "ms": 1.624,
+        "ms": 2.02,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3338,7 +3338,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 59,
-        "ms": 1.859,
+        "ms": 2.378,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3351,7 +3351,7 @@
         "dimacs_rel": 0.004435550250213854,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 7.111
+        "sum_4cfg_ms": 9.069
       }
     },
     {
@@ -3365,7 +3365,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 16,
-        "ms": 3.341,
+        "ms": 4.134,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3381,7 +3381,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 83,
-        "ms": 10.533,
+        "ms": 12.351,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3397,7 +3397,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 2.807,
+        "ms": 3.293,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3413,7 +3413,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 112,
-        "ms": 8.177,
+        "ms": 10.639,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3429,7 +3429,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 112,
-        "ms": 8.005,
+        "ms": 10.674,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3445,7 +3445,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 112,
-        "ms": 8.177,
+        "ms": 10.639,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3458,7 +3458,7 @@
         "dimacs_rel": 0.011234198211982582,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 32.567
+        "sum_4cfg_ms": 42.906
       }
     },
     {
@@ -3472,7 +3472,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 20,
-        "ms": 3.127,
+        "ms": 4.66,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3488,7 +3488,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.54,
+        "ms": 0.681,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3504,7 +3504,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.503,
+        "ms": 0.61,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3520,7 +3520,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 34,
-        "ms": 0.475,
+        "ms": 0.58,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3536,7 +3536,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 69,
-        "ms": 0.853,
+        "ms": 1.055,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3552,7 +3552,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 32,
-        "ms": 0.429,
+        "ms": 0.511,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3565,7 +3565,7 @@
         "dimacs_rel": 9.5155218799844e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.207
+        "sum_4cfg_ms": 2.682
       }
     },
     {
@@ -3579,7 +3579,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 12,
-        "ms": 1.161,
+        "ms": 1.496,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3595,7 +3595,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 52,
-        "ms": 2.422,
+        "ms": 2.889,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3611,7 +3611,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.837,
+        "ms": 0.971,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3627,7 +3627,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 113,
-        "ms": 2.331,
+        "ms": 2.92,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3643,7 +3643,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 113,
-        "ms": 2.336,
+        "ms": 2.936,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3659,7 +3659,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 90,
-        "ms": 1.882,
+        "ms": 2.367,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3672,7 +3672,7 @@
         "dimacs_rel": 2.1298216453529737e-05,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 8.872
+        "sum_4cfg_ms": 11.1
       }
     },
     {
@@ -3686,7 +3686,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 10,
-        "ms": 1.263,
+        "ms": 1.536,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3702,7 +3702,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.496,
+        "ms": 1.756,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3718,7 +3718,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.412,
+        "ms": 1.636,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3734,7 +3734,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 105,
-        "ms": 3.931,
+        "ms": 5.184,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3750,7 +3750,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 101,
-        "ms": 3.898,
+        "ms": 4.845,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3766,7 +3766,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 88,
-        "ms": 4.72,
+        "ms": 4.246,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3779,7 +3779,7 @@
         "dimacs_rel": 0.0003227046794803053,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 17.058
+        "sum_4cfg_ms": 19.37
       }
     },
     {
@@ -3793,7 +3793,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 12,
-        "ms": 2.301,
+        "ms": 2.674,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3809,7 +3809,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.51,
+        "ms": 2.909,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3825,7 +3825,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.497,
+        "ms": 2.871,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3841,7 +3841,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 62,
-        "ms": 4.217,
+        "ms": 5.423,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3857,7 +3857,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 91,
-        "ms": 5.924,
+        "ms": 7.84,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3873,7 +3873,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 62,
-        "ms": 4.217,
+        "ms": 5.423,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -3886,7 +3886,7 @@
         "dimacs_rel": 1.541469390949989e-08,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 20.51
+        "sum_4cfg_ms": 26.848
       }
     },
     {
@@ -3900,7 +3900,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.273,
+        "ms": 0.354,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3916,7 +3916,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.312,
+        "ms": 0.383,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3932,7 +3932,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.318,
+        "ms": 0.398,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3948,7 +3948,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.183,
+        "ms": 0.205,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3964,7 +3964,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.14,
+        "ms": 0.165,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3980,7 +3980,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.146,
+        "ms": 0.176,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -3993,7 +3993,7 @@
         "dimacs_rel": 2.181423626825879e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.627
+        "sum_4cfg_ms": 0.731
       }
     },
     {
@@ -4007,7 +4007,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 24,
-        "ms": 2.539,
+        "ms": 3.542,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4023,7 +4023,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 57,
-        "ms": 1.961,
+        "ms": 2.327,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4039,7 +4039,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.753,
+        "ms": 0.896,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4055,7 +4055,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 42,
-        "ms": 0.83,
+        "ms": 0.999,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4071,7 +4071,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 31,
-        "ms": 0.595,
+        "ms": 0.732,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4087,7 +4087,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 31,
-        "ms": 0.595,
+        "ms": 0.732,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4100,7 +4100,7 @@
         "dimacs_rel": 7.3080681190383826e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 3.31
+        "sum_4cfg_ms": 4.019
       }
     },
     {
@@ -4114,7 +4114,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 12,
-        "ms": 1.751,
+        "ms": 2.256,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4130,7 +4130,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 87,
-        "ms": 5.474,
+        "ms": 6.343,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4146,7 +4146,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.587,
+        "ms": 1.957,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4162,7 +4162,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 101,
-        "ms": 3.792,
+        "ms": 4.945,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4178,7 +4178,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 87,
-        "ms": 3.208,
+        "ms": 4.233,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4194,7 +4194,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 61,
-        "ms": 2.292,
+        "ms": 2.944,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4207,7 +4207,7 @@
         "dimacs_rel": 1.4511188593468642e-08,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 13.006
+        "sum_4cfg_ms": 16.941
       }
     },
     {
@@ -4221,7 +4221,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 11,
-        "ms": 2.825,
+        "ms": 3.401,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4237,7 +4237,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 130,
-        "ms": 18.004,
+        "ms": 21.358,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4253,7 +4253,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 3.189,
+        "ms": 3.697,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4269,7 +4269,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 147,
-        "ms": 12.373,
+        "ms": 16.289,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4285,7 +4285,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 150,
-        "ms": 13.008,
+        "ms": 17.075,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4301,7 +4301,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 150,
-        "ms": 13.008,
+        "ms": 17.075,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4314,7 +4314,7 @@
         "dimacs_rel": 1.602348862174403e-05,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 49.867
+        "sum_4cfg_ms": 65.445
       }
     },
     {
@@ -4328,7 +4328,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.735,
+        "ms": 0.955,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4344,7 +4344,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 104,
-        "ms": 3.815,
+        "ms": 4.728,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4360,7 +4360,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.674,
+        "ms": 0.9,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4376,7 +4376,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.381,
+        "ms": 0.441,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4392,7 +4392,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.362,
+        "ms": 0.431,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4408,7 +4408,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.362,
+        "ms": 0.431,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4421,7 +4421,7 @@
         "dimacs_rel": 3.585164131224908e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.521
+        "sum_4cfg_ms": 1.691
       }
     },
     {
@@ -4435,7 +4435,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 17,
-        "ms": 1.68,
+        "ms": 2.258,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4451,7 +4451,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.858,
+        "ms": 1.025,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4467,7 +4467,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.833,
+        "ms": 0.961,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4483,7 +4483,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 55,
-        "ms": 1.038,
+        "ms": 1.282,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4499,7 +4499,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 46,
-        "ms": 0.856,
+        "ms": 1.061,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4515,7 +4515,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 46,
-        "ms": 0.856,
+        "ms": 1.061,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4528,7 +4528,7 @@
         "dimacs_rel": 3.3783780579241095e-08,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 3.934
+        "sum_4cfg_ms": 4.877
       }
     },
     {
@@ -4542,7 +4542,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 9,
-        "ms": 1.448,
+        "ms": 1.653,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4558,7 +4558,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 1.923,
+        "ms": 2.245,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4574,7 +4574,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.651,
+        "ms": 1.816,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4590,7 +4590,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 131,
-        "ms": 5.874,
+        "ms": 7.456,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4606,7 +4606,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 128,
-        "ms": 5.528,
+        "ms": 7.194,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4622,7 +4622,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 115,
-        "ms": 4.978,
+        "ms": 6.485,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4635,7 +4635,7 @@
         "dimacs_rel": 1.670040373981946e-05,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 22.046
+        "sum_4cfg_ms": 28.528
       }
     },
     {
@@ -4649,7 +4649,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 13,
-        "ms": 2.608,
+        "ms": 3.124,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4665,7 +4665,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 72,
-        "ms": 8.535,
+        "ms": 10.218,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4681,7 +4681,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.555,
+        "ms": 2.846,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4697,7 +4697,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 90,
-        "ms": 6.054,
+        "ms": 7.74,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4713,7 +4713,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 86,
-        "ms": 5.669,
+        "ms": 7.417,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4729,7 +4729,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 86,
-        "ms": 5.669,
+        "ms": 7.417,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4742,7 +4742,7 @@
         "dimacs_rel": 0.005390958537110612,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 23.547
+        "sum_4cfg_ms": 30.961
       }
     },
     {
@@ -4756,7 +4756,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 41,
-        "ms": 9.45,
+        "ms": 10.821,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4772,7 +4772,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 23,
-        "ms": 6.316,
+        "ms": 7.308,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4788,7 +4788,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 5.221,
+        "ms": 5.282,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4804,7 +4804,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 41,
-        "ms": 5.111,
+        "ms": 6.274,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4820,7 +4820,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 46,
-        "ms": 5.595,
+        "ms": 6.96,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4836,7 +4836,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 29,
-        "ms": 3.51,
+        "ms": 4.291,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4849,7 +4849,7 @@
         "dimacs_rel": 7.610600830398447e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 19.21
+        "sum_4cfg_ms": 23.765
       }
     },
     {
@@ -4863,7 +4863,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 74,
-        "ms": 4.025,
+        "ms": 4.973,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4879,7 +4879,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 22,
-        "ms": 1.609,
+        "ms": 1.767,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4895,7 +4895,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.151,
+        "ms": 1.35,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -4911,7 +4911,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 62,
-        "ms": 1.699,
+        "ms": 2.105,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4927,7 +4927,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 63,
-        "ms": 1.679,
+        "ms": 2.087,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4943,7 +4943,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 62,
-        "ms": 1.683,
+        "ms": 2.102,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4956,7 +4956,7 @@
         "dimacs_rel": 0.0003618566091651859,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 6.705
+        "sum_4cfg_ms": 8.365
       }
     },
     {
@@ -4970,7 +4970,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 64,
-        "ms": 12.065,
+        "ms": 13.906,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -4986,7 +4986,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 28,
-        "ms": 6.339,
+        "ms": 7.927,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5002,7 +5002,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 19,
-        "ms": 4.525,
+        "ms": 5.097,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5018,7 +5018,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 63,
-        "ms": 6.491,
+        "ms": 8.495,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5034,7 +5034,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 52,
-        "ms": 5.412,
+        "ms": 6.811,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5050,7 +5050,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 52,
-        "ms": 5.412,
+        "ms": 6.811,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5063,7 +5063,7 @@
         "dimacs_rel": 2.441640304161098e-05,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 24.445
+        "sum_4cfg_ms": 31.17
       }
     },
     {
@@ -5077,7 +5077,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 52,
-        "ms": 3.509,
+        "ms": 4.365,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5093,7 +5093,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 23,
-        "ms": 1.797,
+        "ms": 2.103,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5109,7 +5109,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.506,
+        "ms": 1.557,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5125,7 +5125,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 45,
-        "ms": 1.535,
+        "ms": 1.903,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5141,7 +5141,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 45,
-        "ms": 1.476,
+        "ms": 1.817,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5157,7 +5157,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 45,
-        "ms": 1.535,
+        "ms": 1.903,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5170,7 +5170,7 @@
         "dimacs_rel": 4.219823419870576e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 6.292
+        "sum_4cfg_ms": 7.767
       }
     },
     {
@@ -5184,7 +5184,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 21,
-        "ms": 5.458,
+        "ms": 6.249,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5200,7 +5200,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 5.561,
+        "ms": 6.316,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5216,7 +5216,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 4.379,
+        "ms": 4.804,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5232,7 +5232,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 21,
-        "ms": 2.886,
+        "ms": 3.401,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5248,7 +5248,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 21,
-        "ms": 2.976,
+        "ms": 3.334,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5264,7 +5264,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 21,
-        "ms": 2.976,
+        "ms": 3.334,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5277,7 +5277,7 @@
         "dimacs_rel": 3.06632753377609e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 11.503
+        "sum_4cfg_ms": 13.57
       }
     },
     {
@@ -5291,7 +5291,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 40,
-        "ms": 7.661,
+        "ms": 9.501,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5307,7 +5307,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 5.043,
+        "ms": 5.068,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5323,7 +5323,7 @@
       "E_full_v09": {
         "status": "AlmostSolved",
         "iters": 24,
-        "ms": 5.04,
+        "ms": 5.721,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5339,7 +5339,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 40,
-        "ms": 4.088,
+        "ms": 5.033,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5355,7 +5355,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 26,
-        "ms": 2.592,
+        "ms": 3.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5371,7 +5371,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 26,
-        "ms": 2.592,
+        "ms": 3.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5384,7 +5384,7 @@
         "dimacs_rel": 2.779124437661549e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 14.749
+        "sum_4cfg_ms": 18.267
       }
     },
     {
@@ -5398,7 +5398,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 72,
-        "ms": 21.14,
+        "ms": 24.699,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5414,7 +5414,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 32,
-        "ms": 10.787,
+        "ms": 12.662,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5430,7 +5430,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 6.644,
+        "ms": 7.587,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5446,7 +5446,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 69,
-        "ms": 11.606,
+        "ms": 14.22,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5462,7 +5462,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 67,
-        "ms": 11.275,
+        "ms": 13.643,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5478,7 +5478,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 70,
-        "ms": 11.283,
+        "ms": 13.506,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5491,7 +5491,7 @@
         "dimacs_rel": 2.137960488308816e-05,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 45.726
+        "sum_4cfg_ms": 55.368
       }
     },
     {
@@ -5505,7 +5505,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 39,
-        "ms": 11.74,
+        "ms": 13.631,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5521,7 +5521,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 22,
-        "ms": 7.628,
+        "ms": 8.728,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5537,7 +5537,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 5.62,
+        "ms": 6.432,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5553,7 +5553,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 44,
-        "ms": 7.14,
+        "ms": 8.464,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5569,7 +5569,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 63,
-        "ms": 10.094,
+        "ms": 12.382,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5585,7 +5585,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 44,
-        "ms": 7.14,
+        "ms": 8.464,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5598,7 +5598,7 @@
         "dimacs_rel": 5.373820956152877e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 35.47
+        "sum_4cfg_ms": 43.374
       }
     },
     {
@@ -5612,7 +5612,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 21,
-        "ms": 1.935,
+        "ms": 2.681,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5628,7 +5628,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 24,
-        "ms": 2.337,
+        "ms": 2.76,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5644,7 +5644,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.602,
+        "ms": 1.896,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5660,7 +5660,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 21,
-        "ms": 0.995,
+        "ms": 1.198,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5676,7 +5676,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 41,
-        "ms": 1.725,
+        "ms": 2.177,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5692,7 +5692,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 21,
-        "ms": 0.951,
+        "ms": 1.112,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5705,7 +5705,7 @@
         "dimacs_rel": 4.3561162017249736e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 4.619
+        "sum_4cfg_ms": 5.637
       }
     },
     {
@@ -5719,7 +5719,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 64,
-        "ms": 12.008,
+        "ms": 14.104,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5735,7 +5735,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 28,
-        "ms": 6.207,
+        "ms": 7.119,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5751,7 +5751,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 3.586,
+        "ms": 4.286,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5767,7 +5767,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 63,
-        "ms": 6.708,
+        "ms": 8.34,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5783,7 +5783,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 64,
-        "ms": 6.723,
+        "ms": 8.337,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5799,7 +5799,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 36,
-        "ms": 3.77,
+        "ms": 4.65,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5812,7 +5812,7 @@
         "dimacs_rel": 5.890506792113907e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 23.744
+        "sum_4cfg_ms": 29.592
       }
     },
     {
@@ -5826,7 +5826,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 69,
-        "ms": 6.212,
+        "ms": 7.311,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5842,7 +5842,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 19,
-        "ms": 2.381,
+        "ms": 2.718,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5858,7 +5858,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.97,
+        "ms": 2.445,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5874,7 +5874,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 33,
-        "ms": 1.89,
+        "ms": 2.337,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5890,7 +5890,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 25,
-        "ms": 1.441,
+        "ms": 1.754,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5906,7 +5906,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 25,
-        "ms": 1.441,
+        "ms": 1.754,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5919,7 +5919,7 @@
         "dimacs_rel": 4.908667728418993e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 8.303
+        "sum_4cfg_ms": 10.371
       }
     },
     {
@@ -5933,7 +5933,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 73,
-        "ms": 22.466,
+        "ms": 26.386,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5949,7 +5949,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 24,
-        "ms": 8.867,
+        "ms": 10.219,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5965,7 +5965,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 6.268,
+        "ms": 6.968,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -5981,7 +5981,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 74,
-        "ms": 12.397,
+        "ms": 14.898,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -5997,7 +5997,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 40,
-        "ms": 6.671,
+        "ms": 7.885,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6013,7 +6013,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 40,
-        "ms": 6.671,
+        "ms": 7.885,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6026,7 +6026,7 @@
         "dimacs_rel": 4.808730283298671e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 38.526
+        "sum_4cfg_ms": 46.495
       }
     },
     {
@@ -6040,7 +6040,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 20,
-        "ms": 5.652,
+        "ms": 6.073,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6056,7 +6056,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 5.475,
+        "ms": 6.225,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6072,7 +6072,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 4.182,
+        "ms": 4.756,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6088,7 +6088,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 20,
-        "ms": 2.668,
+        "ms": 3.135,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6104,7 +6104,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 20,
-        "ms": 2.645,
+        "ms": 3.105,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6120,7 +6120,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 20,
-        "ms": 2.668,
+        "ms": 3.135,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6133,7 +6133,7 @@
         "dimacs_rel": 1.880896769601551e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 10.619
+        "sum_4cfg_ms": 12.527
       }
     },
     {
@@ -6147,7 +6147,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 20,
-        "ms": 1.161,
+        "ms": 1.325,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6163,7 +6163,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.246,
+        "ms": 1.466,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6179,7 +6179,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.036,
+        "ms": 1.229,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6195,7 +6195,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.594,
+        "ms": 0.703,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6211,7 +6211,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.505,
+        "ms": 0.582,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6227,7 +6227,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.56,
+        "ms": 0.656,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6240,7 +6240,7 @@
         "dimacs_rel": 1.322011621907456e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.223
+        "sum_4cfg_ms": 2.61
       }
     },
     {
@@ -6254,7 +6254,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 24,
-        "ms": 2.677,
+        "ms": 3.084,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6270,7 +6270,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 21,
-        "ms": 2.618,
+        "ms": 2.949,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6286,7 +6286,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.055,
+        "ms": 2.28,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6302,7 +6302,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 22,
-        "ms": 1.432,
+        "ms": 1.738,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6318,7 +6318,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.192,
+        "ms": 1.48,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6334,7 +6334,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.192,
+        "ms": 1.48,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6347,7 +6347,7 @@
         "dimacs_rel": 2.640693958986999e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 5.353
+        "sum_4cfg_ms": 6.529
       }
     },
     {
@@ -6361,7 +6361,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 24,
-        "ms": 8.237,
+        "ms": 9.51,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6377,7 +6377,7 @@
       "C_norm_pd": {
         "status": "NumericalError",
         "iters": 57,
-        "ms": 17.763,
+        "ms": 20.255,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6393,7 +6393,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 5.843,
+        "ms": 6.754,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6409,7 +6409,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 24,
-        "ms": 4.362,
+        "ms": 5.07,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6425,7 +6425,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 34,
-        "ms": 5.901,
+        "ms": 6.965,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6441,7 +6441,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 24,
-        "ms": 4.362,
+        "ms": 5.07,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6454,7 +6454,7 @@
         "dimacs_rel": 2.827529630277125e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 18.901
+        "sum_4cfg_ms": 22.133
       }
     },
     {
@@ -6468,7 +6468,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 73,
-        "ms": 22.222,
+        "ms": 26.091,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6484,7 +6484,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 28,
-        "ms": 9.765,
+        "ms": 11.402,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6500,7 +6500,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 6.396,
+        "ms": 7.322,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6516,7 +6516,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 72,
-        "ms": 12.076,
+        "ms": 14.7,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6532,7 +6532,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 39,
-        "ms": 6.314,
+        "ms": 7.549,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6548,7 +6548,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 50,
-        "ms": 7.884,
+        "ms": 9.462,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6561,7 +6561,7 @@
         "dimacs_rel": 3.2322934110153947e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 38.22
+        "sum_4cfg_ms": 46.533
       }
     },
     {
@@ -6575,7 +6575,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 40,
-        "ms": 7.288,
+        "ms": 8.553,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6591,7 +6591,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 21,
-        "ms": 4.542,
+        "ms": 5.261,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6607,7 +6607,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 3.792,
+        "ms": 4.329,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6623,7 +6623,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 71,
-        "ms": 6.591,
+        "ms": 8.366,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6639,7 +6639,7 @@
       "Rust_BestFixed": {
         "status": "InsufficientProgress",
         "iters": 55,
-        "ms": 5.201,
+        "ms": 6.702,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6655,7 +6655,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 59,
-        "ms": 5.306,
+        "ms": 6.716,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6668,7 +6668,7 @@
         "dimacs_rel": 1.4874306630222519e-06,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 23.839
+        "sum_4cfg_ms": 30.036
       }
     },
     {
@@ -6682,7 +6682,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 79,
-        "ms": 16.903,
+        "ms": 19.58,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6698,7 +6698,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 37,
-        "ms": 9.286,
+        "ms": 10.673,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6714,7 +6714,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 4.763,
+        "ms": 5.474,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6730,7 +6730,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 75,
-        "ms": 8.601,
+        "ms": 10.767,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6746,7 +6746,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 46,
-        "ms": 5.558,
+        "ms": 6.528,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6762,7 +6762,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 46,
-        "ms": 5.558,
+        "ms": 6.528,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6775,7 +6775,7 @@
         "dimacs_rel": 6.383613812047514e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 31.144
+        "sum_4cfg_ms": 39.107
       }
     },
     {
@@ -6789,7 +6789,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 35,
-        "ms": 11.005,
+        "ms": 12.529,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6805,7 +6805,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 21,
-        "ms": 7.567,
+        "ms": 8.645,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6821,7 +6821,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 5.839,
+        "ms": 6.58,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6837,7 +6837,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 41,
-        "ms": 6.939,
+        "ms": 8.189,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -6853,7 +6853,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 31,
-        "ms": 5.279,
+        "ms": 6.168,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6869,7 +6869,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 31,
-        "ms": 5.279,
+        "ms": 6.168,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6882,7 +6882,7 @@
         "dimacs_rel": 4.443005467290979e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 24.845
+        "sum_4cfg_ms": 30.093
       }
     },
     {
@@ -6896,7 +6896,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.687,
+        "ms": 0.824,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6912,7 +6912,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.807,
+        "ms": 0.951,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6928,7 +6928,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.675,
+        "ms": 0.787,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6944,7 +6944,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.435,
+        "ms": 0.514,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6960,7 +6960,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.406,
+        "ms": 0.461,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6976,7 +6976,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.383,
+        "ms": 0.447,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -6989,7 +6989,7 @@
         "dimacs_rel": 3.1962015750689404e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.621
+        "sum_4cfg_ms": 1.882
       }
     },
     {
@@ -7003,7 +7003,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.588,
+        "ms": 0.663,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7019,7 +7019,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 11,
-        "ms": 0.52,
+        "ms": 0.587,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7035,7 +7035,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 10,
-        "ms": 0.484,
+        "ms": 0.538,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7051,7 +7051,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.349,
+        "ms": 0.405,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7067,7 +7067,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.31,
+        "ms": 0.361,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7083,7 +7083,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.31,
+        "ms": 0.361,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7096,7 +7096,7 @@
         "dimacs_rel": 1.3424233068592728e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.286
+        "sum_4cfg_ms": 1.489
       }
     },
     {
@@ -7110,7 +7110,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 27,
-        "ms": 3.948,
+        "ms": 5.031,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7126,7 +7126,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 45,
-        "ms": 3.402,
+        "ms": 3.961,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7142,7 +7142,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.554,
+        "ms": 1.774,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7158,7 +7158,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 26,
-        "ms": 1.38,
+        "ms": 1.818,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7174,7 +7174,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 23,
-        "ms": 1.184,
+        "ms": 1.557,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7190,7 +7190,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 26,
-        "ms": 1.308,
+        "ms": 1.739,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7203,7 +7203,7 @@
         "dimacs_rel": 8.710521564219135e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 5.176
+        "sum_4cfg_ms": 7.068
       }
     },
     {
@@ -7217,7 +7217,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 11,
-        "ms": 1.996,
+        "ms": 2.319,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7233,7 +7233,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 70,
-        "ms": 7.286,
+        "ms": 8.362,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7249,7 +7249,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 2.054,
+        "ms": 2.312,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7265,7 +7265,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 109,
-        "ms": 6.975,
+        "ms": 9.582,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7281,7 +7281,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 57,
-        "ms": 3.664,
+        "ms": 4.812,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7297,7 +7297,7 @@
       "Rust_Oracle4": {
         "status": "AlmostSolved",
         "iters": 57,
-        "ms": 3.664,
+        "ms": 4.812,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7310,7 +7310,7 @@
         "dimacs_rel": 5.147637323365419e-08,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 24.509
+        "sum_4cfg_ms": 32.543
       }
     },
     {
@@ -7324,7 +7324,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.982,
+        "ms": 1.144,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7340,7 +7340,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 36,
-        "ms": 1.794,
+        "ms": 2.216,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7356,7 +7356,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.894,
+        "ms": 1.065,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7372,7 +7372,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.582,
+        "ms": 0.681,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7388,7 +7388,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.506,
+        "ms": 0.606,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7404,7 +7404,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.506,
+        "ms": 0.606,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7417,7 +7417,7 @@
         "dimacs_rel": 2.3849200427514768e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 2.163
+        "sum_4cfg_ms": 2.607
       }
     },
     {
@@ -7431,7 +7431,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.749,
+        "ms": 0.911,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7447,7 +7447,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 19,
-        "ms": 0.876,
+        "ms": 1.019,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7463,7 +7463,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.788,
+        "ms": 0.907,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7479,7 +7479,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.466,
+        "ms": 0.54,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7495,7 +7495,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.453,
+        "ms": 0.531,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7511,7 +7511,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 18,
-        "ms": 0.453,
+        "ms": 0.531,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7524,7 +7524,7 @@
         "dimacs_rel": 4.068397637356068e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 1.783
+        "sum_4cfg_ms": 2.098
       }
     },
     {
@@ -7538,7 +7538,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.736,
+        "ms": 1.936,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7554,7 +7554,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 20,
-        "ms": 1.889,
+        "ms": 2.154,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7570,7 +7570,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.611,
+        "ms": 1.863,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7586,7 +7586,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.049,
+        "ms": 1.292,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7602,7 +7602,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.952,
+        "ms": 1.164,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7618,7 +7618,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.952,
+        "ms": 1.164,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7631,7 +7631,7 @@
         "dimacs_rel": 1.7032401316621429e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 3.998
+        "sum_4cfg_ms": 4.928
       }
     },
     {
@@ -7645,7 +7645,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.502,
+        "ms": 1.724,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7661,7 +7661,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.74,
+        "ms": 1.948,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7677,7 +7677,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 1.485,
+        "ms": 1.625,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7693,7 +7693,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.879,
+        "ms": 1.062,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7709,7 +7709,7 @@
       "Rust_BestFixed": {
         "status": "AlmostSolved",
         "iters": 29,
-        "ms": 1.434,
+        "ms": 1.808,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7725,7 +7725,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.016,
+        "ms": 1.042,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7738,7 +7738,7 @@
         "dimacs_rel": 1.456277331190761e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 4.2
+        "sum_4cfg_ms": 4.942
       }
     },
     {
@@ -7752,7 +7752,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.526,
+        "ms": 0.593,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7768,7 +7768,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.579,
+        "ms": 0.682,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7784,7 +7784,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 9,
-        "ms": 0.437,
+        "ms": 0.521,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7800,7 +7800,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.381,
+        "ms": 0.383,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7816,7 +7816,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.303,
+        "ms": 0.375,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7832,7 +7832,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.291,
+        "ms": 0.338,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7845,7 +7845,7 @@
         "dimacs_rel": 2.4771430334498072e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.279
+        "sum_4cfg_ms": 1.438
       }
     },
     {
@@ -7859,7 +7859,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 28,
-        "ms": 1.67,
+        "ms": 2.15,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7875,7 +7875,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.842,
+        "ms": 0.983,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7891,7 +7891,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.763,
+        "ms": 0.833,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7907,7 +7907,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 28,
-        "ms": 0.688,
+        "ms": 0.832,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7923,7 +7923,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 24,
-        "ms": 0.576,
+        "ms": 0.686,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7939,7 +7939,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 24,
-        "ms": 0.576,
+        "ms": 0.686,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7952,7 +7952,7 @@
         "dimacs_rel": 1.4185593967773467e-08,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 2.609
+        "sum_4cfg_ms": 3.121
       }
     },
     {
@@ -7966,7 +7966,7 @@
       "B_norm_only": {
         "status": "AlmostSolved",
         "iters": 16,
-        "ms": 4.154,
+        "ms": 5.105,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -7982,7 +7982,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.673,
+        "ms": 2.996,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -7998,7 +7998,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 2.278,
+        "ms": 2.575,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8014,7 +8014,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 27,
-        "ms": 2.306,
+        "ms": 2.818,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8030,7 +8030,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.624,
+        "ms": 1.982,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8046,7 +8046,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 27,
-        "ms": 2.259,
+        "ms": 2.813,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8059,7 +8059,7 @@
         "dimacs_rel": 6.923457106738431e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 8.558
+        "sum_4cfg_ms": 10.398
       }
     },
     {
@@ -8073,7 +8073,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 11,
-        "ms": 1.462,
+        "ms": 1.626,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8089,7 +8089,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 12,
-        "ms": 1.672,
+        "ms": 1.837,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8105,7 +8105,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 11,
-        "ms": 1.529,
+        "ms": 1.72,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8121,7 +8121,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 11,
-        "ms": 0.867,
+        "ms": 1.226,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8137,7 +8137,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.874,
+        "ms": 1.038,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8153,7 +8153,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.874,
+        "ms": 1.038,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8166,7 +8166,7 @@
         "dimacs_rel": 2.5920720593200404e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 3.392
+        "sum_4cfg_ms": 4.24
       }
     },
     {
@@ -8180,7 +8180,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.781,
+        "ms": 0.898,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8196,7 +8196,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.846,
+        "ms": 0.997,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8212,7 +8212,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.711,
+        "ms": 0.838,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8228,7 +8228,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.452,
+        "ms": 0.532,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8244,7 +8244,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.424,
+        "ms": 0.495,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8260,7 +8260,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.429,
+        "ms": 0.516,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8273,7 +8273,7 @@
         "dimacs_rel": 2.3724927834754936e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.747
+        "sum_4cfg_ms": 2.057
       }
     },
     {
@@ -8287,7 +8287,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 1.119,
+        "ms": 1.273,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8303,7 +8303,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.228,
+        "ms": 1.437,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8319,7 +8319,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 1.083,
+        "ms": 1.246,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8335,7 +8335,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.644,
+        "ms": 0.784,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8351,7 +8351,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.555,
+        "ms": 0.676,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8367,7 +8367,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.601,
+        "ms": 0.729,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8380,7 +8380,7 @@
         "dimacs_rel": 5.304165248990436e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.411
+        "sum_4cfg_ms": 2.911
       }
     },
     {
@@ -8394,7 +8394,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.724,
+        "ms": 1.9,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8410,7 +8410,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 1.959,
+        "ms": 2.134,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8426,7 +8426,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.88,
+        "ms": 2.049,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8442,7 +8442,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.028,
+        "ms": 1.258,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8458,7 +8458,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.041,
+        "ms": 1.308,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8474,7 +8474,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 1.039,
+        "ms": 1.317,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8487,7 +8487,7 @@
         "dimacs_rel": 1.3661941870361162e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 4.101
+        "sum_4cfg_ms": 5.129
       }
     },
     {
@@ -8501,7 +8501,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 10,
-        "ms": 2.559,
+        "ms": 3.113,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8517,7 +8517,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 13,
-        "ms": 2.298,
+        "ms": 2.644,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8533,7 +8533,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 2.276,
+        "ms": 2.625,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8549,7 +8549,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 58,
-        "ms": 4.095,
+        "ms": 5.415,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8565,7 +8565,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 24,
-        "ms": 1.847,
+        "ms": 2.297,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8581,7 +8581,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 24,
-        "ms": 1.847,
+        "ms": 2.297,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8594,7 +8594,7 @@
         "dimacs_rel": 4.66477413163156e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 15.295
+        "sum_4cfg_ms": 20.025
       }
     },
     {
@@ -8608,7 +8608,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 21,
-        "ms": 1.398,
+        "ms": 1.672,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8624,7 +8624,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 55,
-        "ms": 3.444,
+        "ms": 4.051,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8640,7 +8640,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.256,
+        "ms": 1.445,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8656,7 +8656,7 @@
       "Rust_Default": {
         "status": "InsufficientProgress",
         "iters": 67,
-        "ms": 2.37,
+        "ms": 3.042,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8672,7 +8672,7 @@
       "Rust_BestFixed": {
         "status": "PANIC",
         "iters": 0,
-        "ms": 2.441,
+        "ms": 3.189,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8688,7 +8688,7 @@
       "Rust_Oracle4": {
         "status": "InsufficientProgress",
         "iters": 61,
-        "ms": 2.061,
+        "ms": 2.671,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8701,7 +8701,7 @@
         "dimacs_rel": 0.0014931032303657948,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 9.204
+        "sum_4cfg_ms": 11.99
       }
     },
     {
@@ -8715,7 +8715,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 20,
-        "ms": 0.97,
+        "ms": 1.292,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8731,7 +8731,7 @@
       "C_norm_pd": {
         "status": "AlmostSolved",
         "iters": 46,
-        "ms": 1.996,
+        "ms": 2.363,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8747,7 +8747,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.026,
+        "ms": 1.048,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8763,7 +8763,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 19,
-        "ms": 0.624,
+        "ms": 0.904,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8779,7 +8779,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 19,
-        "ms": 0.503,
+        "ms": 0.667,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8795,7 +8795,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 19,
-        "ms": 0.531,
+        "ms": 0.789,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8808,7 +8808,7 @@
         "dimacs_rel": 1.0841953503303387e-09,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 2.264
+        "sum_4cfg_ms": 3.273
       }
     },
     {
@@ -8822,7 +8822,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 11,
-        "ms": 1.893,
+        "ms": 2.193,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8838,7 +8838,7 @@
       "C_norm_pd": {
         "status": "InsufficientProgress",
         "iters": 56,
-        "ms": 6.098,
+        "ms": 6.924,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8854,7 +8854,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 2.093,
+        "ms": 2.29,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8870,7 +8870,7 @@
       "Rust_Default": {
         "status": "AlmostSolved",
         "iters": 43,
-        "ms": 3.097,
+        "ms": 3.938,
         "verdict": "REDUCED",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8886,7 +8886,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.395,
+        "ms": 1.877,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8902,7 +8902,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 19,
-        "ms": 1.395,
+        "ms": 1.877,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8915,7 +8915,7 @@
         "dimacs_rel": 1.7673872148489613e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 10.364
+        "sum_4cfg_ms": 13.521
       }
     },
     {
@@ -8929,7 +8929,7 @@
       "B_norm_only": {
         "status": "InsufficientProgress",
         "iters": 47,
-        "ms": 4.161,
+        "ms": 4.741,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8945,7 +8945,7 @@
       "C_norm_pd": {
         "status": "NumericalError",
         "iters": 49,
-        "ms": 4.312,
+        "ms": 4.913,
         "verdict": "FAIL",
         "kkt_pass": false,
         "dimacs_1e6_pass": false,
@@ -8961,7 +8961,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 1.854,
+        "ms": 2.089,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8977,7 +8977,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 23,
-        "ms": 1.466,
+        "ms": 1.747,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -8993,7 +8993,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.131,
+        "ms": 1.377,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9009,7 +9009,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 18,
-        "ms": 1.131,
+        "ms": 1.377,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9022,7 +9022,7 @@
         "dimacs_rel": 1.264550317290105e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 5.309
+        "sum_4cfg_ms": 6.584
       }
     },
     {
@@ -9037,7 +9037,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.247,
+        "ms": 0.33,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9054,7 +9054,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.302,
+        "ms": 0.383,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9071,7 +9071,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.261,
+        "ms": 0.328,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9088,7 +9088,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.13,
+        "ms": 0.145,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9105,7 +9105,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.101,
+        "ms": 0.121,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9122,7 +9122,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.101,
+        "ms": 0.121,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9136,7 +9136,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 1.9463824927930263e-08,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.439
+        "sum_4cfg_ms": 0.503
       }
     },
     {
@@ -9151,7 +9151,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.293,
+        "ms": 0.346,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9168,7 +9168,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.385,
+        "ms": 0.476,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9185,7 +9185,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.35,
+        "ms": 0.448,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9202,7 +9202,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.135,
+        "ms": 0.156,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9219,7 +9219,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.112,
+        "ms": 0.13,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9236,7 +9236,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.135,
+        "ms": 0.156,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9250,7 +9250,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 1.6979062396547142e-08,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.472
+        "sum_4cfg_ms": 0.538
       }
     },
     {
@@ -9265,7 +9265,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.303,
+        "ms": 0.317,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9282,7 +9282,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.349,
+        "ms": 0.412,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9299,7 +9299,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.3,
+        "ms": 0.321,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9316,7 +9316,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.157,
+        "ms": 0.163,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9333,7 +9333,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.161,
+        "ms": 0.177,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9350,7 +9350,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.141,
+        "ms": 0.152,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9364,7 +9364,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 5.254581131520654e-09,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.602
+        "sum_4cfg_ms": 0.65
       }
     },
     {
@@ -9379,7 +9379,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.524,
+        "ms": 0.63,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9396,7 +9396,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 12,
-        "ms": 0.446,
+        "ms": 0.529,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9413,7 +9413,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.562,
+        "ms": 0.61,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9430,7 +9430,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.227,
+        "ms": 0.248,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9447,7 +9447,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.197,
+        "ms": 0.231,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9464,7 +9464,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.197,
+        "ms": 0.231,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9478,7 +9478,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 1.8324953491704934e-08,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.844
+        "sum_4cfg_ms": 0.94
       }
     },
     {
@@ -9493,7 +9493,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.665,
+        "ms": 0.791,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9510,7 +9510,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.827,
+        "ms": 0.992,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9527,7 +9527,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.708,
+        "ms": 0.809,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9544,7 +9544,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.292,
+        "ms": 0.312,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9561,7 +9561,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.291,
+        "ms": 0.346,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9578,7 +9578,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.292,
+        "ms": 0.312,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9592,7 +9592,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 8.31854983734093e-09,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 1.153
+        "sum_4cfg_ms": 1.269
       }
     },
     {
@@ -9607,7 +9607,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.324,
+        "ms": 0.411,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9624,7 +9624,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.356,
+        "ms": 0.461,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9641,7 +9641,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.357,
+        "ms": 0.471,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9658,7 +9658,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.119,
+        "ms": 0.149,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9675,7 +9675,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.11,
+        "ms": 0.146,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9692,7 +9692,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.11,
+        "ms": 0.146,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9706,7 +9706,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 1.4457282549757317e-08,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.443
+        "sum_4cfg_ms": 0.544
       }
     },
     {
@@ -9721,7 +9721,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.379,
+        "ms": 0.492,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9738,7 +9738,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 17,
-        "ms": 0.412,
+        "ms": 0.509,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9755,7 +9755,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.376,
+        "ms": 0.441,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9772,7 +9772,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.146,
+        "ms": 0.173,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9789,7 +9789,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.13,
+        "ms": 0.145,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9806,7 +9806,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.146,
+        "ms": 0.173,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9820,7 +9820,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 2.31642993705557e-08,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.555
+        "sum_4cfg_ms": 0.634
       }
     },
     {
@@ -9835,7 +9835,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.445,
+        "ms": 0.51,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9852,7 +9852,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 16,
-        "ms": 0.499,
+        "ms": 0.588,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9869,7 +9869,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.452,
+        "ms": 0.532,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9886,7 +9886,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.174,
+        "ms": 0.19,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9903,7 +9903,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.163,
+        "ms": 0.188,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9920,7 +9920,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.174,
+        "ms": 0.19,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9934,7 +9934,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 1.206625081205694e-08,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.668
+        "sum_4cfg_ms": 0.756
       }
     },
     {
@@ -9949,7 +9949,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.374,
+        "ms": 0.424,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9966,7 +9966,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.469,
+        "ms": 0.496,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -9983,7 +9983,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.46,
+        "ms": 0.523,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10000,7 +10000,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.192,
+        "ms": 0.199,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10017,7 +10017,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.182,
+        "ms": 0.197,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10034,7 +10034,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.172,
+        "ms": 0.208,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10048,7 +10048,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 4.218174620298636e-09,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.722
+        "sum_4cfg_ms": 0.794
       }
     },
     {
@@ -10063,7 +10063,7 @@
       "B_norm_only": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.489,
+        "ms": 0.569,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10080,7 +10080,7 @@
       "C_norm_pd": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.586,
+        "ms": 0.662,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10097,7 +10097,7 @@
       "E_full_v09": {
         "status": "Solved",
         "iters": 13,
-        "ms": 0.52,
+        "ms": 0.562,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10114,7 +10114,7 @@
       "Rust_Default": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.248,
+        "ms": 0.274,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10131,7 +10131,7 @@
       "Rust_BestFixed": {
         "status": "Solved",
         "iters": 15,
-        "ms": 0.267,
+        "ms": 0.278,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10148,7 +10148,7 @@
       "Rust_Oracle4": {
         "status": "Solved",
         "iters": 14,
-        "ms": 0.248,
+        "ms": 0.274,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10162,7 +10162,7 @@
         "panic": false,
         "rel_err_vs_known_opt": 7.536552768364482e-09,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 1.011
+        "sum_4cfg_ms": 1.099
       }
     },
     {
@@ -10176,7 +10176,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.135,
+        "ms": 0.172,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10192,7 +10192,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.153,
+        "ms": 0.163,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10208,7 +10208,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.172,
+        "ms": 0.203,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10224,7 +10224,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.085,
+        "ms": 0.09,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10240,7 +10240,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 9,
-        "ms": 0.074,
+        "ms": 0.064,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10256,7 +10256,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 9,
-        "ms": 0.074,
+        "ms": 0.064,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10269,7 +10269,7 @@
         "dimacs_rel": 2.5755760185497096e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.318
+        "sum_4cfg_ms": 0.322
       }
     },
     {
@@ -10283,7 +10283,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 7,
-        "ms": 0.138,
+        "ms": 0.163,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10299,7 +10299,7 @@
       "C_norm_pd": {
         "status": "DualInfeasible",
         "iters": 19,
-        "ms": 0.389,
+        "ms": 0.494,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10315,7 +10315,7 @@
       "E_full_v09": {
         "status": "DualInfeasible",
         "iters": 17,
-        "ms": 0.341,
+        "ms": 0.382,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10331,7 +10331,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 7,
-        "ms": 0.081,
+        "ms": 0.083,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10347,7 +10347,7 @@
       "Rust_BestFixed": {
         "status": "DualInfeasible",
         "iters": 8,
-        "ms": 0.074,
+        "ms": 0.084,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10363,7 +10363,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 7,
-        "ms": 0.081,
+        "ms": 0.083,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10376,7 +10376,7 @@
         "dimacs_rel": 1.590413456866517e-09,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.298
+        "sum_4cfg_ms": 0.332
       }
     },
     {
@@ -10390,7 +10390,7 @@
       "B_norm_only": {
         "status": "DualInfeasible",
         "iters": 7,
-        "ms": 0.237,
+        "ms": 0.25,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10406,7 +10406,7 @@
       "C_norm_pd": {
         "status": "DualInfeasible",
         "iters": 10,
-        "ms": 0.354,
+        "ms": 0.395,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10422,7 +10422,7 @@
       "E_full_v09": {
         "status": "DualInfeasible",
         "iters": 14,
-        "ms": 0.463,
+        "ms": 0.518,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10438,7 +10438,7 @@
       "Rust_Default": {
         "status": "DualInfeasible",
         "iters": 7,
-        "ms": 0.126,
+        "ms": 0.132,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10454,7 +10454,7 @@
       "Rust_BestFixed": {
         "status": "DualInfeasible",
         "iters": 9,
-        "ms": 0.128,
+        "ms": 0.136,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10470,7 +10470,7 @@
       "Rust_Oracle4": {
         "status": "DualInfeasible",
         "iters": 8,
-        "ms": 0.122,
+        "ms": 0.13,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10483,7 +10483,7 @@
         "dimacs_rel": 8.164898549899576e-10,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 0.495
+        "sum_4cfg_ms": 0.525
       }
     },
     {
@@ -10497,7 +10497,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.385,
+        "ms": 0.441,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10513,7 +10513,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 15,
-        "ms": 0.559,
+        "ms": 0.622,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10529,7 +10529,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.44,
+        "ms": 0.496,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10545,7 +10545,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.216,
+        "ms": 0.233,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10561,7 +10561,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 14,
-        "ms": 0.231,
+        "ms": 0.249,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10577,7 +10577,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 14,
-        "ms": 0.231,
+        "ms": 0.249,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10590,7 +10590,7 @@
         "dimacs_rel": 6.300678274227929e-08,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.855
+        "sum_4cfg_ms": 0.919
       }
     },
     {
@@ -10604,7 +10604,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.554,
+        "ms": 0.625,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10620,7 +10620,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 14,
-        "ms": 0.619,
+        "ms": 0.702,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10636,7 +10636,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.626,
+        "ms": 0.714,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10652,7 +10652,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.27,
+        "ms": 0.303,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10668,7 +10668,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.249,
+        "ms": 0.266,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10684,7 +10684,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.27,
+        "ms": 0.303,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10697,7 +10697,7 @@
         "dimacs_rel": 4.5815798843539773e-10,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 1.029
+        "sum_4cfg_ms": 1.138
       }
     },
     {
@@ -10711,7 +10711,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.139,
+        "ms": 0.166,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10727,7 +10727,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.177,
+        "ms": 0.219,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10743,7 +10743,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.182,
+        "ms": 0.221,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10759,7 +10759,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.082,
+        "ms": 0.103,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10775,7 +10775,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.072,
+        "ms": 0.08,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10791,7 +10791,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.082,
+        "ms": 0.103,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10804,7 +10804,7 @@
         "dimacs_rel": 2.5076371704706945e-07,
         "panic": false,
         "selected_cfg": "default",
-        "sum_4cfg_ms": 0.314
+        "sum_4cfg_ms": 0.35
       }
     },
     {
@@ -10818,7 +10818,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.153,
+        "ms": 0.186,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10834,7 +10834,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.208,
+        "ms": 0.226,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10850,7 +10850,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 12,
-        "ms": 0.245,
+        "ms": 0.253,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10866,7 +10866,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.087,
+        "ms": 0.101,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10882,7 +10882,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 15,
-        "ms": 0.114,
+        "ms": 0.13,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10898,7 +10898,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 15,
-        "ms": 0.114,
+        "ms": 0.13,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10911,7 +10911,7 @@
         "dimacs_rel": 1.4954897826581923e-10,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.38
+        "sum_4cfg_ms": 0.42
       }
     },
     {
@@ -10925,7 +10925,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.314,
+        "ms": 0.325,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10941,7 +10941,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.392,
+        "ms": 0.479,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10957,7 +10957,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.368,
+        "ms": 0.405,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10973,7 +10973,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 10,
-        "ms": 0.166,
+        "ms": 0.171,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -10989,7 +10989,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.168,
+        "ms": 0.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11005,7 +11005,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.168,
+        "ms": 0.182,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11018,7 +11018,7 @@
         "dimacs_rel": 1.185536064521111e-09,
         "panic": false,
         "selected_cfg": "step095_iter500",
-        "sum_4cfg_ms": 0.66
+        "sum_4cfg_ms": 0.706
       }
     },
     {
@@ -11032,7 +11032,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 16,
-        "ms": 0.536,
+        "ms": 0.614,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11048,7 +11048,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 16,
-        "ms": 0.644,
+        "ms": 0.694,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11064,7 +11064,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.494,
+        "ms": 0.558,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11080,7 +11080,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 16,
-        "ms": 0.265,
+        "ms": 0.296,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11096,7 +11096,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 16,
-        "ms": 0.252,
+        "ms": 0.273,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11112,7 +11112,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 16,
-        "ms": 0.275,
+        "ms": 0.294,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11125,7 +11125,7 @@
         "dimacs_rel": 3.733729705334285e-10,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.05
+        "sum_4cfg_ms": 1.163
       }
     },
     {
@@ -11139,7 +11139,7 @@
       "B_norm_only": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.516,
+        "ms": 0.586,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11155,7 +11155,7 @@
       "C_norm_pd": {
         "status": "PrimalInfeasible",
         "iters": 18,
-        "ms": 0.898,
+        "ms": 1.003,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11171,7 +11171,7 @@
       "E_full_v09": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.678,
+        "ms": 0.787,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11187,7 +11187,7 @@
       "Rust_Default": {
         "status": "PrimalInfeasible",
         "iters": 11,
-        "ms": 0.263,
+        "ms": 0.306,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11203,7 +11203,7 @@
       "Rust_BestFixed": {
         "status": "PrimalInfeasible",
         "iters": 9,
-        "ms": 0.222,
+        "ms": 0.237,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11219,7 +11219,7 @@
       "Rust_Oracle4": {
         "status": "PrimalInfeasible",
         "iters": 13,
-        "ms": 0.27,
+        "ms": 0.294,
         "verdict": "PASS",
         "kkt_pass": true,
         "dimacs_1e6_pass": true,
@@ -11232,7 +11232,7 @@
         "dimacs_rel": 4.094087399850996e-11,
         "panic": false,
         "selected_cfg": "reg1e7_iter500",
-        "sum_4cfg_ms": 1.006
+        "sum_4cfg_ms": 1.121
       }
     }
   ]

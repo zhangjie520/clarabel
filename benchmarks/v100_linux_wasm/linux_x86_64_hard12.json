@@ -14,9 +14,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 94,
-      "setup_ms": 53.81,
-      "solve_ms": 5849.6,
-      "ms": 5903.4,
+      "setup_ms": 48.2,
+      "solve_ms": 6039.77,
+      "ms": 6087.97,
       "time_limit_overrun": false,
       "obj": 301.71946124543535,
       "true_obj": 301.71946124543535,
@@ -61,9 +61,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 90,
-      "setup_ms": 33.31,
-      "solve_ms": 3745.46,
-      "ms": 3778.77,
+      "setup_ms": 32.45,
+      "solve_ms": 4100.27,
+      "ms": 4132.72,
       "obj": 301.720332144115,
       "true_obj": 301.720332144115,
       "ext": {
@@ -115,9 +115,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 23,
-      "setup_ms": 7.3,
-      "solve_ms": 44.55,
-      "ms": 51.85,
+      "setup_ms": 6.54,
+      "solve_ms": 41.48,
+      "ms": 48.02,
       "time_limit_overrun": false,
       "obj": 54901.254569191224,
       "true_obj": 54901.254569191224,
@@ -162,9 +162,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 23,
-      "setup_ms": 3.47,
-      "solve_ms": 26.52,
-      "ms": 29.99,
+      "setup_ms": 3.39,
+      "solve_ms": 24.82,
+      "ms": 28.2,
       "obj": 54901.254569194134,
       "true_obj": 54901.254569194134,
       "ext": {
@@ -216,9 +216,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 16,
-      "setup_ms": 12.87,
-      "solve_ms": 54.13,
-      "ms": 67.0,
+      "setup_ms": 12.79,
+      "solve_ms": 60.18,
+      "ms": 72.97,
       "time_limit_overrun": false,
       "obj": 1909055.2067308428,
       "true_obj": 1909055.2067308428,
@@ -263,9 +263,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 16,
-      "setup_ms": 8.35,
-      "solve_ms": 33.1,
-      "ms": 41.46,
+      "setup_ms": 8.37,
+      "solve_ms": 31.54,
+      "ms": 39.91,
       "obj": 1909055.2067308403,
       "true_obj": 1909055.2067308403,
       "ext": {
@@ -317,9 +317,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 0,
-      "setup_ms": 20.45,
-      "solve_ms": 10.41,
-      "ms": 30.86,
+      "setup_ms": 25.53,
+      "solve_ms": 10.38,
+      "ms": 35.91,
       "time_limit_overrun": false,
       "obj": 1677511.7528967487,
       "true_obj": 1687411.7528967487,
@@ -364,9 +364,9 @@
       "nnzP": 19800,
       "status": "Solved",
       "iters": 0,
-      "setup_ms": 22.1,
-      "solve_ms": 9.58,
-      "ms": 31.68,
+      "setup_ms": 22.79,
+      "solve_ms": 9.07,
+      "ms": 31.86,
       "obj": 1677511.7528967485,
       "true_obj": 1687411.7528967485,
       "ext": {
@@ -418,9 +418,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 10,
-      "setup_ms": 6.72,
-      "solve_ms": 63.68,
-      "ms": 70.39,
+      "setup_ms": 8.09,
+      "solve_ms": 64.82,
+      "ms": 72.91,
       "time_limit_overrun": false,
       "obj": 1087511.571325218,
       "true_obj": 1087511.571325218,
@@ -465,9 +465,9 @@
       "nnzP": 3984,
       "status": "Solved",
       "iters": 10,
-      "setup_ms": 3.74,
-      "solve_ms": 111.85,
-      "ms": 115.59,
+      "setup_ms": 3.71,
+      "solve_ms": 127.05,
+      "ms": 130.77,
       "obj": 1087511.5713252204,
       "true_obj": 1087511.5713252204,
       "ext": {
@@ -519,9 +519,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 21,
-      "setup_ms": 6.68,
-      "solve_ms": 19.51,
-      "ms": 26.19,
+      "setup_ms": 4.51,
+      "solve_ms": 15.12,
+      "ms": 19.62,
       "time_limit_overrun": false,
       "obj": 7456631464.88543,
       "true_obj": 7456631464.88543,
@@ -566,9 +566,9 @@
       "nnzP": 582,
       "status": "Solved",
       "iters": 21,
-      "setup_ms": 2.63,
-      "solve_ms": 8.81,
-      "ms": 11.43,
+      "setup_ms": 2.52,
+      "solve_ms": 9.17,
+      "ms": 11.7,
       "obj": 7456631464.88543,
       "true_obj": 7456631464.88543,
       "ext": {
@@ -620,9 +620,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 12,
-      "setup_ms": 0.53,
-      "solve_ms": 53.98,
-      "ms": 54.52,
+      "setup_ms": 0.55,
+      "solve_ms": 44.13,
+      "ms": 44.68,
       "time_limit_overrun": false,
       "obj": 23.00000006105961,
       "true_obj": 23.00000006105961,
@@ -667,9 +667,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 12,
-      "setup_ms": 56.67,
-      "solve_ms": 801.57,
-      "ms": 858.23,
+      "setup_ms": 49.36,
+      "solve_ms": 725.08,
+      "ms": 774.44,
       "obj": 23.000000065579815,
       "true_obj": 23.000000065579815,
       "ext": {
@@ -713,9 +713,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 12,
-      "setup_ms": 57.44,
-      "solve_ms": 809.05,
-      "ms": 866.49,
+      "setup_ms": 50.73,
+      "solve_ms": 745.11,
+      "ms": 795.84,
       "obj": 23.000000065579815,
       "true_obj": 23.000000065579815,
       "ext": {
@@ -767,9 +767,9 @@
     "mbt": {
       "status": "AlmostSolved",
       "iters": 6,
-      "setup_ms": 158.29,
-      "solve_ms": 29822.06,
-      "ms": 29980.35,
+      "setup_ms": 104.45,
+      "solve_ms": 29820.44,
+      "ms": 29924.89,
       "time_limit_overrun": false,
       "obj": 63.48652219065897,
       "true_obj": 63.48652219065897,
@@ -809,13 +809,13 @@
     "rust": {
       "cfg": "default",
       "status": "ERROR",
-      "ms": 445.45,
+      "ms": 632.03,
       "err": "memory allocation of 16308180000 bytes failed\n"
     },
     "rust_no_chordal": {
       "cfg": "no_chordal",
       "status": "ERROR",
-      "ms": 438.1,
+      "ms": 466.79,
       "err": "memory allocation of 16308180000 bytes failed\n"
     }
   },
@@ -834,9 +834,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 28,
-      "setup_ms": 10.44,
-      "solve_ms": 2596.21,
-      "ms": 2606.65,
+      "setup_ms": 8.77,
+      "solve_ms": 2563.15,
+      "ms": 2571.92,
       "time_limit_overrun": false,
       "obj": 0.5665172735160318,
       "true_obj": 0.5665172735160318,
@@ -881,9 +881,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 22,
-      "setup_ms": 374.63,
-      "solve_ms": 6835.99,
-      "ms": 7210.62,
+      "setup_ms": 359.76,
+      "solve_ms": 6992.78,
+      "ms": 7352.54,
       "obj": 0.5665172817861167,
       "true_obj": 0.5665172817861167,
       "ext": {
@@ -922,7 +922,7 @@
     "rust_no_chordal": {
       "cfg": "no_chordal",
       "status": "ERROR",
-      "ms": 20746.92,
+      "ms": 20274.08,
       "err": "memory allocation of 1632689832 bytes failed\n"
     }
   },
@@ -941,9 +941,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 13,
-      "setup_ms": 59.15,
-      "solve_ms": 298.18,
-      "ms": 357.32,
+      "setup_ms": 53.26,
+      "solve_ms": 302.32,
+      "ms": 355.58,
       "time_limit_overrun": false,
       "obj": 317.264340215583,
       "true_obj": 317.264340215583,
@@ -988,9 +988,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 12,
-      "setup_ms": 25.11,
-      "solve_ms": 222.64,
-      "ms": 247.76,
+      "setup_ms": 25.58,
+      "solve_ms": 240.29,
+      "ms": 265.87,
       "obj": 317.2643396551817,
       "true_obj": 317.2643396551817,
       "ext": {
@@ -1029,7 +1029,7 @@
     "rust_no_chordal": {
       "cfg": "no_chordal",
       "status": "ERROR",
-      "ms": 356.1,
+      "ms": 377.06,
       "err": "memory allocation of 7875125000 bytes failed\n"
     }
   },
@@ -1048,9 +1048,9 @@
     "mbt": {
       "status": "Solved",
       "iters": 16,
-      "setup_ms": 450.03,
-      "solve_ms": 6632.47,
-      "ms": 7082.5,
+      "setup_ms": 422.94,
+      "solve_ms": 7534.91,
+      "ms": 7957.84,
       "time_limit_overrun": false,
       "obj": 629.164778276595,
       "true_obj": 629.164778276595,
@@ -1095,9 +1095,9 @@
       "nnzP": 0,
       "status": "Solved",
       "iters": 16,
-      "setup_ms": 278.52,
-      "solve_ms": 3592.71,
-      "ms": 3871.23,
+      "setup_ms": 284.17,
+      "solve_ms": 3910.95,
+      "ms": 4195.12,
       "obj": 629.1647805350891,
       "true_obj": 629.1647805350891,
       "ext": {
@@ -1136,7 +1136,7 @@
     "rust_no_chordal": {
       "cfg": "no_chordal",
       "status": "ERROR",
-      "ms": 442.91,
+      "ms": 527.18,
       "err": "memory allocation of 821249280000 bytes failed\n"
     }
   },
@@ -1155,9 +1155,9 @@
     "mbt": {
       "status": "MaxTime",
       "iters": 2,
-      "setup_ms": 201.72,
-      "solve_ms": 29824.96,
-      "ms": 30026.67,
+      "setup_ms": 178.24,
+      "solve_ms": 29822.21,
+      "ms": 30000.45,
       "time_limit_overrun": false,
       "obj": 3155.8750821076374,
       "true_obj": 3155.8750821076374,
@@ -1175,13 +1175,13 @@
     "rust": {
       "cfg": "default",
       "status": "ERROR",
-      "ms": 769.97,
+      "ms": 798.02,
       "err": "memory allocation of 32304752928 bytes failed\n"
     },
     "rust_no_chordal": {
       "cfg": "no_chordal",
       "status": "ERROR",
-      "ms": 485.14,
+      "ms": 500.78,
       "err": "memory allocation of 2004002000000 bytes failed\n"
     }
   }

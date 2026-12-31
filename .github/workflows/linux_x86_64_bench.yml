@@ -1,9 +1,6 @@
 name: Linux x86_64 & Wasm-GC Reproducible Benchmark Suite
 
 on:
-  push:
-    branches:
-      - feat/v100-champion
   workflow_dispatch:
 
 concurrency:
@@ -77,6 +74,7 @@ jobs:
       - name: Run Mixed-Cone Large Dual-Schur PSD(300..512) + Zero/SOC CERT_1E8 Audit
         run: |
           python3 scripts/run_mixed_cone_psd_bench.py \
+            --timeout 45 \
             --out benchmarks/v100_linux_wasm/linux_x86_64_mixed_cone_psd512.json
 
       - name: Upload Core48 + Wasm-GC + Mixed-Cone JSON artifacts

@@ -1,0 +1,443 @@
+{
+  "suite": "wasm_gc_vs_wasm_linear_vs_native_vs_rust_12",
+  "platform": "Linux x86_64",
+  "node_version": "v24.24.0",
+  "binaries": {
+    "wasm_gc": {
+      "raw_bytes": 604742,
+      "raw_kb": 590.57,
+      "gzip_bytes": 213835,
+      "gzip_kb": 208.82,
+      "brotli_bytes": 166831,
+      "brotli_kb": 162.92,
+      "cold_load_med_ms": 3.478,
+      "cold_load_p95_ms": 49.153,
+      "peak_linear_mem_mb": 0,
+      "peak_v8_heap_mb": 12.92,
+      "node_rss_mb": 95.9
+    },
+    "wasm_linear": {
+      "raw_bytes": 625339,
+      "raw_kb": 610.68,
+      "gzip_bytes": 244136,
+      "gzip_kb": 238.41,
+      "brotli_bytes": 191193,
+      "brotli_kb": 186.71,
+      "cold_load_med_ms": 1.827,
+      "cold_load_p95_ms": 5.231,
+      "peak_linear_mem_mb": 0,
+      "peak_v8_heap_mb": 5.87,
+      "node_rss_mb": 77.7
+    }
+  },
+  "rows": [
+    {
+      "id": "qp_canonical",
+      "family": "QP",
+      "wasm_gc": {
+        "id": "qp_canonical",
+        "family": "QP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 8,
+        "certified": true,
+        "med_ms": 0.34,
+        "p95_ms": 0.397,
+        "min_ms": 0.245
+      },
+      "wasm_linear": {
+        "id": "qp_canonical",
+        "family": "QP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 8,
+        "certified": true,
+        "med_ms": 0.632,
+        "p95_ms": 1.133,
+        "min_ms": 0.4
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 8,
+        "med_ms": 0.062,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 8,
+        "med_ms": 0.037
+      }
+    },
+    {
+      "id": "lp_standard",
+      "family": "LP",
+      "wasm_gc": {
+        "id": "lp_standard",
+        "family": "LP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 5,
+        "certified": true,
+        "med_ms": 0.219,
+        "p95_ms": 0.333,
+        "min_ms": 0.212
+      },
+      "wasm_linear": {
+        "id": "lp_standard",
+        "family": "LP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 5,
+        "certified": true,
+        "med_ms": 0.305,
+        "p95_ms": 0.445,
+        "min_ms": 0.277
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 5,
+        "med_ms": 0.061,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 5,
+        "med_ms": 0.033
+      }
+    },
+    {
+      "id": "socp_d20",
+      "family": "SOCP",
+      "wasm_gc": {
+        "id": "socp_d20",
+        "family": "SOCP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 5,
+        "certified": true,
+        "med_ms": 0.505,
+        "p95_ms": 0.608,
+        "min_ms": 0.483
+      },
+      "wasm_linear": {
+        "id": "socp_d20",
+        "family": "SOCP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 5,
+        "certified": true,
+        "med_ms": 0.573,
+        "p95_ms": 0.951,
+        "min_ms": 0.532
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 5,
+        "med_ms": 0.139,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 5,
+        "med_ms": 0.085
+      }
+    },
+    {
+      "id": "exp_entropy_6",
+      "family": "ExpCone",
+      "wasm_gc": {
+        "id": "exp_entropy_6",
+        "family": "ExpCone",
+        "ok": true,
+        "status": "Solved",
+        "iters": 6,
+        "certified": true,
+        "med_ms": 0.722,
+        "p95_ms": 0.881,
+        "min_ms": 0.698
+      },
+      "wasm_linear": {
+        "id": "exp_entropy_6",
+        "family": "ExpCone",
+        "ok": true,
+        "status": "Solved",
+        "iters": 6,
+        "certified": true,
+        "med_ms": 0.556,
+        "p95_ms": 0.796,
+        "min_ms": 0.485
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 6,
+        "med_ms": 0.174,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 6,
+        "med_ms": 0.061
+      }
+    },
+    {
+      "id": "pow_cone_06",
+      "family": "PowerCone",
+      "wasm_gc": {
+        "id": "pow_cone_06",
+        "family": "PowerCone",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 0.381,
+        "p95_ms": 11.201,
+        "min_ms": 0.221
+      },
+      "wasm_linear": {
+        "id": "pow_cone_06",
+        "family": "PowerCone",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 0.38,
+        "p95_ms": 0.559,
+        "min_ms": 0.348
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 11,
+        "med_ms": 0.117,
+        "verdict": "PASS_1E6"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 11,
+        "med_ms": 0.044
+      }
+    },
+    {
+      "id": "genpow_rust_panic_gp122",
+      "family": "GenPow (Rust PANIC)",
+      "wasm_gc": {
+        "id": "genpow_rust_panic_gp122",
+        "family": "GenPow (Rust PANIC)",
+        "ok": true,
+        "status": "Solved",
+        "iters": 16,
+        "certified": true,
+        "med_ms": 2.251,
+        "p95_ms": 3.683,
+        "min_ms": 2.07
+      },
+      "wasm_linear": {
+        "id": "genpow_rust_panic_gp122",
+        "family": "GenPow (Rust PANIC)",
+        "ok": true,
+        "status": "Solved",
+        "iters": 16,
+        "certified": true,
+        "med_ms": 3.057,
+        "p95_ms": 4.178,
+        "min_ms": 2.958
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 16,
+        "med_ms": 1.228,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "PANIC",
+        "med_ms": null,
+        "error": "environment variable to display a backtrace\nTraceback (most recent call last):\n  File \"<string>\", line 22, in <module>\n    sol = s.solve()\npyo3_runtime.PanicException: assertion failed: \u03b6 > T::zero()"
+      }
+    },
+    {
+      "id": "sdp_maxcut_10x10",
+      "family": "Dense SDP",
+      "wasm_gc": {
+        "id": "sdp_maxcut_10x10",
+        "family": "Dense SDP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 8,
+        "certified": true,
+        "med_ms": 1.745,
+        "p95_ms": 2.561,
+        "min_ms": 1.5
+      },
+      "wasm_linear": {
+        "id": "sdp_maxcut_10x10",
+        "family": "Dense SDP",
+        "ok": true,
+        "status": "Solved",
+        "iters": 8,
+        "certified": true,
+        "med_ms": 1.682,
+        "p95_ms": 2.796,
+        "min_ms": 1.324
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 8,
+        "med_ms": 0.869,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 8,
+        "med_ms": 0.417
+      }
+    },
+    {
+      "id": "mixed_all_7_cones",
+      "family": "All 7 Cones",
+      "wasm_gc": {
+        "id": "mixed_all_7_cones",
+        "family": "All 7 Cones",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 0.485,
+        "p95_ms": 0.874,
+        "min_ms": 0.45
+      },
+      "wasm_linear": {
+        "id": "mixed_all_7_cones",
+        "family": "All 7 Cones",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 0.843,
+        "p95_ms": 0.907,
+        "min_ms": 0.83
+      },
+      "native_mbt": {
+        "status": "Solved",
+        "iters": 11,
+        "med_ms": 0.443,
+        "verdict": "PASS_STRICT"
+      },
+      "rust_clarabel": {
+        "status": "Solved",
+        "iters": 16,
+        "med_ms": 0.227
+      }
+    },
+    {
+      "id": "portfolio_socp_frontier",
+      "family": "SOCP+Frontier",
+      "wasm_gc": {
+        "id": "portfolio_socp_frontier",
+        "family": "SOCP+Frontier",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 1.736,
+        "p95_ms": 2.357,
+        "min_ms": 1.596
+      },
+      "wasm_linear": {
+        "id": "portfolio_socp_frontier",
+        "family": "SOCP+Frontier",
+        "ok": true,
+        "status": "Solved",
+        "iters": 11,
+        "certified": true,
+        "med_ms": 3.039,
+        "p95_ms": 3.339,
+        "min_ms": 2.991
+      },
+      "native_mbt": null,
+      "rust_clarabel": null
+    },
+    {
+      "id": "drone_mpc_horizon15",
+      "family": "MPC QP (89x243)",
+      "wasm_gc": {
+        "id": "drone_mpc_horizon15",
+        "family": "MPC QP (89x243)",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 0.979,
+        "p95_ms": 0.992,
+        "min_ms": 0.974
+      },
+      "wasm_linear": {
+        "id": "drone_mpc_horizon15",
+        "family": "MPC QP (89x243)",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 1.113,
+        "p95_ms": 1.16,
+        "min_ms": 1.1
+      },
+      "native_mbt": null,
+      "rust_clarabel": null
+    },
+    {
+      "id": "sdp_chordal_chain_50",
+      "family": "Chordal SDP 50x50",
+      "wasm_gc": {
+        "id": "sdp_chordal_chain_50",
+        "family": "Chordal SDP 50x50",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 4.964,
+        "p95_ms": 8.092,
+        "min_ms": 4.685
+      },
+      "wasm_linear": {
+        "id": "sdp_chordal_chain_50",
+        "family": "Chordal SDP 50x50",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 7.045,
+        "p95_ms": 7.847,
+        "min_ms": 6.592
+      },
+      "native_mbt": null,
+      "rust_clarabel": null
+    },
+    {
+      "id": "sdp_chordal_chain_100",
+      "family": "Chordal SDP 100x100",
+      "wasm_gc": {
+        "id": "sdp_chordal_chain_100",
+        "family": "Chordal SDP 100x100",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 9.54,
+        "p95_ms": 10.581,
+        "min_ms": 9.145
+      },
+      "wasm_linear": {
+        "id": "sdp_chordal_chain_100",
+        "family": "Chordal SDP 100x100",
+        "ok": true,
+        "status": "Solved",
+        "iters": 9,
+        "certified": true,
+        "med_ms": 12.88,
+        "p95_ms": 13.324,
+        "min_ms": 12.672
+      },
+      "native_mbt": null,
+      "rust_clarabel": null
+    }
+  ]
+}
