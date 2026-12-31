@@ -38,12 +38,12 @@ jobs:
       - name: Strict 0-warning check across all 4 targets
         run: moon check --deny-warn --target all
 
-      - name: Formal verification via moon prove verified (Linux Z3 4.13.4 SMT)
+      - name: Formal verification via moon prove verified (Linux Z3 5.5.0 SMT)
         if: matrix.os == 'ubuntu-latest'
         run: |
-          curl -sSL https://github.com/Z3Prover/z3/releases/download/z3-4.13.4/z3-4.13.4-x64-glibc-2.35.zip -o /tmp/z3.zip
+          curl -sSL https://github.com/Z3Prover/z3/releases/download/z3-5.5.0/z3-5.5.0-x64-glibc-2.43.zip -o /tmp/z3.zip
           unzip -q /tmp/z3.zip -d /tmp/z3_ext
-          sudo mv /tmp/z3_ext/z3-4.13.4-x64-glibc-2.35/bin/z3 /usr/local/bin/z3
+          sudo mv /tmp/z3_ext/z3-5.5.0-x64-glibc-2.43/bin/z3 /usr/local/bin/z3
           sudo chmod +x /usr/local/bin/z3
           moon prove verified
 
