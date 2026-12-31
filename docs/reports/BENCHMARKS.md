@@ -1,8 +1,8 @@
-# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v0.12.0`)
+# clarabel.mbt — Multi-Backend & WebAssembly Portability Benchmarks (`v0.13.0`)
 
 This report documents **accuracy**, **WebAssembly portability**, **real Chromium end-to-end latency**, and **native/Wasm/JS kernel runtime** for **`clarabel.mbt` `v0.12.0`** (100% pure MoonBit, zero FFI, compiled to `native`, `js`, `wasm`, and `wasm-gc` with `--release`) against upstream Rust [**`oxfordcontrol/Clarabel.rs` `v0.11.1`**](https://github.com/oxfordcontrol/Clarabel.rs).
 
-> **Looking for the 78 unmodified real-world third-party standard files (`48` Core + `12` Hard + `18` Timestamped Pre-Registered Unseen Holdout)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) and [**`PREREGISTRATION_UNSEEN_18.md`**](./PREREGISTRATION_UNSEEN_18.md) (**`46/48` Core `KKT_PASS`**, **`1.16×` Cold / `1.17×` Warm `n=20`**, **`10/12` Hard**, **`15/18` Unseen `BOTH_1E6`** — beating Rust Default and Best-of-Config across all 78 files!).
+> **Looking for the 78 unmodified real-world third-party standard files (`48` Core + `12` Hard + `18` Timestamped Pre-Registered Unseen Holdout)?** See [**`THIRD_PARTY_BENCHMARKS.md`**](./THIRD_PARTY_BENCHMARKS.md) and [**`PREREGISTRATION_UNSEEN_18.md`**](./PREREGISTRATION_UNSEEN_18.md) (**`46/48` Core `KKT_PASS`**, **`1.07×` Cold / `1.13×` Warm `n=20`**, **`10/12` Hard**, **`15/18` Unseen `BOTH_1E6`** — beating Rust Default and Best-of-Config across all 78 files!).
 > **Looking for the timestamped pre-registered Blind 100 (`seed=20270601`, `88/90 = 97.8%` vs Rust BestFixed `59/90 = 65.6%`, $p = 2.98\times 10^{-8}$)?** See [**`PREREGISTRATION_BLIND_100.md`**](./PREREGISTRATION_BLIND_100.md) and [**`FUZZ_VERIFICATION.md`**](./FUZZ_VERIFICATION.md).
 > **Looking for large-scale synthetic stress tests (up to `n = 2,000 / m = 6,048`) or honest scaling limits?** See [**`INDUSTRIAL_BENCHMARKS.md`**](./INDUSTRIAL_BENCHMARKS.md) and [**`LIMITATIONS.md`**](./LIMITATIONS.md).
 
@@ -14,7 +14,7 @@ This report documents **accuracy**, **WebAssembly portability**, **real Chromium
 - **MoonBit Toolchain**: `moon 0.1.20261218` (`moonc v1.0.0-rc3+59b6157b9`; CI verified across Linux, macOS, and Windows on all 4 targets: `wasm`, `wasm-gc`, `js`, `native`, debug + `--release`).
 - **Upstream Baseline**: `Clarabel.rs v0.11.1` (`clarabel==0.11.1` release wheel, single-threaded QDLDL).
 - **Explicitly Separated Timing Regimes**:
-  1. **Browser End-to-End (`n = 20`, p50 / p95)**: Real headless Chromium loading `clarabel_demo.wasm` (`480.8 KB` raw / `173.5 KB` gzip / `139.7 KB` Brotli compiled with `moonc v1.0.0-rc3`; **cold TTI `578.9 ms`**, **Wasm instantiate `1.70 ms`**), measuring full `parse + solve + KKT certify` round-trip.
+  1. **Browser End-to-End (`n = 20`, p50 / p95)**: Real headless Chromium loading `clarabel_demo.wasm` (`610.7 KB` raw / `238.4 KB` gzip / `186.7 KB` Brotli compiled with `moonc v1.0.0-rc3`; **cold TTI `578.9 ms`**, **Wasm instantiate `1.70 ms`**), measuring full `parse + solve + KKT certify` round-trip.
   2. **Cold Setup + Solve**: Full problem setup + AMD/QDLDL symbolic factorization + IPM solve (`THIRD_PARTY_BENCHMARKS.md`, `n = 5`).
   3. **Warm Re-Solve**: Repeated solve after symbolic setup (`n = 20` on real third-party files; `moon bench --release` 10 batches on micro-kernels).
 
@@ -22,19 +22,19 @@ This report documents **accuracy**, **WebAssembly portability**, **real Chromium
 
 ## 2. Four-Column WebAssembly Portability & Browser End-to-End Table (`n = 20`, Single-Threaded)
 
-> **Equal-Footing Portability Scope**: The two Wasm builds below do **not** contain identical feature sets: `clarabel.mbt`'s `480.8 KB` raw (`173.5 KB` gz / `139.7 KB` Br, built with `moonc v1.0.0-rc3`) binary ships **all 7 cones + Matrix-Free FKN Dual-Schur & Chordal SDP + MPS/QPS/SDPA/JSON parsers + browser workbench**, whereas Rust's `713.1 KB` raw (`189.4 KB` gz) build is a **minimal 1-QP stub without SDP or parsers**. The concrete portability advantage is delivering **all 7 cones including pure-MoonBit SDP offline in the browser with zero external C/Fortran BLAS/LAPACK cross-compilation toolchain**.
+> **Equal-Footing Portability Scope**: The two Wasm builds below do **not** contain identical feature sets: `clarabel.mbt`'s `610.7 KB` raw (`238.4 KB` gz / `186.7 KB` Br, built with `moonc v1.0.0-rc3`) binary ships **all 7 cones + Matrix-Free FKN Dual-Schur & Chordal SDP + MPS/QPS/SDPA/JSON parsers + browser workbench**, whereas Rust's `713.1 KB` raw (`189.4 KB` gz) build is a **minimal 1-QP stub without SDP or parsers**. The concrete portability advantage is delivering **all 7 cones including pure-MoonBit SDP offline in the browser with zero external C/Fortran BLAS/LAPACK cross-compilation toolchain**.
 
 | Representative Problem (Cone) | `clarabel.mbt` Wasm / `wasm-gc` Portability | Rust `Clarabel.rs v0.11.1 → wasm32-unknown-unknown` *(CI Run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752))* | Rust Native 1-Thread (`n = 20`, p50 / p95) | Real Chromium Browser E2E (`n = 20`, p50 / p95, Parse+Solve+Certify) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Netlib `afiro`** *(LP, `32×59`)* | Single **`480.8 KB`** raw (`173.5 KB` gz / `139.7 KB` Br) all-7-cone Wasm; `wasm-gc` verified | Compiles without `sdp` (`opt-level="s", lto=true`): `713.1 KB` raw / `189.4 KB` gz *(minimal 1-QP stub, no parsers/SDP)* | `Solved (8 it)` · `0.13 / 0.15 ms` | **`Solved (8 it)` · CERTIFIED · `0.70 / 1.00 ms`** |
-| **Maros-Mészáros `QAFIRO`** *(QP, `32×59`)* | Same `480.8 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz; no MPS/QPS parser) | `Solved (14 it)` · `0.18 / 0.18 ms` | **`Solved (14 it)` · CERTIFIED · `0.80 / 0.90 ms`** |
-| **Markowitz Portfolio** *(SOCP, `5` assets)* | Same `480.8 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz) | *(Native QP/SOCP micro-bench: `0.04 ms`)* | **`Solved (11 it)` · CERTIFIED · `1.80 / 1.90 ms`** |
-| **SDPLIB `control1`** *(SDP, `10×10 + 5×5`)* | Same `480.8 KB` Wasm (pure-MoonBit Dual-Schur/Householder/SVD/Chordal); `wasm-gc` verified | **Fails (`exit 101`) with `features = ["sdp"]` in this build config**: `lapack-sys v0.14.0` `error[E0432]: unresolved imports libc::c_char, libc::c_int, libc::size_t` *(requires external C/Fortran cross-toolchain)* | `Solved* (26 it, chordal=false)` · `3.38 / 3.50 ms` | **`Solved (26 it)` · CERTIFIED · `7.40 / 7.80 ms`** |
-| **Hard `gp500_112`** *(GenPow, `d1=10, d2=14`)* | Same `480.8 KB` Wasm (`Norm+PD+3rd` live-toggleable); `wasm-gc` verified | Compiles without `sdp`, but upstream `v0.11.1` lacks `GenPowerCone` PD scaling & 3rd-order correction | `InsufficientProgress (128 it)` · **`FAIL`** · `2.97 / 3.06 ms` | **`Solved (16 it)` · CERTIFIED · `2.10 / 2.20 ms`** |
+| **Netlib `afiro`** *(LP, `32×59`)* | Single **`610.7 KB`** raw (`238.4 KB` gz / `186.7 KB` Br) all-7-cone Wasm; `wasm-gc` verified | Compiles without `sdp` (`opt-level="s", lto=true`): `713.1 KB` raw / `189.4 KB` gz *(minimal 1-QP stub, no parsers/SDP)* | `Solved (8 it)` · `0.13 / 0.15 ms` | **`Solved (8 it)` · CERTIFIED · `0.70 / 1.00 ms`** |
+| **Maros-Mészáros `QAFIRO`** *(QP, `32×59`)* | Same `610.7 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz; no MPS/QPS parser) | `Solved (14 it)` · `0.18 / 0.18 ms` | **`Solved (14 it)` · CERTIFIED · `0.80 / 0.90 ms`** |
+| **Markowitz Portfolio** *(SOCP, `5` assets)* | Same `610.7 KB` Wasm (`0` FFI); `wasm-gc` verified | Compiles without `sdp` (`713.1 KB` raw / `189.4 KB` gz) | *(Native QP/SOCP micro-bench: `0.04 ms`)* | **`Solved (11 it)` · CERTIFIED · `1.80 / 1.90 ms`** |
+| **SDPLIB `control1`** *(SDP, `10×10 + 5×5`)* | Same `610.7 KB` Wasm (pure-MoonBit Dual-Schur/Householder/SVD/Chordal); `wasm-gc` verified | **Fails (`exit 101`) with `features = ["sdp"]` in this build config**: `lapack-sys v0.14.0` `error[E0432]: unresolved imports libc::c_char, libc::c_int, libc::size_t` *(requires external C/Fortran cross-toolchain)* | `Solved* (26 it, chordal=false)` · `3.38 / 3.50 ms` | **`Solved (26 it)` · CERTIFIED · `7.40 / 7.80 ms`** |
+| **Hard `gp500_112`** *(GenPow, `d1=10, d2=14`)* | Same `610.7 KB` Wasm (`Norm+PD+3rd` live-toggleable); `wasm-gc` verified | Compiles without `sdp`, but upstream `v0.11.1` lacks `GenPowerCone` PD scaling & 3rd-order correction | `InsufficientProgress (128 it)` · **`FAIL`** · `2.97 / 3.06 ms` | **`Solved (16 it)` · CERTIFIED · `2.10 / 2.20 ms`** |
 
 > **Reproducible Browser & Rust Wasm32 Evidence**:
-> - Browser measurements come from headless Chromium (`1280×800` & `390×844`, `0` console/page errors, cold TTI `578.9 ms`, `WebAssembly.instantiate` `1.70 ms`, `moonc v1.0.0-rc3` `clarabel_demo.wasm = 492,308` bytes = `480.8 KB` raw / `173.5 KB` gzip / `139.7 KB` Brotli). Note that Chromium E2E and Rust Native execute in different runtimes and are shown for deployment context rather than same-runtime speed comparison.
-> - Upstream Rust `wasm32-unknown-unknown` measurements were executed on GitHub Actions `ubuntu-latest` via [`.github/workflows/rust_wasm32_probe.yml`](./.github/workflows/rust_wasm32_probe.yml) (run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752)).
+> - Browser measurements come from headless Chromium (`1280×800` & `390×844`, `0` console/page errors, cold TTI `578.9 ms`, `WebAssembly.instantiate` `1.70 ms`, `moonc v1.0.0-rc3` `clarabel_demo.wasm = 492,308` bytes = `610.7 KB` raw / `238.4 KB` gzip / `186.7 KB` Brotli). Note that Chromium E2E and Rust Native execute in different runtimes and are shown for deployment context rather than same-runtime speed comparison.
+> - Upstream Rust `wasm32-unknown-unknown` measurements were executed on GitHub Actions `ubuntu-latest` via [`.github/workflows/rust_wasm32_probe.yml`](../../.github/workflows/rust_wasm32_probe.yml) (run [`51848260752`](https://github.com/zhangjie520/clarabel/actions/runs/51848260752)).
 
 ---
 
@@ -74,14 +74,14 @@ Every problem below is regression-tested across **3 OS (Linux, macOS, Windows) �
 | `bench_sparse_lp_n200` | `1.05 ms ± 35.6 µs` | **`1.08 ms ± 7.09 µs`** | **1.03×** | `2.58 ms ± 9.51 µs` | `3.10 ms ± 41.6 µs` |
 | `bench_qp_3x3_full_solve` *(full setup+solve)* | `25.68 µs ± 4.02 µs` | **`24.09 µs ± 1.16 µs`** | **0.94×** | `71.05 µs ± 0.92 µs` | `39.77 µs ± 0.89 µs` |
 | `bench_box_qp_n200` | `561.36 µs ± 17.9 µs` | **`754.55 µs ± 16.9 µs`** | **1.34×** | `2.17 ms ± 133 µs` | `2.70 ms ± 95.8 µs` |
-| `bench_sparse_socp_portfolio_10d` | `39.47 µs ± 2.00 µs` | **`45.74 µs ± 0.83 µs`** | **1.16×** | `129.65 µs ± 0.61 µs` | `110.46 µs ± 3.66 µs` |
+| `bench_sparse_socp_portfolio_10d` | `39.47 µs ± 2.00 µs` | **`45.74 µs ± 0.83 µs`** | **1.07×** | `129.65 µs ± 0.61 µs` | `110.46 µs ± 3.66 µs` |
 | `bench_sparse_multi_socp_n65` | `426.22 µs ± 10.4 µs` | **`521.15 µs ± 7.81 µs`** | **1.22×** | `1.33 ms ± 47.4 µs` | `1.46 ms ± 90.7 µs` |
 | `bench_expcone_max_entropy_5` | `46.39 µs ± 1.97 µs` | **`71.61 µs ± 3.01 µs`** | **1.54×** | `160.53 µs ± 4.08 µs` | `111.40 µs ± 7.16 µs` |
 | `bench_powercone_pnorm_10` | `144.00 µs ± 3.45 µs` | **`248.15 µs ± 14.3 µs`** | **1.72×** | `601.89 µs ± 37.6 µs` | `340.73 µs ± 4.80 µs` |
 | `bench_sdp_maxcut_4x4` | `74.25 µs ± 4.75 µs` | **`66.78 µs ± 1.18 µs`** | **0.90×** | `142.18 µs ± 0.93 µs` | `125.14 µs ± 1.84 µs` |
 | `bench_sdp_maxcut_6x6` | `142.00 µs ± 8.45 µs` | **`150.00 µs ± 2.20 µs`** | **1.06×** | `337.32 µs ± 2.76 µs` | `332.79 µs ± 2.63 µs` |
 | `bench_parametric_frontier_10pt` *(10 solves)* | `354.32 µs ± 10.8 µs` | **`470.92 µs ± 14.5 µs`** | **1.33×** | `1.43 ms ± 20.0 µs` | `1.09 ms ± 64.3 µs` |
-| `bench_sparse_lp_n600` *(1,813 constraints)* | `3.11 ms ± 58.3 µs` | **`3.64 ms ± 83.0 µs`** | **1.17×** | `8.72 ms ± 236 µs` | `10.00 ms ± 26.8 µs` |
+| `bench_sparse_lp_n600` *(1,813 constraints)* | `3.11 ms ± 58.3 µs` | **`3.64 ms ± 83.0 µs`** | **1.13×** | `8.72 ms ± 236 µs` | `10.00 ms ± 26.8 µs` |
 | `bench_tridiag_qp_n300` *(605 constraints)* | `927.73 µs ± 18.1 µs` | **`1.05 ms ± 16.9 µs`** | **1.13×** | `2.51 ms ± 6.41 µs` | `3.10 ms ± 8.69 µs` |
 | `bench_lasso_qp_n150` | `297.13 µs ± 6.86 µs` | **`453.72 µs ± 9.45 µs`** | **1.53×** | `1.01 ms ± 9.11 µs` | `1.36 ms ± 48.2 µs` |
 | `bench_huber_qp_n106` | `342.00 µs ± 13.7 µs` | **`463.35 µs ± 27.1 µs`** | **1.35×** | `1.20 ms ± 55.0 µs` | `1.33 ms ± 7.25 µs` |

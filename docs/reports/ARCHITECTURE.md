@@ -1,4 +1,4 @@
-# Architecture & Engineering Design (`clarabel.mbt v0.12.0`)
+# Architecture & Engineering Design (`clarabel.mbt v0.13.0`)
 
 `clarabel.mbt` is a **100% pure-MoonBit, zero-FFI** interior-point solver for convex conic quadratic programs across all 7 Clarabel cones (`Zero`, `Nonnegative`, `SecondOrder`, `Exponential`, `Power`, `GenPower`, and `PSDTriangle` with automatic **Chordal DirectLDL** or **Matrix-Free FKN Dual-Schur** routing). One single MoonBit codebase compiles without conditional native glue to **`wasm`**, **`wasm-gc`**, **`js`**, and **`native`** across Linux, macOS, and Windows.
 

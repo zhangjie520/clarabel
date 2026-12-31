@@ -1,6 +1,6 @@
-# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v0.12.0`)
+# Independent KKT, DIMACS, Componentwise & Numerical Farkas Certificate Specification (`v0.13.0`)
 
-All real-world third-party (`48` Core + `12` Hard + `18` Pre-Registered Unseen), `GenPowerCone`, and Pre-Registered Blind 100 certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](./diagnostics.mbt) (`verify_solution`) and accessible via [`cmd/judge_bench`](./cmd/judge_bench) and [`scripts/judge_audit.py`](./scripts/judge_audit.py).
+All real-world third-party (`48` Core + `12` Hard + `18` Pre-Registered Unseen), `GenPowerCone`, and Pre-Registered Blind 100 certifications in [`THIRD_PARTY_BENCHMARKS.md`](./THIRD_PARTY_BENCHMARKS.md), [`PREREGISTRATION_UNSEEN_18.md`](./PREREGISTRATION_UNSEEN_18.md), [`FUZZ_VERIFICATION.md`](./FUZZ_VERIFICATION.md), and [`PREREGISTRATION_BLIND_100.md`](./PREREGISTRATION_BLIND_100.md) are audited by an **independently runnable Python/NumPy/SciPy verifier** ([`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py)) that imports **zero MoonBit code** and **zero `clarabel` solver code**, mirrored in [`diagnostics.mbt`](../../diagnostics.mbt) (`verify_solution`) and accessible via [`cmd/judge_bench`](../../cmd/judge_bench) and [`scripts/judge_audit.py`](../../scripts/judge_audit.py).
 
 > **Scope of Certification**: Every predicate below is a **finite-precision IEEE-754 `f64` numerical verification check (`NUMERICALLY_VERIFIED`)** under explicit tolerances ($\varepsilon = 10^{-6}$ primary, plus $10^{-8}$ strict `CERT_1E8`), **not** an unconditional exact-arithmetic formal proof.
 
@@ -16,7 +16,7 @@ Given raw unscaled problem data $(P, q, A, b, \mathcal{K})$ (with $P = P^T \succ
 | :--- | :--- | :--- | :--- |
 | **`ZeroConeT(d)`** | $\|s_j\|_\infty$ | $0$ (if finite) | Coordinate $\ell_\infty$ distance |
 | **`NonnegativeConeT(d)`** | $\max(0, -\min_i s_{j,i})$ | $\max(0, -\min_i z_{j,i})$ | Coordinate $\ell_\infty$ distance |
-| **`SecondOrderConeT(d)`** | $\max(0, \|s_{j,1:}\|_2 - s_{j,0})$ | $\max(0, \|z_{j,1:}\|_2 - z_{j,0})$ | Defining inequality residual ($\sqrt{2} \times$ Euclidean distance) |
+| **`SecondOrderConeT(d)`** | $\max(0, \|s_{j,1:}\|_2 - s_{j,0})$ | $\max(0, \|z_{j,1:}\|_2 - z_{j,0})$ | Defining inequality residual (equals $\sqrt{2} \times$ Euclidean distance when $\|u\|_2 > |t|$; equals Euclidean distance when $t < -\|u\|_2$) |
 | **`PSDTriangleConeT(d)`** | $\max(0, -\lambda_{\min}(\operatorname{mat}(s_j)))$ | $\max(0, -\lambda_{\min}(\operatorname{mat}(z_j)))$ | **Matrix spectral-norm (operator-norm) distance** to $\mathbb{S}_+^d$ via `numpy.linalg.eigvalsh` |
 | **`ExponentialConeT`** | $\min(v_{\text{bnd}}, v_x, v_z)$ against $y e^{x/y} \le z$ | $\min(v_{\text{bnd}}, v_v, v_w)$ against $-u e^{v/u - 1} \le w$ | Algebraic defining-inequality residual (exact closure boundary) |
 | **`PowerConeT(α)`** | $\max(0, -x, -y, |z| - x^\alpha y^{1-\alpha})$ | $\max(0, -u, -v, |w| - (u/\alpha)^\alpha (v/(1-\alpha))^{1-\alpha})$ | Algebraic defining-inequality residual |
@@ -85,7 +85,7 @@ Successive adversarial red-team reviews exposed five distinct families of finite
 4. **Intra-`Nonneg`-block projected-margin destruction (Counterexample C, `v0.12.0`)**: Feasible LP $A = [0, 1, -1]^T, b = [10^9, 0, 0]^T, \mathcal{K} = \mathbb{R}_+^3$ with fake ray $z = (-10^{-9}, 1, 1)^T$ gives $\delta = 1$, $A^T z = 0$, and $d_\infty(z, \mathbb{R}_+^3) / \|z\|_\infty = 10^{-9} \le 10^{-6}$ inside the grouped `NonnegativeConeT(3)` block, yet projecting $z \mapsto z_+ = (0, 1, 1)^T$ destroys 100% of the Farkas margin ($-b^T z_+ = 0$) — and splitting `NonnegativeConeT(3)` into $3 \times \text{NonnegativeConeT}(1)$ previously changed the verdict!
 5. **$A$-weighted negative-`Nonneg` stationarity cancellation (Counterexample D, `v0.12.0`)**: Feasible LP $A = [10^9, 1]^T, b = [0, -1]^T, \mathcal{K} = \mathbb{R}_+^2$ ($x = -1$ is feasible) with fake ray $z = (-10^{-9}, 1)^T$ gives $-b^T z = 1$, $A^T z = 0$, and zero margin loss, yet projecting $z \mapsto z_+ = (0, 1)^T$ breaks stationarity ($A^T z_+ = 1 \ne 0$).
 
-In `v0.12.0`, **both** [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](./diagnostics.mbt) enforce **all five checks simultaneously**, guaranteeing **100% invariance to splitting `NonnegativeConeT(d)` into `d × NonnegativeConeT(1)`**:
+In `v0.12.0`, **both** [`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py) and [`diagnostics.mbt`](../../diagnostics.mbt) enforce **all five checks simultaneously**, guaranteeing **100% invariance to splitting `NonnegativeConeT(d)` into `d × NonnegativeConeT(1)`**:
 
 - **`PrimalInfeasible` (`PRIMAL_RAY_PASS`, `NUMERICALLY_VERIFIED`)**:
   1. Require $z$ finite, $\|z\|_\infty \ge 10^{-300}$, and $\delta = -b^T z \ge 10^{-300}$; set $\hat{z} = z / \delta$ ($b^T \hat{z} = -1$).
@@ -136,7 +136,7 @@ Every candidate is routed strictly in order (eliminating all ambiguity between i
 | **3** | `status ∈ {"DualInfeasible", "AlmostDualInfeasible"}` | Route to **§2 Dual Farkas Check**: `PASS` (`DualInfeasible` ∧ `max_rel ≤ 1e-6`), `REDUCED` (`≤ 1e-4`), else `FAIL` |
 | **4** | `status ∉ {"Solved", "AlmostSolved"}` | **`FAIL`** (e.g., `MaxIterations`, `InsufficientProgress`, `NumericalError`) |
 | **5** | Bounded branch: $\|x\|_\infty \ge 10^9$ | **`LARGE_SCALE_UNVERIFIED`** (exceeds raw-residual audit ceiling, e.g., SDPLIB `hinf12`) |
-| **6** | Bounded branch: `KKT_1E6 == true` | **`PASS`** (with `BOTH_1E6`, `STRICT_1E6`, `CERT_1E8` reported alongside) |
+| **6** | Bounded branch: `status == "Solved" ∧ KKT_1E6 == true` | **`PASS`** (with `BOTH_1E6`, `STRICT_1E6`, `CERT_1E8` reported alongside; `AlmostSolved` routes to Step 7) |
 | **7** | Bounded branch: $\max(v_P^{\text{raw}}, v_D^{\text{raw}}) \le 10^{-4}$ ∧ ((`Solved` ∧ `max_rel ≤ 1e-4`) ∨ (`AlmostSolved` ∧ `max_rel ≤ 1e-3`)) | **`REDUCED`** |
 | **8** | All remaining bounded candidates | **`FAIL`** |
 
@@ -148,9 +148,9 @@ Operational non-convergence labels:
 
 ## 4. Adversarial Attack, Metamorphic Equivalence & CI Enforcement (`v0.12.0`)
 
-1. **220-Case Adversarial + 36-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](./scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
-   - Attacks the verifier with **220 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), multi-coordinate redundant-row pollution (`Counterexample A`), cross-coordinate scale masking (`Counterexample B`), **intra-`Nonneg`-block projected-margin destruction (`Counterexample C`, grouped & split)**, **$A$-weighted negative-`Nonneg` stationarity cancellation (`Counterexample D`, grouped & split)**, **symmetric `DualInfeasible` intra-`Nonneg` attacks (grouped & split)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
-   - Verified result: **`0 / 220` false `PASS`** + **`36 / 36` metamorphic & invariance checks PASS** (including **`NonnegativeConeT(d)` vs `d × NonnegativeConeT(1)` split-cone invariance** on both valid Farkas rays with `1e-14` dust and adversarial attacks), mirrored in [`diagnostics_test.mbt`](./diagnostics_test.mbt) with `0` false rejections across all 141 MoonBit tests and the unaltered Blind 100.
+1. **235-Case Adversarial + 37-Case Metamorphic Equivalence Suite ([`scripts/test_verifier_adversarial.py`](../../scripts/test_verifier_adversarial.py), wired into `scripts/verify.sh` & CI)**:
+   - Attacks the verifier with **235 forged / corrupted certificates** across ray-scale ($b=1, z=-10^{-8}$), 1D data-scale ($b=10^4..10^{16}$), multi-coordinate redundant-row pollution (`Counterexample A`), cross-coordinate scale masking (`Counterexample B`), **intra-`Nonneg`-block projected-margin destruction (`Counterexample C`, grouped & split)**, **$A$-weighted negative-`Nonneg` stationarity cancellation (`Counterexample D`, grouped & split)**, **symmetric `DualInfeasible` intra-`Nonneg` attacks (grouped & split)**, tiny negative PSD eigenvalues, perturbed `GenPowerCone` candidates, `NaN`/`Inf`, and `min (x - 10^{10})^2`.
+   - Verified result: **`0 / 235` false `PASS`** + **`37 / 37` metamorphic & invariance checks PASS** (including **`NonnegativeConeT(d)` vs `d × NonnegativeConeT(1)` split-cone invariance** on both valid Farkas rays with `1e-14` dust and adversarial attacks), mirrored in [`diagnostics_test.mbt`](../../diagnostics_test.mbt) with `0` false rejections across all 141 MoonBit tests and the unaltered Blind 100.
 2. **Standalone Pure-MoonBit & External Audit CLIs**:
    - Pure-MoonBit native CLI (zero external deps): `moon run --target native --release cmd/judge_bench -- --input <file-or-dir> --tol 1e-8 --time-limit 30 --json out.json`
    - Zero-MoonBit external Python verifier CLI: `python3 scripts/judge_audit.py --file <any .mps/.qps/.dat-s/.json>` or `--verify-only <problem> <solution.json>`.

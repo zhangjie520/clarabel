@@ -1,22 +1,25 @@
-# Timestamped Pre-Registration Protocol & Unaltered Blind Results: 100-Case `GenPowerCone` Evaluation (`seed = 20270601`, `v0.12.0`)
+# Pre-Registered 100-Case `GenPowerCone` Benchmark (`seed = 20270601`, `v0.13.0`)
 
-> **Cryptographically Verifiable Pre-Registration Chain**:
-> - **Frozen `GenPowerCone` Engine**: Commit `6b54c32` (`v0.9.0`; zero changes to `GenPowerCone` math, re-verified with identical `88/90` bounded & `8/10` + `2` infeasible results on `v0.12.0` core `92a8642`).
-> - **Pre-Registration Commit (Pushed to GitHub BEFORE Execution)**: Commit `0b8d623` committed this protocol, fresh generator [`scripts/run_prereg_blind_100.py`](./scripts/run_prereg_blind_100.py), and Linux CI workflow [`.github/workflows/prereg_rust_comparison.yml`](./.github/workflows/prereg_rust_comparison.yml) before executing a single instance of `seed = 20270601`.
-> - **Single Unaltered Execution**: Results below and full per-instance raw JSON ([`examples/prereg_blind_100/results_blind_100.json`](./examples/prereg_blind_100/results_blind_100.json)) come from running `seed = 20270601` **once** with zero solver, generator, seed, or threshold edits.
-> - **Automated Linux CI Artifact**: [`.github/workflows/prereg_rust_comparison.yml`](./.github/workflows/prereg_rust_comparison.yml) reproduces this exact 100-case comparison on `ubuntu-latest` (`clarabel==0.11.1`) and uploads the raw JSON as a downloadable GitHub Actions Artifact.
+## Pre-Registration Timeline & Reproduction Artifacts
+
+| Stage | Frozen Artifact | Reference |
+| :--- | :--- | :--- |
+| **Engine Freeze** | `GenPowerCone` primal-dual & 3rd-order numerical core (unchanged on `v0.12.0` core `92a8642`) | Commit `6b54c32` |
+| **Protocol Freeze** | Generator [`scripts/run_prereg_blind_100.py`](../../scripts/run_prereg_blind_100.py), seed `20270601`, predicates, and Linux CI workflow | Commit `0b8d623` |
+| **Single Evaluation** | All 100 per-instance raw JSON records (90 bounded + 10 infeasible, zero drops) | [`results_blind_100.json`](../../examples/prereg_blind_100/results_blind_100.json) |
+| **Linux CI Reproduction** | Automated `ubuntu-latest` comparison vs `clarabel==0.11.1` uploading raw JSON artifact | [`prereg_rust_comparison.yml`](../../.github/workflows/prereg_rust_comparison.yml) |
 
 ---
 
-## 1. Frozen Protocol & Observed Parameter Overlap Check
+## 1. Frozen Protocol & Observed Parameter Ranges
 
 - **Thread Pinning**: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `RAYON_NUM_THREADS=1`.
-- **Verifier**: `v0.12.0` multi-coordinate, componentwise & split-cone-invariant [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py) (`0 / 220` false `PASS`, `36 / 36` metamorphic/invariance checks; zero false rejections on any valid Farkas ray).
-- **Post-Hoc Strict `DIMACS ≤ 1e-8` Audit (Unaltered Same Execution)**: `E_full`: **`82/90` (`91.1%`)** vs `B_norm_only` `45/90`, `C_norm_pd` `60/90`, Rust Default `46/90`, **Rust BestFixed `53/90` (`+29/90 = +32.2 pp` identical margin at `1e-8`)**, Rust Oracle-4 `65/90`. Full 100-case accounting: `88/90` bounded `BOTH_1E6` + `8/10` strict `PRIMAL_RAY_PASS` = `96/100` strict pre-registered task pass (`98/100` valid certificates incl. `2` certified `DUAL_RAY_PASS`). Notice **`79.3%` (`23/29`)** of the net gain over Rust `BestFixed` concentrates in skewed-weight (`+13`) and multi-cone coupling (`+10`) buckets.
+- **Verifier**: `v0.12.0` multi-coordinate, componentwise & split-cone-invariant [`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py) (`0 / 220` adversarial regression false `PASS`, `36 / 36` metamorphic/invariance checks).
+- **Post-Hoc `DIMACS ≤ 1e-8` Audit (`BOTH_1E6 ∧ DIMACS ≤ 1e-8`, same unaltered run)**: `E_full`: **`82/90` (`91.1%`)** vs `B_norm_only` `45/90`, `C_norm_pd` `60/90`, Rust Default `46/90`, **Rust BestFixed `53/90` (`+29/90 = +32.2 pp`)**, Rust Oracle-4 `65/90`. Full 100-case accounting: `88/90` bounded `BOTH_1E6` + `8/10` strict `PRIMAL_RAY_PASS` = `96/100` strict pre-registered task pass (`98/100` valid certificates incl. `2` certified `DUAL_RAY_PASS`).
 - **Observed Parameter Ranges across All 100 Instances**:
   - `d1 ∈ [3, 14]`, observed normalized `α_min ∈ [9.6e-5, 0.1207]`
   - All `d2` values across all 100 instances: `{3, 4, 5, 6, 7, 22, 24, 32, 36, 40, 48, 56, 80, 96}`
-  - **Intersection with `dev500` (`d2 ∈ [8, 20]`)**: **`∅` (strictly `0` overlapping `d2` values across all 100 instances!)**
+  - **Intersection with `dev500` (`d2 ∈ [8, 20]`)**: **`∅` (`0` overlapping `d2` values across all 100 instances)**
 
 ---
 
@@ -56,6 +59,8 @@ Every row sums strictly to `90`: `BOTH_PASS + REDUCED + FAIL_NONPANIC + PANIC ==
 | **`b5_analytical_opt`** (closed-form `known_opt`) | 10 bounded | `10/10` | `10/10` | **`10/10`** *(max rel err `5.43e-8`)* | `10/10` | `10/10` | `10/10` |
 | **`b5_analytical_infeas`** (`PRIMAL_RAY_PASS`, separate) | 10 infeas | `9/10` | `8/10` | `8/10` *(+2 `DUAL_RAY_PASS`†)* | `9/10` | `8/10` *(+2 `DUAL_RAY_PASS`†)* | `9/10` |
 
+> **Bucket Concentration**: Across the 90 bounded problems, `23 / 29` (`79.3%`) of the net gain over Rust `BestFixed` comes from skewed-weight (`+13`) and multi-cone coupling (`+10`) regimes, with `+4` on disjoint-$d_2$ and `+2` on mixed SOC/scaled problems.
+>
 > † **Infeasibility Classification on `b5_analyt_infeas_01` and `b5_analyt_infeas_02`**: In the pre-registered generator, Bucket 5B enforced `u_0 + u_1 = -scale` (primal infeasible) with random `q ~ N(0, 1)` and no upper bound on `u_2..u_{d1-1}`. On 2 of 10 instances (`b5_analyt_infeas_01`, `b5_analyt_infeas_02`), the problem is simultaneously **primal-infeasible AND dual-infeasible**; both `E_full_v09` and `Rust_BestFixed` legitimately returned a numerically verified `DualInfeasible` Farkas ray (`max_rel = 2.29e-9` and `3.02e-9`, `ray_pass = True`). Per our pre-registered rule, we did **not** modify the generator or relax the `PRIMAL_RAY_PASS` predicate (`8/10` on both `E_full_v09` and `Rust_BestFixed`, `10/10` valid Farkas ray certificates overall).
 
 ---

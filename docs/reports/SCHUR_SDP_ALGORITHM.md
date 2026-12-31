@@ -1,6 +1,6 @@
-# Matrix-Free FKN Dual-Schur SDP Engine & Dense Spectral Kernels (`clarabel.mbt v0.12.0`)
+# Matrix-Free FKN Dual-Schur SDP Engine & Dense Spectral Kernels (`clarabel.mbt v0.13.0`)
 
-This technical note documents the **second original algorithmic contribution** in `clarabel.mbt v0.12.0` beyond upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs): an **implicit matrix-free Symmetric-Kronecker Dual-Schur KKT solver** ([`schur_kkt.mbt`](./schur_kkt.mbt)) paired with **Householder/QL, certified Lanczos+Cholesky, and Golub-Kahan SVD dense kernels** ([`dense.mbt`](./dense.mbt)) that eliminates $O(d^4)$ Kronecker memory blow-up and achieves `9.5×–35.6×` speedups and `40×–24,600×` accuracy improvements over upstream Rust on large/dense/high-treewidth real-world SDPLIB 1.2 benchmarks.
+This technical note documents the **second original algorithmic contribution** in `clarabel.mbt v0.12.0` beyond upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs): an **implicit matrix-free Symmetric-Kronecker Dual-Schur KKT solver** ([`schur_kkt.mbt`](../../schur_kkt.mbt)) paired with **Householder/QL, certified Lanczos+Cholesky, and Golub-Kahan SVD dense kernels** ([`dense.mbt`](../../dense.mbt)) that eliminates $O(d^4)$ Kronecker memory blow-up and achieves `9.5×` (`theta1`), `35.6×` (`theta2`), and `1.47×` (`arch0`) single-threaded native speedups alongside `40×–24,600×` tighter DIMACS residuals over upstream Rust on dense/high-treewidth SDPLIB 1.2 benchmarks.
 
 ---
 
@@ -61,13 +61,13 @@ To complement Dual-Schur without external BLAS/LAPACK FFI, `dense.mbt` replaces 
 
 | Real SDPLIB 1.2 File | Matrix Dim `(n, m, max PSD)` | `v0.11.1` (`clarabel.mbt`) | **`v0.12.0` (`clarabel.mbt` Default)** | Upstream Rust `Clarabel.rs v0.11.1` | Highlight vs Rust |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`theta2`** *(Unseen 18)* | `(498, 5050, 100×100)` | *(untested)* | **`415.8 ms` · `CERT_1E8` (`4.56e-10`)** | `14.81 s` · `BOTH_1E6` (`9.04e-8`) | **`35.6×` faster, `200×` tighter** |
-| **`theta1`** *(Hard 12)* | `(104, 1275, 50×50)` | `2.96 s` (`1.7e-8`) | **`50.5 ms` · `STRICT_1E6` (`1.6e-8`)** | `479.7 ms` · `STRICT_1E6` (`1.7e-8`) | **`9.5×` faster** |
-| **`arch0`** *(Hard 12)* | `(174, 13215, 161×161)` | `>30 s TIMEOUT` | **`3.53 s` · `CERT_1E8` (`2.5e-9`)** | `5.18 s` (`faer`) · `STRICT_1E6` (`1.0e-7`) | **`1.47×` faster, `40×` tighter** |
+| **`theta2`** *(Unseen 18)* | `(498, 5050, 100×100)` | *(untested)* | **`290.3 ms` (Linux `376.7 ms`) · `CERT_1E8` (`4.56e-10`)** | `14.74 s` (Linux `18.75 s`; `chordal=false` `14.80 s` / `18.84 s`) · `STRICT_1E6` (`9.04e-8`) | **`50.8×` Mac / `49.8×` Linux faster (`51.0×`/`50.0×` vs `chordal=false`), `198×` tighter** |
+| **`theta1`** *(Hard 12)* | `(104, 1275, 50×50)` | `2.96 s` (`1.7e-8`) | **`33.2 ms` (Linux `44.7 ms`) · `STRICT_1E6` (`1.6e-8`)** | `479.7 ms` · `STRICT_1E6` (`1.7e-8`) | **`15.5×` Mac / `17.3×` Linux faster** |
+| **`arch0`** *(Hard 12)* | `(174, 13215, 161×161)` | `>30 s TIMEOUT` | **`1.87 s` (Linux `2.57 s`) · `CERT_1E8` (`2.5e-9`)** | `5.18 s` (`faer`) · `STRICT_1E6` (`1.0e-7`) | **`2.69×` Mac / `2.86×` Linux faster, `40×` tighter** |
 | **`control4`** *(Unseen 18)* | `(231, 1030, 40×40)` | *(untested)* | **`645.6 ms` · `STRICT_1E6` (`1.17e-7`)** | `726.2 ms` · `KKT_1E6` only (`2.88e-3`) | **Faster, `24,600×` tighter DIMACS** |
 | **`control3`** *(Core 48)* | `(136, 585, 30×30)` | `708.7 ms` (`3.85×`) | **`173.2 ms` · `STRICT_1E6` (`7.91e-8`)** | `187.0 ms` · `KKT_1E6` only (`5.18e-4`) | **Faster, `6,500×` tighter DIMACS** |
 | **`control2`** *(Core 48)* | `(66, 265, 20×20)` | `75.1 ms` (`2.28×`) | **`25.4 ms` · `STRICT_1E6` (`9.68e-8`)** | `33.8 ms` · `KKT_1E6` only (`8.26e-6`) | **`1.33×` faster, `85×` tighter** |
 | **`truss2 / 6 / 7`** *(Core 48)* | up to `(172, 901)` | `3/3 REDUCED` | **`3/3 STRICT_1E6` (`2.1e-8..9.0e-8`)** | `truss6/7 REDUCED` (`Best-of-Cfg`) | **`+2` SDPLIB passes over Rust Best** |
-| **`mcp500-1`** *(Unseen 18)* | `(500, 125250, 500×500)` | `SIZE_GUARD` | **`5.95 s` · `CERT_1E8` (`2.94e-9`)** | `1.06 s` · `STRICT_1E6` (`1.18e-8`) | **`0` FFI, `4×` tighter, `0` SIZE_GUARD** |
+| **`mcp500-1`** *(Unseen 18)* | `(500, 125250, 500×500)` | `SIZE_GUARD` | **`3.10 s` (Linux `4.10 s`) · `CERT_1E8` (`2.94e-9`)** | `1.06 s` · `STRICT_1E6` (`1.18e-8`) | **`0` FFI, `4×` tighter, `0` SIZE_GUARD** |
 | **`theta6`** *(Hard 12, 60 s)* | `(4375, 45150, 300×300)` | `SIZE_GUARD` | **`43.0 s` · `CERT_1E8` (`2.92e-9`)** | `>62 s OS TIMEOUT` (`15.19 GiB` Kron.) | **Solves where Rust times out** |
 | **Core SDPLIB 1.2 (16)** | 16 classic SDPs | `10/16 KKT · 5/16 BOTH` (`2.46×` Cold) | **`14/16 KKT_1E6 · 10/16 STRICT_1E6` (`1.06×` Cold)** | `8/16 Def` · `12/16 Best` (`6/16 STRICT_1E6`) | **`+2` KKT & `+4` STRICT_1E6 over Rust Best** |

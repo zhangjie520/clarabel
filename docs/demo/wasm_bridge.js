@@ -38,6 +38,9 @@ export async function instantiateClarabelWasm(wasmBytes) {
     wasmVersion: ex.wasm_version(),
     binaryBytes: wasmBytes.byteLength,
     loadMs,
+    getMemoryBytes() {
+      return ex.memory && ex.memory.buffer ? ex.memory.buffer.byteLength : null;
+    },
     /**
      * Send a JSON request object into WebAssembly and parse the JSON response.
      * @param {Record<string, unknown>} requestObj
@@ -60,6 +63,9 @@ export async function instantiateClarabelWasm(wasmBytes) {
       }
       const parsed = JSON.parse(textDecoder.decode(outBytes));
       parsed.wall_ms = wallMs;
+      if (ex.memory && ex.memory.buffer) {
+        parsed.wasm_memory_mb = ex.memory.buffer.byteLength / (1024 * 1024);
+      }
       return parsed;
     },
   };

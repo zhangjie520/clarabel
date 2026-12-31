@@ -4,9 +4,24 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ---
 
+## `v0.13.0` (2026-12-31) — Hard `time_limit`, Mixed-Cone `PSD(512)` Dual-Schur, All-7-Cone Farkas Projection, `15/15` Z3 `moon prove`, Linux x86_64 + Wasm-GC Receipts & Swiss Offline Studio
+
+- **Hard `time_limit` Enforcement (`0 / 174` Overruns)**: Checked before every IPM iteration and expensive dense/Schur factorization (`solver.mbt`, `schur_kkt.mbt`), eliminating all `time_limit` overshoots across all 78 real files (Mac + Linux), Blind 100, and Mixed-Cone `PSD(300..512)` (`gpp500-1`, `theta6`, `maxG51` halt cleanly at `29.82–29.92 s` vs `32.32 s` in `v0.12.0`).
+- **Mixed-Cone Matrix-Free Dual-Schur SDP (`PSD(>256) + Zero + Nonneg + SOC`)**: Extended `schur_kkt.mbt` / `kkt.mbt` to support large undecomposable `PSD(300..512)` mixed with `ZeroConeT`, `NonnegativeConeT`, and `SecondOrderConeT` — verified **`6 / 6` `CERT_1E8` on Apple Silicon** (`benchmarks/v100_linux_wasm/mac_mixed_cone_psd512.json`) and **`5 / 6` `CERT_1E8` on Linux x86_64** (`benchmarks/v100_linux_wasm/linux_x86_64_mixed_cone_psd512.json`) where upstream Rust `Clarabel.rs v0.11.1` hits `OOM_OR_ABORT` on `6 / 6` under a 5 GiB limit.
+- **Hot-Path Pure-MoonBit Speedup (SDPLIB 1.2 Faster Than Rust on Both Mac & Linux)**:
+  - 48-Core Geomean improved from `1.16×/1.17×` to **`1.07×` Cold / `1.13×` Warm on Mac** (**`0.82×` Cold on SDPLIB 1.2**) and **`1.18×` Cold / `1.22×` Warm on Linux x86_64** (**`0.93×` Cold on SDPLIB 1.2**);
+  - `pilot87` cut **`4.5×`** (`19.77 s → 4.41 s` Mac, `6.09 s` Linux); `theta2` **`290.3 ms` Mac (`50.8×` vs Rust Default `14.74 s`, `51.0×` vs `chordal=false` `14.80 s`)** & **`376.7 ms` Linux (`49.8×` / `50.0×`)**; `arch0` **`1.87 s` Mac (`2.69×`) / `2.57 s` Linux (`2.86×`)**; `gpp124-1` upgraded from `REDUCED` to **`Solved / STRICT_1E6`** (`775.7 ms` Mac / `1.05 s` Linux; Rust `TIMEOUT`);
+  - 78-File total accuracy climbed to **`72/78` `KKT_1E6` · `66/78` `BOTH_1E6` · `62/78` `STRICT_1E6` · `42/78` `CERT_1E8`** (`43/78` `DIMACS ≤ 1e-8`, vs Rust Default `37/78` `CERT_1E8` / `38/78` `DIMACS ≤ 1e-8`).
+- **All-7-Cone Projected-Stationarity Farkas Hardening**: Extended exact cone-projected stationarity (`A^T \Pi_{\mathcal{K}^*}(z) \approx 0`) across `Nonneg`, `SOC`, and `PSD` plus conservative `UNVERIFIED` fallback for asymmetric cones (`diagnostics.mbt`, `scripts/external_kkt_verifier.py`), achieving **`0 / 235` adversarial false `PASS`** (closing $M = 2^{24}$ SOC/PSD attacks) and **`37 / 37` metamorphic/split-cone checks**.
+- **Formal Verification via `moon prove verified` (Z3 SMT)**: Added [`verified/invariants.mbt`](./verified/invariants.mbt) proving **15 / 15 discrete solver safety contracts** on macOS & Linux CI.
+- **Public Linux x86_64 + Real `wasm-gc` Receipts & 15s Judge Quickstart**: Committed 13 raw JSON receipts in [`benchmarks/v100_linux_wasm/`](./benchmarks/v100_linux_wasm/) (`wasm-gc` `590.6 KB` raw / `208.8 KB` gzip / `162.9 KB` Brotli; linear `docs/demo/clarabel_demo.wasm` `610.7 KB` raw / `186.7 KB` Brotli) + zero-dep `scripts/quickstart_verify.py` → [`docs/release-verification.json`](./docs/release-verification.json).
+- **Swiss Editorial Offline Wasm Studio (`docs/demo/`), Root Declutter & `docs/JUDGING.md`**: Upgraded `docs/demo/index.html` into a Swiss light-paper 7-cone studio leading with Lyapunov LMI (SDP) phase-space vector field + certified $x^T P x$ ellipses, GenPowerCone Reversal Lab, Drone MPC + Certified Farkas Halt, Portfolio SOCP Efficient Frontier, and drag-and-drop `.dat-s`/`.mps`/JSON solver (`0` console errors, `0` overflow on 1440/390/320); moved all 13 secondary deep-dive reports into `docs/reports/` leaving a crystal-clean 5-file root; added [`docs/JUDGING.md`](./docs/JUDGING.md) and [`docs/community_showcase_draft.md`](./docs/community_showcase_draft.md).
+
+---
+
 ## `v0.12.0` (2026-12-28) — Matrix-Free FKN Dual-Schur SDP Engine, 78 Real-World Benchmarks Beating Rust & Judge CLI
 
-- **Implicit Matrix-Free 4-Tier FKN Dual-Schur SDP KKT Engine** (`schur_kkt.mbt`, `kkt.mbt`, `cones.mbt`, `solver.mbt`, [`SCHUR_SDP_ALGORITHM.md`](./SCHUR_SDP_ALGORITHM.md)):
+- **Implicit Matrix-Free 4-Tier FKN Dual-Schur SDP KKT Engine** (`schur_kkt.mbt`, `kkt.mbt`, `cones.mbt`, `solver.mbt`, [`SCHUR_SDP_ALGORITHM.md`](./docs/reports/SCHUR_SDP_ALGORITHM.md)):
   - Eliminates $O(d^4)$ explicit-Kronecker memory blow-up and `Int32` overflow on large/dense/high-treewidth SDPs by solving $(P + A^T H^{-1} A)\Delta x = r_x + A^T H^{-1} r_z$ using only $O(d^2)$ inverse scaling $W^{-1} = R^{-T} R^{-1}$ under an exact `Int64` `1.5 GiB` memory budget.
   - Combines 4-tier adaptive FKN assembly, diagonal Jacobi equilibration + PCG refinement, **factored $R^{-T}(R^{-1} X R^{-T})R^{-1}$ congruence** at $\kappa(W) > 10^4$, exact dual-row Schur iterative refinement, direct primal step recovery ($\Delta s = \Delta\tau\, b - r_z - A\Delta x$), and checkpoint-backed post-convergence PSD polish with rollback.
 - **LAPACK-Grade Pure-MoonBit Dense Spectral & Factorization Kernels** (`dense.mbt`):
@@ -57,9 +72,9 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
   - `build_lyapunov_lmi_problem` and `solve_lyapunov_lmi` solving continuous-time Lyapunov LMIs ($A^T P + P A \preceq -Q,\; P \succeq \varepsilon I$) with certified positive-definite energy matrix $P$, exponential decay-rate lower bound, and dual-check Farkas instability certificates when $A$ is unstable; cross-verified to `7.79e-9` / `3.33e-10` against `Clarabel.rs v0.11.1` & `scipy.linalg.solve_continuous_lyapunov`.
   - Updated `cmd/main/main.mbt` to showcase all 5 domain scenarios including `sweep_markowitz_frontier`.
 - **Added Explainability & Architecture Documentation Suite**:
-  - [`ARCHITECTURE.md`](./ARCHITECTURE.md) (Mermaid solver dataflow, module map, zero-FFI design trade-offs),
-  - [`GENPOW_ALGORITHM.md`](./GENPOW_ALGORITHM.md) (arbitrary-$(d_1,d_2)$ Rank-(3,3) Dahl-Andersen PD + $O(d)$ Woodbury 3rd-order technical note),
-  - [`RETROSPECTIVE.md`](./RETROSPECTIVE.md) (engineering postmortems + transparent AI Collaboration Disclosure),
+  - [`ARCHITECTURE.md`](./docs/reports/ARCHITECTURE.md) (Mermaid solver dataflow, module map, zero-FFI design trade-offs),
+  - [`GENPOW_ALGORITHM.md`](./docs/reports/GENPOW_ALGORITHM.md) (arbitrary-$(d_1,d_2)$ Rank-(3,3) Dahl-Andersen PD + $O(d)$ Woodbury 3rd-order technical note),
+  - [`RETROSPECTIVE.md`](./docs/reports/RETROSPECTIVE.md) (engineering postmortems + transparent AI Collaboration Disclosure),
   - [`CHANGELOG.md`](./CHANGELOG.md) (full version history),
   - Upgraded [`README.mbt.md`](./README.mbt.md) & [`README_zh.md`](./README_zh.md) with bilingual quick-navigation and 30-second plain-language value/limits summary.
 - **Upgraded Pure-Wasm Browser Workbench (`v5`, `530.8 KB` raw / `235.5 KB` gz / `182.3 KB` Br)**:
@@ -86,7 +101,7 @@ All notable releases of `zhangjie520/clarabel` (`clarabel.mbt`).
 
 ## `v0.7.0` (2026-12-25) — Standalone Python/SciPy Verifier, 3,000-Case Differential Fuzz & 10,002 Malformed Mutations
 
-- Built zero-MoonBit-dependency external KKT verifier (`scripts/external_kkt_verifier.py`) + formal [`CERT_DEFINITION.md`](./CERT_DEFINITION.md).
+- Built zero-MoonBit-dependency external KKT verifier (`scripts/external_kkt_verifier.py`) + formal [`CERT_DEFINITION.md`](./docs/reports/CERT_DEFINITION.md).
 - Executed 3,000-case all-7-cone differential fuzzing vs `Clarabel.rs v0.11.1` (`2,998/3,000` certified) and 10,002 malformed MPS/QPS/SDPA file mutations (`0` panics, `0` silent mis-solves).
 - Fixed cross-target x86_64 V8 / native IEEE-754 subtraction ordering in `qdldl.mbt`.
 

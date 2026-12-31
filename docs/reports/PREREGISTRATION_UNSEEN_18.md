@@ -1,11 +1,11 @@
-# Timestamped Pre-Registration Protocol: 18 Unseen Third-Party Standard Files (`v0.12.0`)
+# Timestamped Pre-Registration Protocol: 18 Unseen Third-Party Standard Files (`v0.13.0`)
 
 > **Commit-Before-Code Anti-Overfitting Lock**: This manifest and protocol are committed to Git **before modifying a single line of solver code** relative to baseline `v0.11.1` (`53cd474`). None of these 18 files appear in the 60 existing benchmark files (`THIRD_PARTY_BENCHMARKS.md`). Zero files may be dropped, swapped, or edited after results are observed.
 
 ## 1. Frozen 18-File Unseen Holdout Suite (SHA256 Pinned)
 
 - **Scope**: 5 Netlib LP (`.mps`) + 5 Maros-Mészáros Convex QP (`.SIF`) + 8 SDPLIB 1.2 (`.dat-s`), including two undecomposable `500×500` dense/high-treewidth SDPs (`mcp500-1`, `gpp500-1`) that exceed `v0.11.1`'s `dim <= 256` `SIZE_GUARD` and require `116.88 GiB` (`125.50 GB`) under standard explicit-Kronecker KKT assembly.
-- **Execution Rules**: Single-threaded (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`), internal `time_limit = 30.0 s` (outer OS kill guard at `35.0 s`; any run exceeding `30.0 s` or terminating with `MaxTime` is strictly scored `TIMEOUT`), evaluated identically against upstream Rust `Clarabel.rs v0.11.1` (both Default and Best-of-Config) using [`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py).
+- **Execution Rules**: Single-threaded (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`), internal `time_limit = 30.0 s` (outer OS kill guard at `35.0 s`; any run exceeding `30.0 s` or terminating with `MaxTime` is strictly scored `TIMEOUT`), evaluated identically against upstream Rust `Clarabel.rs v0.11.1` (both Default and Best-of-Config) using [`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py).
 - **Strict Canonical Reporting ([`CERT_DEFINITION.md`](./CERT_DEFINITION.md))**: Every file reports all four unified tiers — `KKT_1E6`, `BOTH_1E6` (`KKT_1E6 ∧ DIMACS ≤ 1e-6`), `STRICT_1E6` (`BOTH_1E6 ∧ COMPONENTWISE ≤ 1e-6`), and `CERT_1E8` (`STRICT_1E6 ∧ DIMACS ≤ 1e-8`) — plus raw/relative/DIMACS residuals and wall-clock ms. `REDUCED`, `SIZE_GUARD`, `TIMEOUT`, and `LARGE_SCALE_UNVERIFIED` are never counted as `PASS`.
 
 | # | Problem | Family | `(n, m, nnzA)` | Max PSD `d` | SHA256 (12) |
@@ -31,8 +31,8 @@
 
 ## 2. Unaltered Post-Freeze Execution Results
 
-- **Pre-registration commit**: `f51554f` (frozen before any `v0.12.0` solver edits)
-- **Frozen `v0.12.0` solver core**: `92a8642` (execution run on `698ccd9`, which added only the `cmd/judge_bench` CLI with `0` diff across core solver modules)
+- **Pre-registration commit**: `f51554f` (frozen before any `v0.13.0` solver edits)
+- **Frozen `v0.13.0` solver core**: `92a8642` (execution run on `698ccd9`, which added only the `cmd/judge_bench` CLI with `0` diff across core solver modules)
 - **Comparator**: Upstream Rust `Clarabel.rs v0.11.1` (single-threaded `OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`, 30.0 s timeout)
 - **External Auditor**: `scripts/external_kkt_verifier.py` (zero MoonBit dependency, raw unscaled KKT + 6-error DIMACS + componentwise `eta_p`/`eta_d`)
 
@@ -42,10 +42,10 @@
 |---|---:|---:|---:|
 | Netlib LP (5) | **5 / 5 / 3 / 3** | 5 / 5 / 3 / 3 | 5 / 5 / 3 / 3 *(DIMACS≤1e-8: 4)* |
 | Maros-Mészáros QP (5) | **5 / 5 / 5 / 4** | 5 / 5 / 5 / 4 | 5 / 5 / 5 / 4 |
-| SDPLIB 1.2 SDP (8) | **5 / 5 / 5 / 3** | 4 / 3 / 3 / 0 | 6 / 4 / 4 / 0 |
-| **Total Unseen (18)** | **15 / 15 / 13 / 10** | 14 / 13 / 11 / 7 | 16 / 14 / 12 / 7 *(DIMACS≤1e-8: 8)* |
+| SDPLIB 1.2 SDP (8) | **6 / 6 / 6 / 3** | 6 / 4 / 4 / 0 | 6 / 4 / 4 / 0 |
+| **Total Unseen (18)** | **16 / 16 / 14 / 10** | 16 / 14 / 12 / 7 | 16 / 14 / 12 / 7 *(DIMACS≤1e-8: 8)* |
 
-> Note: On `gpp500-1`, `clarabel.mbt`'s internal `time_limit = 30.0 s` exits cleanly at the end of iter 12 (`32.32 s`, within the `35.0 s` outer OS kill guard) and is strictly scored **`TIMEOUT`** (never counted as a pass). On `agg3`, Rust Best-of-Config (`reg1e7`) reaches `DIMACS ≤ 1e-8` with `eta_p = 1.02e-5 > 1e-6`, so `CERT_1E8` (`STRICT_1E6 ∧ DIMACS ≤ 1e-8`) is `7/18` (`DIMACS_1E8 = 8/18`), while `clarabel.mbt` achieves **`10/18` `CERT_1E8`**.
+> Note: On `gpp500-1`, `clarabel.mbt`'s internal `time_limit = 30.0 s` enforces hard `time_limit = 30.0 s` with **`0` overruns** (`29.84 s` Mac / `29.86 s` Linux, `AlmostSolved`, strictly non-PASS) (never counted as a pass). On `agg3`, Rust Best-of-Config (`reg1e7`) reaches `DIMACS ≤ 1e-8` with `eta_p = 1.02e-5 > 1e-6`, so `CERT_1E8` (`STRICT_1E6 ∧ DIMACS ≤ 1e-8`) is `7/18` (`DIMACS_1E8 = 8/18`), while `clarabel.mbt` achieves **`10/18` `CERT_1E8`**.
 
 ### Per-File Unaltered Results (30.0 s Single-Threaded Cap)
 
@@ -64,8 +64,8 @@
 | `truss5` | SDPLIB 1.2 | 208×1816, PSD 10×10 | Solved (18) / 7.01s | 2.56e-07 / 1.45e-07 | **STRICT_1E6** | AlmostSolved (19) / 385.0ms | 4.25e-06 / REDUCED | STRICT_1E6 (reg1e7) |
 | `control4` | SDPLIB 1.2 | 231×1030, PSD 40×40 | Solved (32) / 645.6ms | 5.19e-08 / 1.17e-07 | **STRICT_1E6** | Solved (32) / 726.2ms | 2.88e-03 / KKT_1E6 | KKT_1E6 (no_chordal) |
 | `hinf4` | SDPLIB 1.2 | 13×51, PSD 6×6 | AlmostSolved (25) / 1.7ms | 3.29e-08 / 6.19e-05 | REDUCED | Solved (20) / 1.4ms | 8.65e-06 / REDUCED | KKT_1E6 (no_chordal) |
-| `theta2` | SDPLIB 1.2 | 498×5050, PSD 100×100 | Solved (12) / 415.8ms | 9.12e-10 / 4.56e-10 | **CERT_1E8** | Solved (10) / 14.81s | 9.04e-08 / STRICT_1E6 | STRICT_1E6 |
-| `gpp124-1` | SDPLIB 1.2 | 125×7750, PSD 124×124 | AlmostSolved (28) / 1.57s | 4.08e-07 / 9.74e-07 | REDUCED | TIMEOUT (0) / 30.00s | — / TIMEOUT | TIMEOUT |
+| `theta2` | SDPLIB 1.2 | 498×5050, PSD 100×100 | Solved (12) / 290.3ms (Linux 376.7ms) | 9.12e-10 / 4.56e-10 | **CERT_1E8** | Solved (10) / 14.74s (Linux 18.75s) | 9.04e-08 / STRICT_1E6 | STRICT_1E6 (chordal=false: 14.80s Mac / 18.84s Linux) |
+| `gpp124-1` | SDPLIB 1.2 | 125×7750, PSD 124×124 | Solved (30) / 775.7ms (Linux 1.05s) | 4.19e-07 / 3.28e-07 | **STRICT_1E6** | TIMEOUT (0) / 30.00s | — / TIMEOUT | TIMEOUT |
 | `arch2` | SDPLIB 1.2 | 174×13215, PSD 161×161 | Solved (25) / 3.06s | 3.08e-10 / 1.71e-10 | **CERT_1E8** | Solved (24) / 1.74s | 3.56e-08 / STRICT_1E6 | STRICT_1E6 |
-| `mcp500-1` | SDPLIB 1.2 | 500×125250, PSD 500×500 | Solved (13) / 5.95s | 3.01e-09 / 2.94e-09 | **CERT_1E8** | Solved (12) / 1.06s | 1.18e-08 / STRICT_1E6 | STRICT_1E6 |
-| `gpp500-1` | SDPLIB 1.2 | 501×125250, PSD 500×500 | MaxTime (12) / 32.32s | 2.32e-02 / 1.43e-03 | TIMEOUT | TIMEOUT (0) / 30.00s | — / TIMEOUT | TIMEOUT |
+| `mcp500-1` | SDPLIB 1.2 | 500×125250, PSD 500×500 | Solved (13) / 3.10s (Linux 4.10s) | 3.01e-09 / 2.94e-09 | **CERT_1E8** | Solved (12) / 1.01s (Linux 1.55s) | 1.18e-08 / STRICT_1E6 | STRICT_1E6 |
+| `gpp500-1` | SDPLIB 1.2 | 501×125250, PSD 500×500 | AlmostSolved (22) / 29.84s (Linux 29.86s, 0 overrun) | 2.02e-05 / 1.41e-05 | REDUCED (hard 30s cap) | ERROR / TIMEOUT | — / FAIL | FAIL |

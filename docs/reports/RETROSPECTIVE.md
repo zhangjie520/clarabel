@@ -1,4 +1,4 @@
-# Engineering Retrospective & AI Collaboration Disclosure (`v0.1.0 → v0.12.0`)
+# Engineering Retrospective & AI Collaboration Disclosure (`v0.1.0 → v0.13.0`)
 
 This document records the technical lessons, debugging postmortems, and transparent human–AI division of responsibility behind `clarabel.mbt`.
 

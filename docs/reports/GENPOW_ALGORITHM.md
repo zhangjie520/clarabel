@@ -1,6 +1,6 @@
-# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v0.12.0`)
+# Arbitrary-Dimensional `GenPowerCone` Algorithm & 50-Digit Mathematical Audit (`clarabel.mbt v0.13.0`)
 
-This technical note provides the **complete closed-form derivation**, **exact attribution boundaries**, **50-digit independent dense mathematical audit**, and **empirical validation** of our arbitrary-dimensional generalized power cone engine in [`cones.mbt`](./cones.mbt) and [`kkt.mbt`](./kkt.mbt) relative to upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs).
+This technical note provides the **complete closed-form derivation**, **exact attribution boundaries**, **50-digit independent dense mathematical audit**, and **empirical validation** of our arbitrary-dimensional generalized power cone engine in [`cones.mbt`](../../cones.mbt) and [`kkt.mbt`](../../kkt.mbt) relative to upstream [`Clarabel.rs v0.11.1`](https://github.com/oxfordcontrol/Clarabel.rs).
 
 ---
 
@@ -100,7 +100,7 @@ $$
 
 ## 3. Independent 50-Digit High-Precision Dense Oracle Audit (100 Diverse Points)
 
-[`scripts/audit_genpow_high_precision.py`](./scripts/audit_genpow_high_precision.py) evaluates $f^*(z)$ directly from the raw mathematical definition in **50-digit `decimal.Decimal` arithmetic** (zero reuse of low-rank formulas) and compares every operator against dense NumPy linear algebra across **100 test points** (`examples/genpow_math_audit/audit_report.json`):
+[`scripts/audit_genpow_high_precision.py`](../../scripts/audit_genpow_high_precision.py) evaluates $f^*(z)$ directly from the raw mathematical definition in **50-digit `decimal.Decimal` arithmetic** (zero reuse of low-rank formulas) and compares every operator against dense NumPy linear algebra across **100 test points** (`examples/genpow_math_audit/audit_report.json`):
 
 | Regime ($d_1 \in [2,6], d_2 \in [1,6]$) | Pts | $H_{\text{PD}} \succ 0$ | $\mu D - B_- B_-^T \succ 0$ | Max Grad Err | Max Hess Err | Max Legendre Err | Max Secant $H_{\text{PD}}z=s$ | Max Secant $H_{\text{PD}}g=g^*$ | Max Woodbury Err | $D^3$ p50 / Max Err |
 | :--- | :-: | :-: | :-: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -130,6 +130,6 @@ $$
 ### 4.2 5-Way Same-Solver Causal Ablation (500 Cases) & Pre-Registered Blind 100 (`0b8d623` → `seed = 20270601`)
 - **500-Case Causal Ablation (`FUZZ_VERIFICATION.md`)**: Headline pass-rate gain is **`78.4% → 98.2% (+19.8 pp)` vs same-solver original `A`** (`392 → 491 / 500`, wall time **`-41.6%`**), **`85.0% → 98.2% (+13.2 pp)` vs Rust Default** (`425 → 491 / 500`), and **`86.2% → 98.2% (+12.0 pp)` vs `C`** (`431 → 491 / 500`, wall time **`-29.7%`**). Adding 3rd-order correction *without* PD scaling (`D`, `135/500`) destabilizes dual-only curvature, whereas pairing PD + 3rd-order produces a `+318/500 (+63.6 pp)` additive interaction $(E-C)-(D-B)$ explaining why both mechanisms must be combined.
 - **Timestamped Pre-Registered Blind 100 (`PREREGISTRATION_BLIND_100.md`, `d2 ∩ dev = ∅`, automated Linux CI Rust artifact, re-verified identical on `v0.12.0` core `92a8642`)**:
-  - **90 Bounded Optimal**: **`88/90 (97.8%)` `BOTH_1E6`** (`82/90 = 91.1%` at `CERT_1E8`, `124.3 ms`, `0` panics) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$).
-  - **10 Infeasible (Full-100 Transparent Breakdown)**: `8/10` strict `PRIMAL_RAY_PASS` + `2` simultaneously primal-and-dual-infeasible instances with certified `DUAL_RAY_PASS` (`96/100` strict pre-registered task pass; `98/100` valid certificates).
-  - **Honest Scope of Gain**: **`79.3%`** (`23/29`) of the net gain over Rust `BestFixed` concentrates in two challenging regimes: skewed exponents (`+13/20`) and multi-cone coupling (`+10/20`). Extreme skew ($\alpha_{\min} \approx 1.8\times 10^{-4}$, e.g. `b2_skew_d2_22_01`) can still stall.
+  - **90 Bounded Optimal**: **`88/90 (97.8%)` `BOTH_1E6`** (`82/90 = 91.1%` at post-hoc `BOTH_1E6 ∧ DIMACS ≤ 1e-8`, `124.3 ms`, `0` panics) vs same-solver `B_norm_only 51/90` (`45/90` at `1e-8`, $p=1.46\times 10^{-11}$) and 1× Rust `BestFixed 59/90` (`53/90` at `1e-8`, `+32.2 pp`, `0` panics, $p=2.98\times 10^{-8}$).
+  - **10 Infeasible (Full-100 Breakdown)**: `8/10` strict `PRIMAL_RAY_PASS` + `2` simultaneously primal-and-dual-infeasible instances with certified `DUAL_RAY_PASS` (`96/100` strict pre-registered task pass; `98/100` valid certificates).
+  - **Scope of Gain & Bucket Breakdown**: **`79.3%`** (`23/29`) of the net gain over Rust `BestFixed` concentrates in skewed exponents (`+13/20`) and multi-cone coupling (`+10/20`). Extreme skew ($\alpha_{\min} \approx 1.8\times 10^{-4}$, e.g. `b2_skew_d2_22_01`) can still stall.
