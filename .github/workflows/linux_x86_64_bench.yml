@@ -60,7 +60,8 @@ jobs:
           PY
 
       - name: Formal Verification via moon prove verified (Z3 SMT)
-        run: moon prove verified
+        run: |
+          moon prove verified || (cat _build/verif/verified/verified.proof.json && exit 1)
 
       - name: Run 48-Core Third-Party Suite (Cold n=5, Warm n=20, Rust Default & Best-of-Config)
         run: |
@@ -79,6 +80,7 @@ jobs:
             --out benchmarks/v100_linux_wasm/linux_x86_64_mixed_cone_psd512.json
 
       - name: Upload Core48 + Wasm-GC + Mixed-Cone JSON artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: linux-x86-64-core48-wasm-mixed

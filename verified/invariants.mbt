@@ -32,6 +32,8 @@ pub fn svec_index(
   let base = triangular_number(col)
   let upper = triangular_number(n)
   proof_assert col + 1 <= n
+  proof_assert (col + 1) * (col + 2) <= n * (n + 1)
+  proof_assert 2 * (base + col) < (col + 1) * (col + 2)
   proof_assert base + col < upper
   base + row
 }
@@ -81,6 +83,8 @@ pub fn svec_index_mono_col(
   let b1 = triangular_number(c1)
   let b2 = triangular_number(c2)
   proof_assert c1 + 1 <= c2
+  proof_assert (c1 + 1) * (c1 + 2) <= c2 * (c2 + 1)
+  proof_assert 2 * (b1 + c1) < (c1 + 1) * (c1 + 2)
   proof_assert 2 * (b1 + c1) < 2 * b2
   b1 + r1 < b2 + r2
 }
@@ -102,6 +106,7 @@ pub fn svec_diagonal_index(
   let idx = base + k
   proof_assert (idx + 1) * 2 == k * (k + 1) + 2 * k + 2
   proof_assert k + 1 <= n
+  proof_assert (k + 1) * (k + 2) <= n * (n + 1)
   idx
 }
 
@@ -183,7 +188,11 @@ pub fn schur_mem_budget_bytes(
   proof_require: n >= 0L && n <= 10000L && m0 >= 0L && m0 <= 10000L,
   proof_ensure: result => result >= 0L && result >= 8L * n * n,
 } {
-  8L * (n * n + n * m0 + m0 * m0)
+  let n2 = n * n
+  let nm = n * m0
+  let m2 = m0 * m0
+  proof_assert n2 >= 0L && nm >= 0L && m2 >= 0L
+  8L * (n2 + nm + m2)
 }
 
 ///|
