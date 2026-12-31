@@ -225,7 +225,10 @@ pub fn cone_partition_end(
   dim : Int32,
   total_m : Int32,
 ) -> Int32 where {
-  proof_require: offset >= 0 && dim >= 0 && offset + dim <= total_m,
+  proof_require: 0 <= offset &&
+  offset <= total_m &&
+  0 <= dim &&
+  dim <= total_m - offset,
   proof_ensure: result => offset <= result && result <= total_m,
 } {
   offset + dim
@@ -233,7 +236,7 @@ pub fn cone_partition_end(
 
 ///|
 /// 13. L1-cache tile endpoint `min(start + block_size, limit)` for blocked Cholesky/GEMM loops:
-/// proves strict forward progress (`start < result`) and strict upper bound (`result <= limit`).
+/// overflow-free Int32 guard proving strict forward progress (`start < result`) and `result <= limit`.
 pub fn tile_end_clamped(
   start : Int32,
   block_size : Int32,
@@ -242,10 +245,10 @@ pub fn tile_end_clamped(
   proof_require: 0 <= start && start < limit && block_size > 0,
   proof_ensure: result => start < result && result <= limit,
 } {
-  if start + block_size < limit {
-    start + block_size
-  } else {
+  if block_size >= limit - start {
     limit
+  } else {
+    start + block_size
   }
 }
 
