@@ -29,9 +29,13 @@ jobs:
       - name: Install MoonBit toolchain
         uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
 
-      - name: Install Z3 & Python scientific stack + Rust clarabel==0.11.1
+      - name: Install Z3 4.13.4 & Python scientific stack + Rust clarabel==0.11.1
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq z3
+          curl -sSL https://github.com/Z3Prover/z3/releases/download/z3-4.13.4/z3-4.13.4-x64-glibc-2.35.zip -o /tmp/z3.zip
+          unzip -q /tmp/z3.zip -d /tmp/z3_ext
+          sudo mv /tmp/z3_ext/z3-4.13.4-x64-glibc-2.35/bin/z3 /usr/local/bin/z3
+          sudo chmod +x /usr/local/bin/z3
+          z3 --version
           python3 -m pip install --quiet numpy scipy clarabel==0.11.1
 
       - name: Record Linux x86_64 runner metadata

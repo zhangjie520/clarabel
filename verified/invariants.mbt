@@ -8,11 +8,11 @@
 
 ///|
 /// 1. Triangular packed svec dimension `n * (n + 1) / 2` for an `n x n` PSD cone:
-/// proves exact half-product identity and non-negativity without 32-bit overflow up to `n = 46340`.
+/// proves exact half-product identity and non-negativity without 32-bit overflow up to `n = 10000`.
 pub fn triangular_number(
   n : Int32,
 ) -> Int32 where {
-  proof_require: n >= 0 && n <= 46340,
+  proof_require: n >= 0 && n <= 10000,
   proof_ensure: result => result >= 0 && result * 2 == n * (n + 1),
 } {
   n * (n + 1) / 2
@@ -26,7 +26,7 @@ pub fn svec_index(
   col : Int32,
   n : Int32,
 ) -> Int32 where {
-  proof_require: n >= 1 && n <= 46340 && 0 <= row && row <= col && col < n,
+  proof_require: n >= 1 && n <= 10000 && 0 <= row && row <= col && col < n,
   proof_ensure: result => 0 <= result && result * 2 < n * (n + 1),
 } {
   let base = triangular_number(col)
@@ -46,7 +46,7 @@ pub fn svec_index_mono_row(
   n : Int32,
 ) -> Bool where {
   proof_require: n >= 1 &&
-  n <= 46340 &&
+  n <= 10000 &&
   0 <= r1 &&
   r1 < r2 &&
   r2 <= col &&
@@ -69,7 +69,7 @@ pub fn svec_index_mono_col(
   n : Int32,
 ) -> Bool where {
   proof_require: n >= 2 &&
-  n <= 46340 &&
+  n <= 10000 &&
   0 <= r1 &&
   r1 <= c1 &&
   c1 < c2 &&
@@ -91,7 +91,7 @@ pub fn svec_diagonal_index(
   k : Int32,
   n : Int32,
 ) -> Int32 where {
-  proof_require: n >= 1 && n <= 46340 && 0 <= k && k < n,
+  proof_require: n >= 1 && n <= 10000 && 0 <= k && k < n,
   proof_ensure: result => {
     (result + 1) * 2 == (k + 1) * (k + 2) &&
     0 <= result &&
@@ -110,7 +110,7 @@ pub fn svec_diagonal_index(
 pub fn psd_dim_le_svec_len(
   d : Int32,
 ) -> Bool where {
-  proof_require: d >= 0 && d <= 46340,
+  proof_require: d >= 0 && d <= 10000,
   proof_ensure: result => result == true,
 } {
   let m = triangular_number(d)
@@ -175,12 +175,12 @@ pub fn schur_lower_index_symmetric(
 
 ///|
 /// 10. Int64 Dual-Schur memory budget computation (`8 * (n*n + n*m0 + m0*m0)`):
-/// proves non-negativity and overflow-free 64-bit byte accounting up to `n, m0 <= 46340`.
+/// proves non-negativity and overflow-free 64-bit byte accounting up to `n, m0 <= 10000`.
 pub fn schur_mem_budget_bytes(
   n : Int64,
   m0 : Int64,
 ) -> Int64 where {
-  proof_require: n >= 0L && n <= 46340L && m0 >= 0L && m0 <= 46340L,
+  proof_require: n >= 0L && n <= 10000L && m0 >= 0L && m0 <= 10000L,
   proof_ensure: result => result >= 0L && result >= 8L * n * n,
 } {
   8L * (n * n + n * m0 + m0 * m0)

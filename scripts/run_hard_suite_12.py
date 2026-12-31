@@ -57,6 +57,10 @@ os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
 os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
 os.environ["RAYON_NUM_THREADS"] = "1"
+if sys.platform.startswith("linux"):
+    import resource
+    limit = int(5.0 * 1024**3)
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 import scipy.sparse as sp
 import clarabel
 sys.path.insert(0, sys.argv[1])
