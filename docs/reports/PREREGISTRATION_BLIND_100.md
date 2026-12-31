@@ -14,7 +14,7 @@
 ## 1. Frozen Protocol & Observed Parameter Ranges
 
 - **Thread Pinning**: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1`, `RAYON_NUM_THREADS=1`.
-- **Verifier**: `v0.12.0` multi-coordinate, componentwise & split-cone-invariant [`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py) (`0 / 220` adversarial regression false `PASS`, `36 / 36` metamorphic/invariance checks).
+- **Verifier**: `v0.13.0` multi-coordinate, componentwise & Euclidean-projected split-cone-invariant [`scripts/external_kkt_verifier.py`](../../scripts/external_kkt_verifier.py) (`0 / 235` adversarial regression false `PASS`, `37 / 37` metamorphic/invariance checks).
 - **Post-Hoc `DIMACS ≤ 1e-8` Audit (`BOTH_1E6 ∧ DIMACS ≤ 1e-8`, same unaltered run)**: `E_full`: **`82/90` (`91.1%`)** vs `B_norm_only` `45/90`, `C_norm_pd` `60/90`, Rust Default `46/90`, **Rust BestFixed `53/90` (`+29/90 = +32.2 pp`)**, Rust Oracle-4 `65/90`. Full 100-case accounting: `88/90` bounded `BOTH_1E6` + `8/10` strict `PRIMAL_RAY_PASS` = `96/100` strict pre-registered task pass (`98/100` valid certificates incl. `2` certified `DUAL_RAY_PASS`).
 - **Observed Parameter Ranges across All 100 Instances**:
   - `d1 ∈ [3, 14]`, observed normalized `α_min ∈ [9.6e-5, 0.1207]`

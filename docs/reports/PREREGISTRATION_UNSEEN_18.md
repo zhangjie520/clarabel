@@ -31,8 +31,8 @@
 
 ## 2. Unaltered Post-Freeze Execution Results
 
-- **Pre-registration commit**: `f51554f` (frozen before any `v0.13.0` solver edits)
-- **Frozen `v0.13.0` solver core**: `92a8642` (execution run on `698ccd9`, which added only the `cmd/judge_bench` CLI with `0` diff across core solver modules)
+- **Pre-registration commit**: `f51554f` (frozen before any `v0.12.0+` solver edits)
+- **Evaluated `v0.13.0` solver core**: `454eacc` (raw per-file JSON receipts in `benchmarks/v100_linux_wasm/mac_arm64_unseen18.json` and `benchmarks/v100_linux_wasm/linux_x86_64_unseen18.json`)
 - **Comparator**: Upstream Rust `Clarabel.rs v0.11.1` (single-threaded `OPENBLAS_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`, 30.0 s timeout)
 - **External Auditor**: `scripts/external_kkt_verifier.py` (zero MoonBit dependency, raw unscaled KKT + 6-error DIMACS + componentwise `eta_p`/`eta_d`)
 
@@ -53,19 +53,19 @@
 |---|---|---|---:|---:|---|---:|---:|---|
 | `beaconfd` | Netlib LP | 262×435 | Solved (10) / 4.8ms | 7.73e-09 / 1.17e-08 | **BOTH_1E6** | Solved (10) / 3.5ms | 1.17e-08 / BOTH_1E6 | BOTH_1E6 (reg1e7) |
 | `capri` | Netlib LP | 353×741 | Solved (22) / 8.5ms | 9.25e-09 / 9.10e-09 | **CERT_1E8** | Solved (22) / 5.5ms | 9.10e-09 / CERT_1E8 | CERT_1E8 |
-| `etamacro` | Netlib LP | 688×1223 | Solved (24) / 33.6ms | 4.23e-09 / 2.46e-09 | **CERT_1E8** | Solved (24) / 23.0ms | 2.46e-09 / CERT_1E8 | CERT_1E8 |
-| `lotfi` | Netlib LP | 308×461 | Solved (21) / 4.3ms | 5.88e-10 / 3.78e-09 | **CERT_1E8** | Solved (21) / 3.2ms | 3.78e-09 / CERT_1E8 | CERT_1E8 |
-| `agg3` | Netlib LP | 302×818 | Solved (29) / 32.6ms | 4.48e-08 / 2.24e-08 | **BOTH_1E6** | Solved (29) / 19.7ms | 2.24e-08 / BOTH_1E6 | BOTH_1E6 (reg1e7) |
+| `etamacro` | Netlib LP | 688×1223 | Solved (24) / 23.8ms | 4.24e-09 / 2.46e-09 | **CERT_1E8** | Solved (24) / 22.9ms | 2.46e-09 / CERT_1E8 | CERT_1E8 |
+| `lotfi` | Netlib LP | 308×461 | Solved (21) / 4.9ms | 5.88e-10 / 3.78e-09 | **CERT_1E8** | Solved (21) / 3.4ms | 3.78e-09 / CERT_1E8 | CERT_1E8 |
+| `agg3` | Netlib LP | 302×818 | Solved (29) / 23.7ms | 4.50e-08 / 2.25e-08 | **BOTH_1E6** | Solved (29) / 19.0ms | 2.24e-08 / BOTH_1E6 | BOTH_1E6 (reg1e7) |
 | `HS52` | Maros-Meszaros | 5×3 | Solved (0) / 0.0ms | 1.11e-15 / 5.22e-16 | **CERT_1E8** | Solved (0) / 0.1ms | 6.62e-16 / CERT_1E8 | CERT_1E8 |
-| `HS118` | Maros-Meszaros | 15×59 | Solved (11) / 0.2ms | 2.07e-08 / 1.19e-08 | **STRICT_1E6** | Solved (11) / 0.1ms | 1.19e-08 / STRICT_1E6 | STRICT_1E6 |
-| `CVXQP3_S` | Maros-Meszaros | 100×275 | Solved (11) / 1.5ms | 1.65e-10 / 8.26e-11 | **CERT_1E8** | Solved (11) / 1.2ms | 8.26e-11 / CERT_1E8 | CERT_1E8 |
-| `DUAL4` | Maros-Meszaros | 75×151 | Solved (12) / 2.5ms | 7.17e-10 / 2.88e-10 | **CERT_1E8** | Solved (12) / 2.3ms | 2.88e-10 / CERT_1E8 | CERT_1E8 |
-| `CONT-050` | Maros-Meszaros | 2597×7595 | Solved (9) / 137.8ms | 1.19e-09 / 5.37e-10 | **CERT_1E8** | Solved (9) / 56.3ms | 5.37e-10 / CERT_1E8 | CERT_1E8 |
-| `truss5` | SDPLIB 1.2 | 208×1816, PSD 10×10 | Solved (18) / 7.01s | 2.56e-07 / 1.45e-07 | **STRICT_1E6** | AlmostSolved (19) / 385.0ms | 4.25e-06 / REDUCED | STRICT_1E6 (reg1e7) |
-| `control4` | SDPLIB 1.2 | 231×1030, PSD 40×40 | Solved (32) / 645.6ms | 5.19e-08 / 1.17e-07 | **STRICT_1E6** | Solved (32) / 726.2ms | 2.88e-03 / KKT_1E6 | KKT_1E6 (no_chordal) |
-| `hinf4` | SDPLIB 1.2 | 13×51, PSD 6×6 | AlmostSolved (25) / 1.7ms | 3.29e-08 / 6.19e-05 | REDUCED | Solved (20) / 1.4ms | 8.65e-06 / REDUCED | KKT_1E6 (no_chordal) |
+| `HS118` | Maros-Meszaros | 15×59 | Solved (11) / 0.2ms | 2.07e-08 / 1.19e-08 | **STRICT_1E6** | Solved (11) / 0.2ms | 1.19e-08 / STRICT_1E6 | STRICT_1E6 |
+| `CVXQP3_S` | Maros-Meszaros | 100×275 | Solved (11) / 2.0ms | 1.65e-10 / 8.26e-11 | **CERT_1E8** | Solved (11) / 1.5ms | 8.26e-11 / CERT_1E8 | CERT_1E8 |
+| `DUAL4` | Maros-Meszaros | 75×151 | Solved (12) / 2.7ms | 7.17e-10 / 2.88e-10 | **CERT_1E8** | Solved (12) / 2.3ms | 2.88e-10 / CERT_1E8 | CERT_1E8 |
+| `CONT-050` | Maros-Meszaros | 2597×7595 | Solved (9) / 64.5ms | 1.19e-09 / 5.37e-10 | **CERT_1E8** | Solved (9) / 53.0ms | 5.37e-10 / CERT_1E8 | CERT_1E8 |
+| `truss5` | SDPLIB 1.2 | 208×1816, PSD 10×10 | Solved (18) / 1.29s (Linux 1.74s) | 2.52e-07 / 1.42e-07 | **STRICT_1E6** | Solved (18) / 438.3ms (Linux 450.0ms) | 1.21e-07 / STRICT_1E6 | STRICT_1E6 (no_chordal) |
+| `control4` | SDPLIB 1.2 | 231×1030, PSD 40×40 | Solved (32) / 419.4ms (Linux 572.8ms) | 6.16e-08 / 1.08e-07 | **STRICT_1E6** | Solved (35) / 672.5ms (Linux 986.1ms) | 4.21e-03 / KKT_1E6 | KKT_1E6 |
+| `hinf4` | SDPLIB 1.2 | 13×51, PSD 6×6 | AlmostSolved (23) / 1.5ms | 7.16e-08 / 5.28e-05 | REDUCED | Solved (22) / 34.4ms | 1.32e-05 / KKT_1E6 | KKT_1E6 (reg1e7) |
 | `theta2` | SDPLIB 1.2 | 498×5050, PSD 100×100 | Solved (12) / 290.3ms (Linux 376.7ms) | 9.12e-10 / 4.56e-10 | **CERT_1E8** | Solved (10) / 14.74s (Linux 18.75s) | 9.04e-08 / STRICT_1E6 | STRICT_1E6 (chordal=false: 14.80s Mac / 18.84s Linux) |
-| `gpp124-1` | SDPLIB 1.2 | 125×7750, PSD 124×124 | Solved (30) / 775.7ms (Linux 1.05s) | 4.19e-07 / 3.28e-07 | **STRICT_1E6** | TIMEOUT (0) / 30.00s | — / TIMEOUT | TIMEOUT |
-| `arch2` | SDPLIB 1.2 | 174×13215, PSD 161×161 | Solved (25) / 3.06s | 3.08e-10 / 1.71e-10 | **CERT_1E8** | Solved (24) / 1.74s | 3.56e-08 / STRICT_1E6 | STRICT_1E6 |
+| `gpp124-1` | SDPLIB 1.2 | 125×7750, PSD 124×124 | Solved (30) / 775.7ms (Linux 1.05s) | 2.26e-07 / 3.28e-07 | **STRICT_1E6** | TIMEOUT (0) / 30.00s | — / TIMEOUT | TIMEOUT |
+| `arch2` | SDPLIB 1.2 | 174×13215, PSD 161×161 | Solved (25) / 1.76s (Linux 2.27s) | 3.31e-10 / 1.73e-10 | **CERT_1E8** | Solved (24) / 1.64s (Linux 2.64s) | 3.99e-08 / STRICT_1E6 | STRICT_1E6 |
 | `mcp500-1` | SDPLIB 1.2 | 500×125250, PSD 500×500 | Solved (13) / 3.10s (Linux 4.10s) | 3.01e-09 / 2.94e-09 | **CERT_1E8** | Solved (12) / 1.01s (Linux 1.55s) | 1.18e-08 / STRICT_1E6 | STRICT_1E6 |
-| `gpp500-1` | SDPLIB 1.2 | 501×125250, PSD 500×500 | AlmostSolved (22) / 29.84s (Linux 29.86s, 0 overrun) | 2.02e-05 / 1.41e-05 | REDUCED (hard 30s cap) | ERROR / TIMEOUT | — / FAIL | FAIL |
+| `gpp500-1` | SDPLIB 1.2 | 501×125250, PSD 500×500 | AlmostSolved (22) / 29.84s (Linux 29.86s, 0 overrun) | 1.28e-04 / 1.41e-05 | REDUCED (hard 30s cap) | ERROR / TIMEOUT | — / FAIL | FAIL |

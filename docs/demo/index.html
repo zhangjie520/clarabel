@@ -1026,7 +1026,7 @@
           <div class="section-head">
             <div>
               <h1 class="studio-title">2D Quadrotor MPC Safe Corridor &amp; Certified Farkas Halt</h1>
-              <p class="studio-desc">Receding-horizon 89-variable, 243-constraint QP solved live in Wasm every frame. Drag the crimson obstacle into the corridor to watch live replanning, or trigger a hard-corridor conflict for an instant certified <code>PrimalInfeasible</code> Farkas halt.</p>
+              <p class="studio-desc">Receding-horizon 89-variable, 243-constraint QP solved live in Wasm every frame. Drag the crimson obstacle into the corridor to watch live replanning, or trigger a hard-corridor conflict so the optimization model is certified <code>PrimalInfeasible</code> (Farkas ray verified) and replanning halts.</p>
             </div>
             <span id="mpcRateTag" class="tag ok">Measuring…</span>
           </div>
@@ -1160,7 +1160,7 @@
             <div class="section-head">
               <div>
                 <h1 class="studio-title">Lyapunov Stability LMI</h1>
-                <p class="studio-desc">Certify asymptotic stability of <code>dx/dt = Ax</code> via SDP: <code>min tr(P)</code> s.t. <code>P &succeq; &epsilon;I</code>, <code>A&top;P + PA &preceq; &minus;Q</code>. Drag damping <code>c &le; 0</code> to trigger a certified Farkas instability proof.</p>
+                <p class="studio-desc">Certify asymptotic stability of <code>dx/dt = Ax</code> via SDP: <code>min tr(P)</code> s.t. <code>P &succeq; &epsilon;I</code>, <code>A&top;P + PA &preceq; &minus;Q</code>. Drag damping <code>c &lt; 0</code> for diverging unstable orbits (or <code>c = 0</code> for marginally stable center orbits, strict LMI infeasible) to trigger a certified Farkas proof.</p>
               </div>
               <span class="tag">2&times;PSD</span>
             </div>
@@ -2178,7 +2178,7 @@
         ctx.lineWidth = 4;
         ctx.strokeRect(boxTL.x + 2, boxTL.y + 2, boxBR.x - boxTL.x - 4, boxBR.y - boxTL.y - 4);
 
-        const bw = 820, bh = 114;
+        const bw = 920, bh = 114;
         const bx = cw / 2 - bw / 2, by = ch / 2 - bh / 2;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(bx, by, bw, bh);
@@ -2188,11 +2188,11 @@
         ctx.fillStyle = "#be123c";
         ctx.font = "700 22px ui-monospace, monospace";
         ctx.textAlign = "center";
-        ctx.fillText("CERTIFIED FARKAS HALT · PRIMAL INFEASIBLE", cw / 2, by + 44);
+        ctx.fillText("CERTIFIED PRIMAL INFEASIBLE · REPLANNING HALTED", cw / 2, by + 44);
         ctx.fillStyle = "#3d414d";
-        ctx.font = "500 16px ui-monospace, monospace";
+        ctx.font = "500 15.5px ui-monospace, monospace";
         const dualR = res.certificate ? fmtSci(res.certificate.dual_residual_inf) : "—";
-        ctx.fillText(`Hard corridor conflict · Farkas ray verified (dual_res=${dualR})`, cw / 2, by + 80);
+        ctx.fillText(`Optimization model certified PrimalInfeasible (Farkas ray verified, dual_res=${dualR})`, cw / 2, by + 80);
       }
 
       ctx.fillStyle = "#767a85";
@@ -2489,6 +2489,12 @@
       const n = res.n_states;
       const A = res.a_sys || [];
       const P = res.p_matrix || [];
+      const isMarginal =
+        n === 2 &&
+        !res.is_stable &&
+        A.length === 2 &&
+        Math.abs(A[0][0] + A[1][1]) < 1e-9 &&
+        A[0][0] * A[1][1] - A[0][1] * A[1][0] > 0;
       const eigTxt = n === 2 ? format2x2Eigenvalues(A) : "3D Hurwitz";
       const aLines = A.map((row) => "[ " + row.map((v) => v.toFixed(2).padStart(6)).join(", ") + " ]").join("<br/>");
       $("lyapMatrixBox").className = "note-strip mono " + (res.is_stable ? "ok" : "err");
@@ -2496,12 +2502,16 @@
         `<strong>System A (${n}&times;${n})</strong> &middot; ${eigTxt}<br/>${aLines}<br/>` +
         (res.is_stable
           ? `Hurwitz Stable &middot; &lambda;<sub>min</sub>(P) = ${fmtNum(res.min_p_eig, 4)} &gt; 0 &middot; &alpha; &ge; ${fmtNum(res.decay_rate_bound, 4)}/s`
-          : `Non-Hurwitz Unstable &middot; Certified ${res.status} (Farkas Ray)`);
+          : isMarginal
+            ? `Marginally Stable (c = 0, Re(&lambda;) = 0) &middot; Strict LMI Certified ${res.status} (Farkas Ray)`
+            : `Non-Hurwitz Unstable (c &lt; 0) &middot; Certified ${res.status} (Farkas Ray)`);
 
       if (n === 2) {
         $("domainTitle").textContent = res.is_stable
           ? "2D Phase Portrait — Vector Field (ẋ = Ax) & Certified Lyapunov Ellipses (xᵀPx = c)"
-          : "2D Phase Portrait — Diverging Vector Field (Certified PrimalInfeasible Farkas Proof)";
+          : isMarginal
+            ? "2D Phase Portrait — Marginally Stable Center Orbits (Strict LMI Certified PrimalInfeasible)"
+            : "2D Phase Portrait — Diverging Vector Field (Certified PrimalInfeasible Farkas Proof)";
         $("domainMeta").textContent = eigTxt;
 
         const W = 720, H = 370, cx = W / 2, cy = H / 2, scaleX = 110, scaleY = 82;
@@ -2590,7 +2600,7 @@
           svg += `<circle cx="${xOf(x0).toFixed(1)}" cy="${yOf(y0).toFixed(1)}" r="3.6" fill="${col}"/>`;
         }
         svg += `<circle cx="${cx}" cy="${cy}" r="5" fill="${res.is_stable ? "#047857" : "#be123c"}" stroke="#ffffff" stroke-width="2"/>`;
-        svg += `<text x="16" y="${H - 8}" fill="#646874" font-size="10.5" font-family="ui-monospace, monospace">${res.is_stable ? "Arrows: vector field ẋ = Ax · Blue: RK4 trajectories · Green dashed: certified xᵀPx level sets" : "Arrows: unstable field ẋ = Ax · Crimson: diverging flow · No P ≻ 0 exists (Farkas certified)"}</text>`;
+        svg += `<text x="16" y="${H - 8}" fill="#646874" font-size="10.5" font-family="ui-monospace, monospace">${res.is_stable ? "Arrows: vector field ẋ = Ax · Blue: RK4 trajectories · Green dashed: certified xᵀPx level sets" : isMarginal ? "Arrows: conservative field ẋ = Ax · Closed center orbits (not asymptotically stable) · Strict LMI infeasible" : "Arrows: unstable field ẋ = Ax · Crimson: diverging flow · No P ≻ 0 exists (Farkas certified)"}</text>`;
         $("domainChartWrap").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
       } else {
         $("domainTitle").textContent = `Certified ${n}×${n} Attitude Controller Lyapunov Matrix P ≻ 0`;
@@ -2611,7 +2621,11 @@
       } else {
         $("domainSecondaryWrap").innerHTML = `
           <div class="note-strip err">
-            <strong>Certified Farkas Instability Proof:</strong> Clarabel proved no symmetric positive-definite matrix <code>P &succ; 0</code> satisfies <code>A&top;P + PA &preceq; &minus;Q</code> (Farkas ray independently verified in <code>diagnostics.mbt</code>).
+            <strong>Certified Farkas Non-Hurwitz Proof:</strong> ${
+              isMarginal
+                ? "System is marginally stable (<code>c = 0</code>, purely imaginary eigenvalues) — not asymptotically stable, so no <code>P &succ; 0</code> satisfies strict <code>A&top;P + PA &preceq; &minus;Q</code>"
+                : "Clarabel proved no symmetric positive-definite matrix <code>P &succ; 0</code> satisfies <code>A&top;P + PA &preceq; &minus;Q</code>"
+            } (Farkas ray independently verified in <code>diagnostics.mbt</code>).
           </div>`;
       }
     }
