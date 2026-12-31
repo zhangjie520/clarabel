@@ -15,7 +15,13 @@ pub fn triangular_number(
   proof_require: n >= 0 && n <= 10000,
   proof_ensure: result => result >= 0 && result * 2 == n * (n + 1),
 } {
-  n * (n + 1) / 2
+  let q = n / 2
+  if n == 2 * q {
+    q * (n + 1)
+  } else {
+    proof_assert n == 2 * q + 1
+    n * (q + 1)
+  }
 }
 
 ///|
