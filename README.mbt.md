@@ -8,9 +8,9 @@
 
 **A complete 7-cone convex optimizer in `162.9 KB` Brotli `wasm-gc` WebAssembly — 100% pure MoonBit, zero FFI.**
 
-| **`162.9 KB`** `wasm-gc` Brotli | **`88 / 90` vs `59 / 90`** Blind 100 | **`~50×` Faster** on `theta2` |
+| **`162.9 KB`** `wasm-gc` Brotli | **`88 / 90` vs `59 / 90`** Blind 100 | **`5 / 6` vs `0 / 6`** Mixed `PSD(300..512)` |
 | :--- | :--- | :--- |
-| All 7 cones + SDP + parsers offline (`590.6 KB` raw `wasm-gc`; Browser Studio loads `186.7 KB` Br / `610.7 KB` raw linear `wasm`) | Pre-registered `GenPowerCone` Linux CI (`30 : 1` paired wins vs Rust BestFixed, $p = 2.98\times 10^{-8}$, `0` panics) | Matrix-free Dual-Schur SDP: `290.3 ms` Mac / `376.7 ms` Linux vs Rust `14.74 s` / `18.75 s` (`198×` tighter DIMACS) |
+| All 7 cones + SDP + parsers offline (`590.6 KB` raw `wasm-gc`; Browser Studio loads `186.7 KB` Br / `610.7 KB` raw linear `wasm`) | Pre-registered `GenPowerCone` Linux CI (`30 : 1` paired wins vs Rust BestFixed, $p = 2.98\times 10^{-8}$, `0` panics) | Matrix-free Dual-Schur on Linux 5 GiB (`0` overruns, `112 MiB` Peak RSS at `d=512`) vs Rust `6 / 6` `OOM_OR_ABORT`; Mac `6 / 6` |
 
 - **Zero-FFI 4-Target Portability**: One pure-MoonBit codebase (`v0.13.0`, Apache-2.0) compiles to `wasm`, `wasm-gc`, `js`, and `native` — solving LP, QP, SOCP, Exp, Power, GenPower, and PSD cones directly in the browser with no C/Fortran toolchain.
 - **Generalized Power Cone Breakthrough**: Pairing Rank-(3,3) Primal-Dual scaling with $O(d)$ 3rd-order correction resolves a `-258` standalone degradation into a **`+318` interaction** (`393 → 135 → 491 / 500` causal ablation; `88 / 90` vs `59 / 90` pre-registered Linux blind test).
@@ -67,7 +67,7 @@ Standard explicit symmetric-Kronecker KKT assembly requires $O(d^4)$ theoretical
 | **`arch0`** (`161×161` Hard SDPLIB) | **`1.87 s` / `2.57 s`** · `CERT_1E8` (`2.55e-9`) | `5.03 s` / `7.35 s` (`faer`, `1.02e-7`) | **`2.69×` Mac / `2.86×` Linux faster** (`40×` tighter DIMACS: `2.55e-9` vs `1.02e-7`) |
 | **`gpp124-1`** (`124×124` Unseen SDPLIB) | **`775.7 ms` / `1.05 s`** · `STRICT_1E6` (`3.28e-7`) | `TIMEOUT` (`30.0 s`) on both Default & `chordal=false` | Solves cleanly where Rust times out |
 | **`mcp500-1`** (`500×500`, `116.88 GiB` theor. Kron.) | **`3.10 s` / `4.10 s`** · `CERT_1E8` (`2.94e-9`) | `1.01 s` / `1.55 s` (`1.18e-8`; `chordal=false`: `ERROR`) | Zero FFI, `4×` tighter DIMACS (`2.94e-9` vs `1.18e-8`), no explicit $O(d^4)$ matrix |
-| **Mixed `PSD(300..512) + Zero/SOC`** (6 cases, Linux 5 GiB cap) | **Linux: `5 / 6` `CERT_1E8`** (`0` overruns) · **Mac: `6 / 6` `CERT_1E8`** (measured Peak RSS `/usr/bin/time -l`: **`40.3–40.5 MiB`** at `d=300`, **`112.2–112.3 MiB`** at `d=512`) | **Linux: `OOM_OR_ABORT (SIGABRT)` on `6 / 6`** *(cf. Linux Hard 12 alloc-fails: `theta6` `16.3 GB`, `maxG51` `32.3 GB`)* | Same-platform Linux: `5 / 6` solved vs Rust `6 / 6` abort; `112 MiB` self Peak RSS at `d = 512` |
+| **Mixed `PSD(300..512) + Zero/SOC`** (6 cases, Linux 5 GiB cap) | **Linux: `5 / 6` `CERT_1E8`** (`0` overruns) · **Mac: `6 / 6` `CERT_1E8`** (measured Peak RSS `/usr/bin/time -l`: **`40.3–40.5 MiB`** at `d=300`, **`112.2–112.3 MiB`** at `d=512`) | **Linux: `OOM_OR_ABORT (SIGABRT)` on `6 / 6`** | Same-platform Linux: `5 / 6` solved vs Rust `6 / 6` abort; `112 MiB` self Peak RSS at `d = 512` |
 
 ---
 
@@ -94,14 +94,14 @@ All 78 unmodified third-party standard files (`48 Core + 12 Hard + 18 Pre-Regist
 
 ### 4. Adversarial Certificate Hardening & Z3 Discrete Safety Contracts
 
-Across five rounds of red-team attacks against our independent zero-MoonBit verifier ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py), mirrored in [`diagnostics.mbt`](./diagnostics.mbt)), we closed redundant-row scale pollution (A), cross-coordinate residual masking (B), split-cone projected-margin loss (C), $A$-weighted negative cancellation (D), and $M = 2^{24}$ SOC/PSD projected stationarity (E) using componentwise backward errors ($\eta_p, \eta_d$) and exact Euclidean cone projection for `Nonneg`/`SOC`/`PSD` (conservative `UNVERIFIED` fallback on asymmetric cone defects). The regression suite achieves **`235 / 235` invalid rejected (`0` false `PASS`, `0` `UNVERIFIED`) + `37 / 37` valid metamorphic & split-cone invariance checks accepted** — and **`0` generic `UNVERIFIED` verdicts across all 78 real files** (`72 PASS`, `1 LARGE_SCALE_UNVERIFIED` `hinf12`, [`docs/reports/CERT_DEFINITION.md`](./docs/reports/CERT_DEFINITION.md)) — complemented by **`15 / 15` discrete safety contracts proved via `moon prove verified` (Z3 SMT)** over verified reference index/bounds models in [`verified/invariants.mbt`](./verified/invariants.mbt).
+Across five rounds of red-team attacks against our independent zero-MoonBit verifier ([`scripts/external_kkt_verifier.py`](./scripts/external_kkt_verifier.py), mirrored in [`diagnostics.mbt`](./diagnostics.mbt)), we closed redundant-row scale pollution (A), cross-coordinate residual masking (B), split-cone projected-margin loss (C), $A$-weighted negative cancellation (D), and $M = 2^{24}$ SOC/PSD projected stationarity (E) using componentwise backward errors ($\eta_p, \eta_d$) and exact Euclidean cone projection for `Nonneg`/`SOC`/`PSD` (conservative `UNVERIFIED` fallback on asymmetric cone defects). The regression suite achieves **`235 / 235` invalid rejected (`0` false `PASS`) + `37 / 37` valid metamorphic & split-cone invariance checks accepted** ([`docs/reports/CERT_DEFINITION.md`](./docs/reports/CERT_DEFINITION.md)), complemented by **`15 / 15` discrete safety contracts proved via `moon prove verified` (Z3 SMT)** over verified reference index/bounds models in [`verified/invariants.mbt`](./verified/invariants.mbt).
 
 ---
 
 ### 5. Install, CLI & Quick Start (`moonc >= 1.0.0-rc3`)
 
 ```bash
-moon add zhangjie520/clarabel   # published as 0.13.0 on mooncakes.io (pre-1.0 GA registry policy)
+moon add zhangjie520/clarabel   # v0.13.0 on mooncakes.io
 ```
 
 Verify any unseen `.mps`, `.qps`, `.sif`, `.dat-s`, or `.json` file directly with the standalone pure-MoonBit native CLI (`142 / 142` cross-target tests across `wasm`, `wasm-gc`, `js` + `143 / 143` `native`, `0` warnings across 3-OS × 4-target debug+release CI):

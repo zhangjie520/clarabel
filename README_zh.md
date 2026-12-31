@@ -8,9 +8,9 @@
 
 **`162.9 KB` Brotli `wasm-gc` WebAssembly 装下完整七锥凸优化求解器——100% 纯 MoonBit、零 FFI。**
 
-| **`162.9 KB`** `wasm-gc` Brotli | **`88 / 90` vs `59 / 90`** 盲测 100 | **`~50×` 加速** `theta2` |
+| **`162.9 KB`** `wasm-gc` Brotli | **`88 / 90` vs `59 / 90`** 盲测 100 | **`5 / 6` vs `0 / 6`** 混合锥 `PSD(300..512)` |
 | :--- | :--- | :--- |
-| 全七锥 + SDP + 标准解析器离线运行（`wasm-gc` 原始 `590.6 KB`；浏览器工作台加载线内存 `186.7 KB` Br / `610.7 KB` 原始） | 预注册广义幂锥 Linux CI 盲测（对比 Rust 最佳固定配置配对独占 `30 : 1`，$p = 2.98\times 10^{-8}$，零 panic） | 无矩阵 Dual-Schur SDP：Mac `290.3 ms` / Linux `376.7 ms` 对比 Rust `14.74 s` / `18.75 s`（DIMACS 紧 `198×`） |
+| 全七锥 + SDP + 标准解析器离线运行（`wasm-gc` 原始 `590.6 KB`；浏览器工作台加载线内存 `186.7 KB` Br / `610.7 KB` 原始） | 预注册广义幂锥 Linux CI 盲测（对比 Rust 最佳固定配置配对独占 `30 : 1`，$p = 2.98\times 10^{-8}$，零 panic） | 无矩阵 Dual-Schur：Linux 5 GiB 同平台 `5 / 6` 认证通过（`d=512` 峰值 RSS `112 MiB`）对比 Rust `6 / 6` `OOM_OR_ABORT`；Mac `6 / 6` |
 
 - **零 FFI 四端交付**：单份纯 MoonBit 源码（`v0.13.0`，Apache-2.0）编译至 `wasm`、`wasm-gc`、`js` 与 `native`，无需任何 C/Fortran 工具链即可在浏览器离线求解 LP / QP / SOCP / Exp / Power / GenPower / SDP。
 - **广义幂锥算法突破**：将 Rank-(3,3) 原对偶缩放与 $O(d)$ 三阶校正配对，把单加三阶校正的 `-258` 退化反转为 **`+318` 二阶交互**（500 题消融 `393 → 135 → 491 / 500`；Linux 预注册盲测 `88 / 90` vs `59 / 90`）。
@@ -56,7 +56,7 @@ python3 scripts/quickstart_verify.py
 | **`arch0`**（`161×161` 压力集） | **`1.87 s` / `2.57 s`** · `CERT_1E8`（`2.55e-9`） | `5.03 s` / `7.35 s`（`faer`，`1.02e-7`） | **快 `2.69×` / `2.86×`**，残差紧 `40×`（`2.55e-9` vs `1.02e-7`） |
 | **`gpp124-1`**（`124×124` 未见集） | **`775.7 ms` / `1.05 s`** · `STRICT_1E6`（`3.28e-7`） | 默认与 `chordal=false` 均 `TIMEOUT`（`30 s`） | 稳定求解上游超时题 |
 | **`mcp500-1`**（`500×500`，理论显式需 `116.88 GiB`） | **`3.10 s` / `4.10 s`** · `CERT_1E8`（`2.94e-9`） | `1.01 s` / `1.55 s`（`1.18e-8`；`chordal=false`: `ERROR`） | 零 FFI，DIMACS 紧 `4×`（`2.94e-9` vs `1.18e-8`），无 $O(d^4)$ 显式矩阵 |
-| **混合锥 `PSD(300..512) + Zero/SOC`**（6 题，Linux 5 GiB 上限） | **Linux `5 / 6` `CERT_1E8`**（`0` 超时违约）· **Mac `6 / 6` `CERT_1E8`**（`/usr/bin/time -l` 实测峰值 RSS：`d=300` **`40.3–40.5 MiB`**，`d=512` **`112.2–112.3 MiB`**） | **Linux `6 / 6` `OOM_OR_ABORT (SIGABRT)`** *（参见 Linux Hard 12 分配失败日志：`theta6` `16.3 GB`、`maxG51` `32.3 GB`）* | 同平台 Linux：`5 / 6` 认证通过 vs Rust `6 / 6` 内存溢出终止；`d = 512` 实测仅占 `112 MiB` 峰值内存 |
+| **混合锥 `PSD(300..512) + Zero/SOC`**（6 题，Linux 5 GiB 上限） | **Linux `5 / 6` `CERT_1E8`**（`0` 超时违约）· **Mac `6 / 6` `CERT_1E8`**（`/usr/bin/time -l` 实测峰值 RSS：`d=300` **`40.3–40.5 MiB`**，`d=512` **`112.2–112.3 MiB`**） | **Linux `6 / 6` `OOM_OR_ABORT (SIGABRT)`** | 同平台 Linux：`5 / 6` 认证通过 vs Rust `6 / 6` 内存溢出终止；`d = 512` 实测仅占 `112 MiB` 峰值内存 |
 
 ---
 
@@ -73,14 +73,14 @@ python3 scripts/quickstart_verify.py
 
 - **单线程原生速度（48 题核心集几何平均）**：整体比 Rust 慢 `7%` 冷 / `13%` 暖（Mac `1.07×` / `1.13×`）与慢 `18%` 冷 / `22%` 暖（Linux `1.18×` / `1.22×`），但在 **SDPLIB 1.2 上整体快于 Rust（Mac `0.82×` 冷 / `0.87×` 暖；Linux `0.93×` 冷）**；`pilot87` 经超节点尾展开加速 `4.5×` 至 `4.41 s`（Mac）/ `6.09 s`（Linux）。
 - **实测 WebAssembly 运行指标**：`wasm-gc` 为 **`590.6 KB` 原始 / `208.8 KB` gzip / `162.9 KB` Brotli**（冷启 `1.16 / 3.48 ms`，V8 堆 `9.2 / 12.9 MB`，`gp500_122` `1.55 ms`、无人机 MPC `0.72 ms`、12 点投资组合 `1.13 ms`、100×100 弦分解 SDP `7.06 ms`）；浏览器工作台加载的线内存 `docs/demo/clarabel_demo.wasm` 为 `610.7 KB` 原始（`238.4 KB` gz / `186.7 KB` Brotli）。
-- **五轮验证器攻防与 Z3 离散安全契约**：针对冗余行（A）、跨坐标遮蔽（B）、拆锥投影裕度归零（C）、$A$ 加权抵消（D）与 $M=2^{24}$ SOC/PSD 投影平稳性漏洞（E）完成全七锥加固，达成 **`235 / 235` 伪造证书全拦截（`0` 误判、`0` `UNVERIFIED`）+ `37 / 37` 有效变形/拆锥不变性全通过**，且 78 份真实文件仅 `0` 例通用 `UNVERIFIED`（[`CERT_DEFINITION.md`](./docs/reports/CERT_DEFINITION.md)）；并在 [`verified/invariants.mbt`](./verified/invariants.mbt) 用 **`moon prove verified`（Z3 SMT）机械证明 15 / 15 项离散安全契约（索引与内存预算参考模型）**。
+- **五轮验证器攻防与 Z3 离散安全契约**：针对冗余行（A）、跨坐标遮蔽（B）、拆锥投影裕度归零（C）、$A$ 加权抵消（D）与 $M=2^{24}$ SOC/PSD 投影平稳性漏洞（E）完成全七锥加固，达成 **`235 / 235` 伪造证书全拦截（`0` 误判）+ `37 / 37` 有效变形/拆锥不变性全通过**（[`CERT_DEFINITION.md`](./docs/reports/CERT_DEFINITION.md)）；并在 [`verified/invariants.mbt`](./verified/invariants.mbt) 用 **`moon prove verified`（Z3 SMT）机械证明 15 / 15 项离散安全契约（索引与内存预算参考模型）**。
 
 ---
 
 ### 安装、边界与文档导航（`moonc >= 1.0.0-rc3`）
 
 ```bash
-moon add zhangjie520/clarabel   # mooncakes.io 发布版本 0.13.0（匹配 1.0 GA 前注册表规范）
+moon add zhangjie520/clarabel   # mooncakes.io v0.13.0
 moon run --target native --release cmd/judge_bench -- --input path/to/files --tol 1e-8 --time-limit 30 --json out.json
 ```
 

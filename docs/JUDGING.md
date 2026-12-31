@@ -35,7 +35,7 @@ Open [**zhangjie520.github.io/clarabel/demo/**](https://zhangjie520.github.io/cl
 
 1. **Lyapunov Stability LMI (`#lyapunov`, SDP — default landing tab)**:
    - Displays a live 2D phase-space vector field ($\dot{x}=Ax$), RK4 trajectories, exact eigenvalues, and certified Lyapunov energy ellipses ($x^T P x = c$) solved in `< 1 ms` offline Wasm.
-   - Click **`Unstable (c=−0.4)`** (or drag Damping **`c < 0`**) to see a crimson diverging vector field with an independently certified **`PrimalInfeasible` Farkas proof** (at **`c = 0`**, eigenvalues are purely imaginary — marginally stable center orbits where the *strict* Lyapunov LMI is certified infeasible, rather than diverging).
+   - Click **`Unstable (c=−0.4)`** (or drag Damping **`c < 0`**) to see a crimson diverging vector field with an independently certified **`PrimalInfeasible` Farkas proof** (at **`c = 0`**, eigenvalues are purely imaginary — marginally stable center orbits where the *strict* Lyapunov LMI is certified infeasible).
 2. **GenPowerCone Reversal Lab (`#genpow`)**:
    - Replays `gp500_112` (Rust stalls 122 iters `FAIL`) and `gp500_122` (Rust panics) live in browser Wasm (`Solved · STRICT PASS`, 16 iters).
    - Click **`3rd-Order Only (No PD)`** to reproduce the negative causal ablation live, then click **`Full (All ON)`** to watch instant recovery.

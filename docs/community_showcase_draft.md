@@ -73,7 +73,7 @@ MoonBit 在这里给出了非常独特的组合优势：
 
 1. **浏览器离线求解（无需上传）**：打开 [zhangjie520.github.io/clarabel/demo/](https://zhangjie520.github.io/clarabel/demo/)，切换到 **File Solver** 标签页，直接点击内置的未改动 SDPLIB 标准题 `control1.dat-s`（或拖入任意本地 `.mps` / `.qps` / `.dat-s` / `.json` 文件），浏览器内的纯 Wasm 内核（`610.7 KB` 原始 / `186.7 KB` Brotli）实时完成解析、求解与未缩放 KKT 验证；
 2. **导出完整原对偶证书**：点击导出 JSON，获得完整的未缩放解向量 $(x, s, z)$、目标值与残差明细；
-3. **独立外部校验器复验**：用零 MoonBit 依赖的第三方 Python/NumPy/SciPy 校验器独立验算原始文件与导出解，确认原生 KKT、DIMACS 2-范数与逐分量后向误差全部达标：
+3. **独立外部校验器复验**：用零 MoonBit 依赖的独立实现的外部 Python/NumPy/SciPy 校验器验算原始文件与导出解，确认原生 KKT、DIMACS 2-范数与逐分量后向误差全部达标：
 
 ```bash
 # 直接在本地用纯 MoonBit 原生 CLI 求解并校验目录内所有标准文件
