@@ -205,12 +205,24 @@ pub fn DefaultSolver::unset_termination_callback(self : DefaultSolver) -> Unit {
 }
 
 ///|
-fn DefaultSolver::default_start(self : DefaultSolver) -> Unit {
+fn DefaultSolver::default_start(
+  self : DefaultSolver,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
+) -> Bool {
+  if budget.is_expired() {
+    return false
+  }
   if self.cones.symmetric {
     self.cones.set_identity_scaling()
-    ignore(self.kktsystem.update_for_initial_point(self.cones, self.settings))
-    ignore(
-      self.kktsystem.solve_initial_point(
+    if !self.kktsystem.update_for_initial_point(
+        self.cones,
+        self.settings,
+        budget~,
+      ) ||
+      budget.is_expired() {
+      return false
+    }
+    if !self.kktsystem.solve_initial_point(
         self.data.p,
         self.data.q,
         self.data.b,
@@ -219,11 +231,16 @@ fn DefaultSolver::default_start(self : DefaultSolver) -> Unit {
         self.variables.z,
         self.cones,
         self.settings,
-      ),
-    )
-    self.variables.symmetric_initialization(self.cones)
+        budget~,
+      ) ||
+      budget.is_expired() {
+      return false
+    }
+    self.variables.symmetric_initialization(self.cones, budget~)
+    !budget.is_expired()
   } else {
     self.variables.unit_initialization(self.cones)
+    !budget.is_expired()
   }
 }
 
@@ -250,13 +267,18 @@ fn DefaultSolver::get_step_length(
   self : DefaultSolver,
   step_direction : StepDirection,
   scaling : ScalingStrategy,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Double {
   let mut alpha = self.variables.calc_step_length(
     self.step_lhs,
     self.cones,
     self.settings,
     step_direction,
+    budget~,
   )
+  if budget.is_expired() {
+    return 0.0
+  }
   if !self.cones.symmetric && step_direction == Combined && scaling == Dual {
     alpha = self.backtrack_step_to_barrier(alpha)
   }
@@ -426,8 +448,36 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
   let mut alpha = 0.0
   let mut mu = 0.0
   let solve_start = @bench.monotonic_clock_start()
+  let budget = TimeBudget::from_seconds(solve_start, self.settings.time_limit)
   self.info.reset()
-  self.default_start()
+  if self.settings.time_limit <= 0.0 || budget.is_expired() {
+    self.info.status = MaxTime
+    self.info.solve_time = @bench.monotonic_clock_end(solve_start) * 1.0e-6
+    self.solution.post_process(
+      self.data,
+      self.variables,
+      self.info,
+      self.settings,
+    )
+    self.solution.solve_time = self.info.solve_time
+    return
+  }
+  let started_ok = self.default_start(budget~)
+  if !started_ok && budget.is_expired() {
+    self.residuals.update(self.variables, self.data)
+    self.info.update(self.data, self.variables, self.residuals, solve_start)
+    self.info.status = MaxTime
+    self.info.post_process(self.residuals, self.settings)
+    self.solution.post_process(
+      self.data,
+      self.variables,
+      self.info,
+      self.settings,
+    )
+    self.info.solve_time = @bench.monotonic_clock_end(solve_start) * 1.0e-6
+    self.solution.solve_time = self.info.solve_time
+    return
+  }
   let mut scaling = if self.cones.allows_pd { PrimalDual } else { Dual }
   let tau_ref : Ref[Double] = { val: 0.0, }
   let kappa_ref : Ref[Double] = { val: 0.0, }
@@ -481,7 +531,8 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
       if best_polish_metric <= self.settings.tol_feas ||
         polish_steps >= 8 ||
         iter >= self.settings.max_iter ||
-        self.info.solve_time > self.settings.time_limit ||
+        self.info.solve_time >= self.settings.time_limit ||
+        budget.is_expired() ||
         !cur_m.is_finite() ||
         cur_m > best_polish_metric * 4.0 {
         self.variables.copy_from(best_polish_vars)
@@ -503,6 +554,10 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
         self.settings,
         iter,
       )
+      if !is_done && budget.is_expired() {
+        self.info.status = MaxTime
+        break
+      }
       if is_done {
         if self.cones.has_psd &&
           self.info.status == Solved &&
@@ -538,7 +593,30 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
         }
       }
     }
-    let is_scaling_success = self.variables.scale_cones(self.cones, mu, scaling)
+    let is_scaling_success = self.variables.scale_cones(
+      self.cones,
+      mu,
+      scaling,
+      budget~,
+    )
+    if budget.is_expired() {
+      alpha = 0.0
+      if polishing {
+        self.variables.copy_from(best_polish_vars)
+        self.info.cost_primal = best_polish_cost_p
+        self.info.cost_dual = best_polish_cost_d
+        self.info.res_primal = best_polish_rp
+        self.info.res_dual = best_polish_rd
+        self.info.gap_abs = best_polish_ga
+        self.info.gap_rel = best_polish_gr
+        self.info.iterations = best_polish_iter
+        self.info.mu = best_polish_mu
+        self.info.status = Solved
+      } else {
+        self.info.status = MaxTime
+      }
+      break
+    }
     match self.strategy_checkpoint_is_scaling_success(is_scaling_success) {
       Fail => {
         if polishing {
@@ -565,7 +643,27 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
       self.data.b,
       self.cones,
       self.settings,
+      budget~,
     )
+    if budget.is_expired() {
+      iter -= 1
+      alpha = 0.0
+      if polishing {
+        self.variables.copy_from(best_polish_vars)
+        self.info.cost_primal = best_polish_cost_p
+        self.info.cost_dual = best_polish_cost_d
+        self.info.res_primal = best_polish_rp
+        self.info.res_dual = best_polish_rd
+        self.info.gap_abs = best_polish_ga
+        self.info.gap_rel = best_polish_gr
+        self.info.iterations = best_polish_iter
+        self.info.mu = best_polish_mu
+        self.info.status = Solved
+      } else {
+        self.info.status = MaxTime
+      }
+      break
+    }
     self.step_rhs.affine_step_rhs(self.residuals, self.variables, self.cones)
     tau_ref.val = self.step_lhs.tau
     kappa_ref.val = self.step_lhs.kappa
@@ -592,11 +690,50 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
         self.cones,
         Affine,
         self.settings,
+        budget~,
       )
     self.step_lhs.tau = tau_ref.val
     self.step_lhs.kappa = kappa_ref.val
+    if budget.is_expired() {
+      iter -= 1
+      alpha = 0.0
+      if polishing {
+        self.variables.copy_from(best_polish_vars)
+        self.info.cost_primal = best_polish_cost_p
+        self.info.cost_dual = best_polish_cost_d
+        self.info.res_primal = best_polish_rp
+        self.info.res_dual = best_polish_rd
+        self.info.gap_abs = best_polish_ga
+        self.info.gap_rel = best_polish_gr
+        self.info.iterations = best_polish_iter
+        self.info.mu = best_polish_mu
+        self.info.status = Solved
+      } else {
+        self.info.status = MaxTime
+      }
+      break
+    }
     if is_kkt_solve_success {
-      alpha = self.get_step_length(Affine, scaling)
+      alpha = self.get_step_length(Affine, scaling, budget~)
+      if budget.is_expired() {
+        iter -= 1
+        alpha = 0.0
+        if polishing {
+          self.variables.copy_from(best_polish_vars)
+          self.info.cost_primal = best_polish_cost_p
+          self.info.cost_dual = best_polish_cost_d
+          self.info.res_primal = best_polish_rp
+          self.info.res_dual = best_polish_rd
+          self.info.gap_abs = best_polish_ga
+          self.info.gap_rel = best_polish_gr
+          self.info.iterations = best_polish_iter
+          self.info.mu = best_polish_mu
+          self.info.status = Solved
+        } else {
+          self.info.status = MaxTime
+        }
+        break
+      }
       let one_m_alpha = 1.0 - alpha
       sigma = one_m_alpha * one_m_alpha * one_m_alpha
       let m = if iter > 1 { 1.0 } else { alpha }
@@ -633,9 +770,29 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
         self.cones,
         Combined,
         self.settings,
+        budget~,
       )
       self.step_lhs.tau = tau_ref.val
       self.step_lhs.kappa = kappa_ref.val
+      if budget.is_expired() {
+        iter -= 1
+        alpha = 0.0
+        if polishing {
+          self.variables.copy_from(best_polish_vars)
+          self.info.cost_primal = best_polish_cost_p
+          self.info.cost_dual = best_polish_cost_d
+          self.info.res_primal = best_polish_rp
+          self.info.res_dual = best_polish_rd
+          self.info.gap_abs = best_polish_ga
+          self.info.gap_rel = best_polish_gr
+          self.info.iterations = best_polish_iter
+          self.info.mu = best_polish_mu
+          self.info.status = Solved
+        } else {
+          self.info.status = MaxTime
+        }
+        break
+      }
     }
     match
       self.strategy_checkpoint_numerical_error(is_kkt_solve_success, scaling) {
@@ -662,7 +819,26 @@ pub fn DefaultSolver::solve(self : DefaultSolver) -> Unit {
         break
       }
     }
-    alpha = self.get_step_length(Combined, scaling)
+    alpha = self.get_step_length(Combined, scaling, budget~)
+    if budget.is_expired() {
+      iter -= 1
+      alpha = 0.0
+      if polishing {
+        self.variables.copy_from(best_polish_vars)
+        self.info.cost_primal = best_polish_cost_p
+        self.info.cost_dual = best_polish_cost_d
+        self.info.res_primal = best_polish_rp
+        self.info.res_dual = best_polish_rd
+        self.info.gap_abs = best_polish_ga
+        self.info.gap_rel = best_polish_gr
+        self.info.iterations = best_polish_iter
+        self.info.mu = best_polish_mu
+        self.info.status = Solved
+      } else {
+        self.info.status = MaxTime
+      }
+      break
+    }
     match self.strategy_checkpoint_small_step(alpha, scaling) {
       NoUpdate => ()
       Update(s) => {

@@ -650,10 +650,34 @@ test "stress_oversized_undecomposable_psd_block_returns_error_not_abort" {
     st,
   )
   assert_eq(s_mf.data.m, svec_dim)
-  // 2) Mixed non-Schur-eligible cone (ZeroConeT + undecomposable PSD dim=305)
+  // 2) Mixed Dual-Schur eligible cones (ZeroConeT + PSD(305) and SOC + PSD(305))
+  //    now route cleanly to matrix-free Dual-Schur without SIZE_GUARD!
+  let a_mix_z = @clarabel.CscMatrix::zeros(1 + svec_dim, 1)
+  let b_mix_z = Array::make(1 + svec_dim, 0.0)
+  let s_mix_z = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a_mix_z,
+    b_mix_z[:],
+    [@clarabel.ZeroConeT(1), @clarabel.PSDTriangleConeT(dim)][:],
+    st,
+  )
+  assert_eq(s_mix_z.data.m, 1 + svec_dim)
+  let a_mix_soc = @clarabel.CscMatrix::zeros(3 + svec_dim, 1)
+  let b_mix_soc = Array::make(3 + svec_dim, 0.0)
+  let s_mix_soc = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a_mix_soc,
+    b_mix_soc[:],
+    [@clarabel.SecondOrderConeT(3), @clarabel.PSDTriangleConeT(dim)][:],
+    st,
+  )
+  assert_eq(s_mix_soc.data.m, 3 + svec_dim)
+  // 3) Mixed non-Schur-eligible nonsymmetric cone (ExponentialConeT + undecomposable PSD dim=305)
   //    still hits explicit-Kronecker Int64 memory-budget SIZE_GUARD cleanly without abort.
-  let a_mix = @clarabel.CscMatrix::zeros(1 + svec_dim, 1)
-  let b_mix = Array::make(1 + svec_dim, 0.0)
+  let a_mix = @clarabel.CscMatrix::zeros(3 + svec_dim, 1)
+  let b_mix = Array::make(3 + svec_dim, 0.0)
   let mut caught = false
   try {
     let _ = @clarabel.DefaultSolver::new(
@@ -661,7 +685,7 @@ test "stress_oversized_undecomposable_psd_block_returns_error_not_abort" {
       q[:],
       a_mix,
       b_mix[:],
-      [@clarabel.ZeroConeT(1), @clarabel.PSDTriangleConeT(dim)][:],
+      [@clarabel.ExponentialConeT, @clarabel.PSDTriangleConeT(dim)][:],
       st,
     )
   } catch {
@@ -669,4 +693,245 @@ test "stress_oversized_undecomposable_psd_block_returns_error_not_abort" {
     _ => ()
   }
   assert_true(caught)
+}
+
+///|
+test "stress_mixed_cone_dual_schur_psd300_zero_and_soc_cert_1e8" {
+  // Real mixed-cone undecomposable large SDP (d = 300, svec = 45,150, explicit Kronecker = 30.4 GiB!)
+  // Test A: PSD(300) + ZeroConeT(3) — maximize linear combination subject to diagonal LMI + 3 linear equalities
+  // Test B: PSD(300) + SecondOrderConeT(5) — minimize norm bound ||x[0..4]||_2 <= t coupled to PSD(300)
+  // Test C: PSD(300) + ZeroConeT(2) + SecondOrderConeT(4) + NonnegativeConeT(4)
+  let d = 300
+  let svec = d * (d + 1) / 2
+  // Helper: build an n=6 problem where:
+  //   PSD(300) block: S = C - sum_{j=0..3} x_j F_j >= 0, where C = 10 I_d + rank-1 off-diag perturbation,
+  //   F_j has nonzero entries spanning the entire 300x300 matrix (undecomposable!).
+  let n = 6
+  let q = [-1.0, -2.0, -1.5, -0.5, 3.0, 0.0]
+
+  // --- Test A: PSD(300) + ZeroConeT(2) ---
+  // Equality constraints: x0 + x1 + x2 + x3 = 4.0, x4 - 2*x5 = 1.0
+  // PSD(300): b_psd - A_psd * x >= 0 where
+  //   b_psd = 10 * I_300 + 0.01 * (e_0 e_{d-1}^T + e_{d-1} e_0^T)
+  //   col 0..3 act on disjoint diagonal subsets + dense off-diag coupling, col 4..5 act on diag
+  let m_a = svec + 2
+  let col_rows_a : Array[Array[(Int32, Double)]] = Array::makei(n, fn(_) { [] })
+  // PSD entries for cols 0..5
+  for k in 0..<d {
+    let diag_idx = (k + 1) * (k + 2) / 2 - 1
+    let col = k % 4
+    col_rows_a[col].push((diag_idx, 1.0))
+    if k == 0 {
+      col_rows_a[4].push((diag_idx, -0.5))
+      col_rows_a[5].push((diag_idx, 0.25))
+    }
+  }
+  // Add an off-diagonal entry coupling (0, d-1) to make the matrix undecomposable
+  let off_0_last = (d - 1) * d / 2 + 0
+  col_rows_a[0].push((off_0_last, 0.2 * @clarabel.SQRT_2))
+  col_rows_a[1].push((off_0_last, -0.1 * @clarabel.SQRT_2))
+  // ZeroConeT(2) rows at svec, svec+1:
+  // row svec:   x0 + x1 + x2 + x3 = 4.0
+  // row svec+1: x4 - 2*x5 = 1.0
+  col_rows_a[0].push((svec, 1.0))
+  col_rows_a[1].push((svec, 1.0))
+  col_rows_a[2].push((svec, 1.0))
+  col_rows_a[3].push((svec, 1.0))
+  col_rows_a[4].push((svec + 1, 1.0))
+  col_rows_a[5].push((svec + 1, -2.0))
+  let cp_a = Array::make(n + 1, 0)
+  let rv_a : Array[Int32] = []
+  let nv_a : Array[Double] = []
+  for j in 0..<n {
+    col_rows_a[j].sort_by(fn(u, v) { u.0.compare(v.0) })
+    for pair in col_rows_a[j] {
+      rv_a.push(pair.0)
+      nv_a.push(pair.1)
+    }
+    cp_a[j + 1] = rv_a.length()
+  }
+  let a_a = @clarabel.CscMatrix::new(m_a, n, cp_a, rv_a, nv_a)
+  let b_a = Array::make(m_a, 0.0)
+  for k in 0..<d {
+    b_a[(k + 1) * (k + 2) / 2 - 1] = 10.0
+  }
+  b_a[svec] = 4.0
+  b_a[svec + 1] = 1.0
+  // Add gentle quadratic P = 0.5 I so problem is strictly convex & bounded on all 6 variables
+  let p_a = @clarabel.CscMatrix::new(
+    n,
+    n,
+    [0, 1, 2, 3, 4, 5, 6],
+    [0, 1, 2, 3, 4, 5],
+    [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+  )
+  let st = @clarabel.DefaultSettings::default()
+  st.chordal_decomposition_enable = false
+  let solver_a = @clarabel.DefaultSolver::new(
+    p_a,
+    q[:],
+    a_a,
+    b_a[:],
+    [@clarabel.PSDTriangleConeT(d), @clarabel.ZeroConeT(2)][:],
+    st,
+  )
+  solver_a.solve()
+  assert_eq(solver_a.solution.status, @clarabel.SolverStatus::Solved)
+  let cert_a = @clarabel.verify_solution(
+    p_a,
+    q[:],
+    a_a,
+    b_a[:],
+    [@clarabel.PSDTriangleConeT(d), @clarabel.ZeroConeT(2)][:],
+    solver_a.solution,
+    tol=1.0e-8,
+  )
+  assert_true(cert_a.is_strict_certified)
+  assert_true(
+    (solver_a.solution.x[0] +
+    solver_a.solution.x[1] +
+    solver_a.solution.x[2] +
+    solver_a.solution.x[3] -
+    4.0).abs() <
+    1.0e-8,
+  )
+
+  // --- Test B: PSD(300) + SecondOrderConeT(5) + ZeroConeT(1) + NonnegativeConeT(2) ---
+  // SOC(5): ||[x0, x1, x2, x3]||_2 <= x4  <=>  [-x4; -x0; -x1; -x2; -x3] + s_soc = 0, s_soc in Q_5
+  // Zero(1): x4 + x5 = 5.0
+  // Nonneg(2): x0 >= 0.5, x1 >= 0.5
+  let m_b = svec + 5 + 1 + 2
+  let col_rows_b : Array[Array[(Int32, Double)]] = Array::makei(n, fn(_) { [] })
+  for k in 0..<d {
+    let diag_idx = (k + 1) * (k + 2) / 2 - 1
+    let col = k % 4
+    col_rows_b[col].push((diag_idx, 1.0))
+  }
+  col_rows_b[0].push((off_0_last, 0.25 * @clarabel.SQRT_2))
+  col_rows_b[2].push((off_0_last, -0.15 * @clarabel.SQRT_2))
+  // SOC(5) at svec..svec+5: A_soc * x + s_soc = 0 => s_soc = [x4, x0, x1, x2, x3] in Q_5
+  col_rows_b[4].push((svec, -1.0))
+  col_rows_b[0].push((svec + 1, -1.0))
+  col_rows_b[1].push((svec + 2, -1.0))
+  col_rows_b[2].push((svec + 3, -1.0))
+  col_rows_b[3].push((svec + 4, -1.0))
+  // Zero(1) at svec+5: x4 + x5 = 5.0
+  col_rows_b[4].push((svec + 5, 1.0))
+  col_rows_b[5].push((svec + 5, 1.0))
+  // Nonneg(2) at svec+6..svec+8: -x0 + s = -0.5 => x0 >= 0.5; -x1 + s = -0.5 => x1 >= 0.5
+  col_rows_b[0].push((svec + 6, -1.0))
+  col_rows_b[1].push((svec + 7, -1.0))
+  let cp_b = Array::make(n + 1, 0)
+  let rv_b : Array[Int32] = []
+  let nv_b : Array[Double] = []
+  for j in 0..<n {
+    col_rows_b[j].sort_by(fn(u, v) { u.0.compare(v.0) })
+    for pair in col_rows_b[j] {
+      rv_b.push(pair.0)
+      nv_b.push(pair.1)
+    }
+    cp_b[j + 1] = rv_b.length()
+  }
+  let a_b = @clarabel.CscMatrix::new(m_b, n, cp_b, rv_b, nv_b)
+  let b_b = Array::make(m_b, 0.0)
+  for k in 0..<d {
+    b_b[(k + 1) * (k + 2) / 2 - 1] = 8.0
+  }
+  b_b[svec + 5] = 5.0
+  b_b[svec + 6] = -0.5
+  b_b[svec + 7] = -0.5
+  let cones_b : Array[@clarabel.SupportedConeT] = [
+    @clarabel.PSDTriangleConeT(d),
+    @clarabel.SecondOrderConeT(5),
+    @clarabel.ZeroConeT(1),
+    @clarabel.NonnegativeConeT(2),
+  ]
+  let solver_b = @clarabel.DefaultSolver::new(
+    p_a,
+    q[:],
+    a_b,
+    b_b[:],
+    cones_b[:],
+    st,
+  )
+  solver_b.solve()
+  assert_eq(solver_b.solution.status, @clarabel.SolverStatus::Solved)
+  let cert_b = @clarabel.verify_solution(
+    p_a,
+    q[:],
+    a_b,
+    b_b[:],
+    cones_b[:],
+    solver_b.solution,
+    tol=1.0e-8,
+  )
+  assert_true(cert_b.is_strict_certified)
+  // Verify exact SOC feasibility ||x[0..4]||_2 <= x[4] + 1e-8 and equality x4 + x5 == 5.0
+  let x = solver_b.solution.x
+  let r_soc = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2] + x[3] * x[3]).sqrt()
+  assert_true(r_soc <= x[4] + 1.0e-8)
+  assert_true((x[4] + x[5] - 5.0).abs() < 1.0e-8)
+}
+
+///|
+test "stress_hard_time_limit_enforcement_zero_overruns" {
+  // Build a nontrivial dense 80x80 Max-Cut SDP so individual iterations take multiple ms,
+  // and verify that finite `time_limit` never overshoots (0 violations).
+  let d = 80
+  let svec_dim = d * (d + 1) / 2
+  let p = @clarabel.CscMatrix::zeros(d, d)
+  let q = Array::make(d, 1.0)
+  // A has 1 diagonal entry per column: X_ii = 1
+  let colptr = Array::makei(d + 1, fn(i) { i })
+  let rowval = Array::makei(d, fn(k) { (k + 1) * (k + 2) / 2 - 1 })
+  let nzval = Array::make(d, -1.0)
+  let a = @clarabel.CscMatrix::new(svec_dim, d, colptr, rowval, nzval)
+  let b = Array::make(svec_dim, 0.0)
+  // Deterministic dense symmetric Laplacian-like cost matrix in b
+  let sqrt2 = @clarabel.SQRT_2
+  let mut idx = 0
+  for c in 0..<d {
+    for r in 0..<c {
+      let w = if (r * 17 + c * 31) % 5 == 0 { 1.0 } else { 0.0 }
+      b[idx] = -w * sqrt2
+      idx += 1
+    }
+    b[idx] = 0.0
+    idx += 1
+  }
+  // 1) Zero time_limit returns MaxTime immediately with solve_time < 0.01s
+  let st0 = @clarabel.DefaultSettings::default()
+  st0.time_limit = 0.0
+  st0.chordal_decomposition_enable = false
+  let s0 = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    b[:],
+    [@clarabel.PSDTriangleConeT(d)][:],
+    st0,
+  )
+  s0.solve()
+  assert_eq(s0.solution.status, @clarabel.SolverStatus::MaxTime)
+  assert_true(s0.solution.solve_time < 0.05)
+
+  // 2) Tight 0.10s time_limit on 80x80 SDP: solve_time MUST NEVER exceed 0.10s!
+  let st1 = @clarabel.DefaultSettings::default()
+  st1.time_limit = 0.10
+  st1.chordal_decomposition_enable = false
+  let s1 = @clarabel.DefaultSolver::new(
+    p,
+    q[:],
+    a,
+    b[:],
+    [@clarabel.PSDTriangleConeT(d)][:],
+    st1,
+  )
+  s1.solve()
+  assert_true(s1.solution.solve_time <= 0.10)
+  assert_true(
+    s1.solution.status == @clarabel.SolverStatus::MaxTime ||
+    s1.solution.status == @clarabel.SolverStatus::Solved ||
+    s1.solution.status == @clarabel.SolverStatus::AlmostSolved,
+  )
 }

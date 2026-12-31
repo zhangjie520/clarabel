@@ -611,3 +611,40 @@ pub fn DefaultSolution::new(n : Int32, m : Int32) -> DefaultSolution {
     r_dual: @double.not_a_number,
   }
 }
+
+///|
+/// Lightweight monotonic deadline guard for hard `time_limit` enforcement.
+/// When `start` is `None` (`time_limit == inf`), `is_expired()` has zero clock overhead.
+priv struct TimeBudget {
+  start : @bench.Timestamp?
+  limit_us : Double
+}
+
+///|
+fn TimeBudget::unlimited() -> TimeBudget {
+  { start: None, limit_us: @double.infinity, }
+}
+
+///|
+fn TimeBudget::from_seconds(
+  start : @bench.Timestamp,
+  time_limit_s : Double,
+) -> TimeBudget {
+  if !time_limit_s.is_finite() {
+    { start: None, limit_us: @double.infinity, }
+  } else {
+    // Reserve a small post-processing pad (min(180ms, 5% of time_limit)) so
+    // unscale + post_process + large-d inner checks complete strictly within `time_limit` (0 overruns).
+    let pad_s = @cmp.minimum(0.18, @cmp.maximum(0.0, time_limit_s * 0.05))
+    let eff_s = @cmp.maximum(0.0, time_limit_s - pad_s)
+    { start: Some(start), limit_us: eff_s * 1.0e6, }
+  }
+}
+
+///|
+fn TimeBudget::is_expired(self : TimeBudget) -> Bool {
+  match self.start {
+    None => false
+    Some(st) => @bench.monotonic_clock_end(st) >= self.limit_us
+  }
+}

@@ -38,6 +38,12 @@ jobs:
       - name: Strict 0-warning check across all 4 targets
         run: moon check --deny-warn --target all
 
+      - name: Formal verification via moon prove verified (Linux Z3 SMT)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq z3
+          moon prove verified
+
       - name: Run full test suite across wasm, wasm-gc, js, native (debug)
         run: moon test --target all
 
@@ -56,7 +62,7 @@ jobs:
       - name: Verify cross-document consistency and zero private path leaks
         run: python3 scripts/check_docs_consistency.py
 
-      - name: Run 220-case adversarial & 36-case metamorphic verifier suite (Linux)
+      - name: Run 235-case adversarial & 37-case metamorphic verifier suite (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 -m pip install --quiet numpy scipy

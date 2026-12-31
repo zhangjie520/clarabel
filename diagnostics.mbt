@@ -226,6 +226,207 @@ fn psd_cone_violation(v : ArrayView[Double], n : Int32) -> Double {
 }
 
 ///|
+/// Project a cone slice onto the exact feasible cone `K` (is_dual=false) or `K*` (is_dual=true).
+/// Used for all-7-cone projected Farkas stationarity & margin-preservation auditing
+/// (eliminating tiny-violation × large-matrix cancellation attacks across SOC, PSD, Exp, Pow, GenPow).
+fn project_cone_block_into(
+  cone : SupportedConeT,
+  src : ArrayView[Double],
+  dst : Array[Double],
+  offset : Int32,
+  is_dual : Bool,
+) -> Unit {
+  let nv = src.length()
+  for k in 0..<nv {
+    dst[offset + k] = src[k]
+  }
+  match cone {
+    ZeroConeT(_) =>
+      if !is_dual {
+        for k in 0..<nv {
+          dst[offset + k] = 0.0
+        }
+      }
+    NonnegativeConeT(_) =>
+      for k in 0..<nv {
+        if src[k] < 0.0 {
+          dst[offset + k] = 0.0
+        }
+      }
+    SecondOrderConeT(d) =>
+      if d == 1 {
+        if src[0] < 0.0 {
+          dst[offset] = 0.0
+        }
+      } else if d > 1 {
+        let t = src[0]
+        let r = vec_norm(src[1:d])
+        if r <= t {
+          ()
+        } else if r <= -t {
+          for k in 0..<d {
+            dst[offset + k] = 0.0
+          }
+        } else {
+          let half = 0.5 * (t + r)
+          let scale = half / r
+          dst[offset] = half
+          for k in 1..<d {
+            dst[offset + k] = src[k] * scale
+          }
+        }
+      }
+    PSDTriangleConeT(d) =>
+      if d > 0 {
+        let mat = DenseMat::zeros(d, d)
+        let tmp = Array::makei(nv, fn(i) { src[i] })
+        svec_to_mat(mat, MutSlice::from_array(tmp))
+        let eig = DenseEig::new(d)
+        let vecs = DenseMat::zeros(d, d)
+        eig.eigh(mat, vecs)
+        // Reconstruct M_+ = Q * diag(max(lambda, 0)) * Q^T
+        let proj = DenseMat::zeros(d, d)
+        let pdata = proj.data
+        let qdata = vecs.data
+        for k in 0..<d {
+          let lam = eig.lambda[k]
+          if lam > 0.0 {
+            let kcol = k * d
+            for c in 0..<d {
+              let qc = lam * qdata[kcol + c]
+              let ccol = c * d
+              for r in 0..<=c {
+                pdata[ccol + r] += qdata[kcol + r] * qc
+              }
+            }
+          }
+        }
+        let out_slice = MutSlice::from_array(dst).sub(offset, offset + nv)
+        mat_to_svec(out_slice, proj, true)
+      }
+    ExponentialConeT => {
+      let a0 = src[0]
+      let a1 = src[1]
+      let a2 = src[2]
+      if !is_dual {
+        // Primal K_exp: (y > 0, y*exp(x/y) <= z) U (y == 0, x <= 0, z >= 0)
+        let bx = @cmp.minimum(0.0, a0)
+        let by = 0.0
+        let bz = @cmp.maximum(0.0, a2)
+        let mut best_x = bx
+        let mut best_y = by
+        let mut best_z = bz
+        let mut best_d2 = (bx - a0) * (bx - a0) +
+          (by - a1) * (by - a1) +
+          (bz - a2) * (bz - a2)
+        if a1 > 0.0 {
+          let ratio = a0 / a1
+          if ratio <= 700.0 {
+            let cz = @cmp.maximum(a2, a1 * @math.exp(ratio))
+            let d2 = (cz - a2) * (cz - a2)
+            if d2 < best_d2 {
+              best_d2 = d2
+              best_x = a0
+              best_y = a1
+              best_z = cz
+            }
+          }
+          if a2 > 0.0 {
+            let cx = @cmp.minimum(a0, a1 * @math.ln(a2 / a1))
+            let d2 = (cx - a0) * (cx - a0)
+            if d2 < best_d2 {
+              best_x = cx
+              best_y = a1
+              best_z = a2
+            }
+          }
+        }
+        dst[offset] = best_x
+        dst[offset + 1] = best_y
+        dst[offset + 2] = best_z
+      } else {
+        // Dual K_exp*: (u < 0, -u*exp(v/u - 1) <= w) U (u == 0, v >= 0, w >= 0)
+        let bu = 0.0
+        let bv = @cmp.maximum(0.0, a1)
+        let bw = @cmp.maximum(0.0, a2)
+        let mut best_u = bu
+        let mut best_v = bv
+        let mut best_w = bw
+        let mut best_d2 = (bu - a0) * (bu - a0) +
+          (bv - a1) * (bv - a1) +
+          (bw - a2) * (bw - a2)
+        if a0 < 0.0 {
+          let ratio = a1 / a0 - 1.0
+          if ratio <= 700.0 {
+            let cw = @cmp.maximum(a2, -a0 * @math.exp(ratio))
+            let d2 = (cw - a2) * (cw - a2)
+            if d2 < best_d2 {
+              best_d2 = d2
+              best_u = a0
+              best_v = a1
+              best_w = cw
+            }
+          }
+          if a2 > 0.0 {
+            let cv = @cmp.maximum(a1, a0 + a0 * @math.ln(-a2 / a0))
+            let d2 = (cv - a1) * (cv - a1)
+            if d2 < best_d2 {
+              best_u = a0
+              best_v = cv
+              best_w = a2
+            }
+          }
+        }
+        dst[offset] = best_u
+        dst[offset + 1] = best_v
+        dst[offset + 2] = best_w
+      }
+    }
+    PowerConeT(alpha) => {
+      let xp = @cmp.maximum(0.0, src[0])
+      let yp = @cmp.maximum(0.0, src[1])
+      dst[offset] = xp
+      dst[offset + 1] = yp
+      let lhs = if xp == 0.0 || yp == 0.0 {
+        0.0
+      } else if is_dual {
+        @math.pow(xp / alpha, alpha) *
+        @math.pow(yp / (1.0 - alpha), 1.0 - alpha)
+      } else {
+        @math.pow(xp, alpha) * @math.pow(yp, 1.0 - alpha)
+      }
+      let az = src[2].abs()
+      if az > lhs && az > 0.0 {
+        dst[offset + 2] = src[2] * (lhs / az)
+      }
+    }
+    GenPowerConeT(alpha, dim2) => {
+      let dim1 = alpha.length()
+      let mut any_nonpos = false
+      let mut log_prod = 0.0
+      for i in 0..<dim1 {
+        let pi = @cmp.maximum(0.0, src[i])
+        dst[offset + i] = pi
+        if pi <= 0.0 {
+          any_nonpos = true
+        } else {
+          let base = if is_dual { pi / alpha[i] } else { pi }
+          log_prod += alpha[i] * @math.ln(base)
+        }
+      }
+      let lhs = if any_nonpos { 0.0 } else { @math.exp(log_prod) }
+      let rn = vec_norm(src[dim1:dim1 + dim2])
+      if rn > lhs && rn > 0.0 {
+        let sc = lhs / rn
+        for j in 0..<dim2 {
+          dst[offset + dim1 + j] = src[dim1 + j] * sc
+        }
+      }
+    }
+  }
+}
+
+///|
 fn cone_violation_impl(
   cone : SupportedConeT,
   v : ArrayView[Double],
@@ -554,9 +755,9 @@ pub fn verify_solution(
       }
       let mut max_d_viol_hat = 0.0
       let mut max_d_blk_rel = 0.0
-      let nonneg_mask = Array::make(m, false)
-      let mut has_neg_nonneg = false
+      let mut any_cone_viol = false
       let mut margin_loss = 0.0
+      let z_proj = Array::makei(m, fn(i) { sol.z[i] })
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -567,9 +768,9 @@ pub fn verify_solution(
         match cone {
           NonnegativeConeT(_) =>
             for i in rptr..<(rptr + nv) {
-              nonneg_mask[i] = true
               if !eliminated[i] && sol.z[i] < 0.0 {
-                has_neg_nonneg = true
+                any_cone_viol = true
+                z_proj[i] = 0.0
                 margin_loss += b[i].abs() * -sol.z[i]
               }
             }
@@ -585,12 +786,22 @@ pub fn verify_solution(
               }
             }
             let dv_blk = cone_dual_violation(cone, sol.z[rptr:rptr + nv])
-            if dv_blk > 0.0 && b_sq > 0.0 {
-              let scale_f = match cone {
-                PSDTriangleConeT(d) => d.to_double().sqrt()
-                _ => 1.0
+            if dv_blk > 0.0 {
+              any_cone_viol = true
+              project_cone_block_into(
+                cone,
+                sol.z[rptr:rptr + nv],
+                z_proj,
+                rptr,
+                true,
+              )
+              if b_sq > 0.0 {
+                let scale_f = match cone {
+                  PSDTriangleConeT(d) => d.to_double().sqrt()
+                  _ => 1.0
+                }
+                margin_loss += b_sq.sqrt() * scale_f * dv_blk
               }
-              margin_loss += b_sq.sqrt() * scale_f * dv_blk
             }
             if blk_inf > 0.0 &&
               (blk_margin > tol * delta || blk_inf > 1.0e-10 * z_inf_raw) {
@@ -603,18 +814,27 @@ pub fn verify_solution(
         }
         rptr += nv
       }
-      let margin_loss_rel = margin_loss / delta
-      // Projected Nonneg stationarity check: A^T z_proj == 0 (split-cone invariant)
+      let mut margin_loss_rel = margin_loss / delta
+      // All-7-cone projected stationarity & margin-preservation check:
+      // Projecting z -> z_proj in K* MUST preserve BOTH (-b^T z_proj) AND (A^T z_proj == 0)!
       let mut atz_proj_hat_inf = 0.0
       let mut atz_proj_colwise_rel = 0.0
-      if has_neg_nonneg {
-        let z_proj = Array::makei(m, fn(i) {
-          if nonneg_mask[i] && sol.z[i] < 0.0 {
-            0.0
-          } else {
-            sol.z[i]
+      if any_cone_viol {
+        let mut bz_proj = 0.0
+        for i in 0..<m {
+          if !(eliminated[i] && z_proj[i] == 0.0) {
+            bz_proj += b[i] * z_proj[i]
           }
-        })
+        }
+        let delta_proj = -bz_proj
+        let exact_mloss = if delta_proj < delta {
+          (delta - delta_proj) / delta
+        } else {
+          0.0
+        }
+        if exact_mloss > margin_loss_rel {
+          margin_loss_rel = exact_mloss
+        }
         let atz_proj = Array::make(n, 0.0)
         a.gemv_t(atz_proj, z_proj[:], 1.0, 0.0)
         atz_proj_hat_inf = vec_norm_inf(atz_proj[:]) / delta
@@ -845,8 +1065,8 @@ pub fn verify_solution(
       )
       let mut max_p_viol_hat = 0.0
       let mut max_p_blk_rel = 0.0
-      let nonneg_mask_p = Array::make(m, false)
-      let mut has_neg_nonneg_p = false
+      let mut any_cone_viol_p = false
+      let s_proj = Array::makei(m, fn(i) { sol.s[i] })
       let mut rptr = 0
       for cone in cones {
         let nv = cone.nvars()
@@ -857,9 +1077,9 @@ pub fn verify_solution(
         match cone {
           NonnegativeConeT(_) =>
             for i in rptr..<(rptr + nv) {
-              nonneg_mask_p[i] = true
               if !eliminated[i] && sol.s[i] < 0.0 {
-                has_neg_nonneg_p = true
+                any_cone_viol_p = true
+                s_proj[i] = 0.0
               }
             }
           _ => {
@@ -868,12 +1088,22 @@ pub fn verify_solution(
             for i in rptr..<(rptr + nv) {
               blk_margin += row_var_margin[i]
             }
+            let pv_blk = cone_primal_violation(cone, sol.s[rptr:rptr + nv])
+            if pv_blk > 0.0 {
+              any_cone_viol_p = true
+              project_cone_block_into(
+                cone,
+                sol.s[rptr:rptr + nv],
+                s_proj,
+                rptr,
+                false,
+              )
+            }
             if blk_inf > 0.0 &&
               (
                 blk_margin > tol * delta ||
                 blk_inf > 1.0e-10 * @cmp.maximum(1.0e-300, s_inf_raw)
               ) {
-              let pv_blk = cone_primal_violation(cone, sol.s[rptr:rptr + nv])
               let br = pv_blk / blk_inf
               if br > max_p_blk_rel {
                 max_p_blk_rel = br
@@ -883,17 +1113,13 @@ pub fn verify_solution(
         }
         rptr += nv
       }
-      // Projected Nonneg primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
+      // All-7-cone projected primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
       let mut axs_proj_hat_inf = 0.0
       let mut axs_proj_rowwise_rel = 0.0
-      if has_neg_nonneg_p {
+      if any_cone_viol_p {
         for i in 0..<m {
           if !eliminated[i] {
-            let sp = if nonneg_mask_p[i] && sol.s[i] < 0.0 {
-              0.0
-            } else {
-              sol.s[i]
-            }
+            let sp = s_proj[i]
             let rp = (ax_raw[i] + sp).abs()
             let rph = rp / delta
             if rph > axs_proj_hat_inf {

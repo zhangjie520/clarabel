@@ -247,7 +247,7 @@ fn DefaultVariables::combined_step_rhs(
   if m != 1.0 {
     slice_scale(MutSlice::from_array(step.z), m)
   }
-  cones.combined_ds_shift(self.z, step.z, step.s, dot_sig_mu)
+  cones.combined_ds_shift(self.z, step.z, step.s, dot_sig_mu, z_scale=m)
   slice_axpby(
     MutSlice::from_array(self.s),
     1.0,
@@ -269,6 +269,7 @@ fn DefaultVariables::calc_step_length(
   cones : CompositeCone,
   settings : DefaultSettings,
   step_direction : StepDirection,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Double {
   let alpha_tau = if step.tau < 0.0 {
     -self.tau / step.tau
@@ -281,6 +282,10 @@ fn DefaultVariables::calc_step_length(
     @double.max_value
   }
   let alpha0 = @cmp.minimum(1.0, @cmp.minimum(alpha_tau, alpha_kappa))
+  let cache_affine = match step_direction {
+    Affine => true
+    Combined => false
+  }
   let (alpha_z, alpha_s) = cones.step_length(
     step.z,
     step.s,
@@ -288,6 +293,8 @@ fn DefaultVariables::calc_step_length(
     self.s,
     settings,
     alpha0,
+    budget~,
+    cache_affine~,
   )
   let mut alpha = @cmp.minimum(alpha_z, alpha_s)
   match step_direction {
@@ -330,8 +337,12 @@ fn shift_to_cone_interior(
   z : Array[Double],
   cones : CompositeCone,
   pd : PrimalOrDualCone,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Unit {
-  let (min_margin, pos_margin) = cones.margins(z)
+  let (min_margin, pos_margin) = cones.margins(z, budget~)
+  if budget.is_expired() {
+    return
+  }
   let target = @cmp.maximum(1.0, pos_margin * 0.1 / cones.degree.to_double())
   if min_margin <= 0.0 {
     cones.scaled_unit_shift(z, -min_margin, pd)
@@ -347,9 +358,13 @@ fn shift_to_cone_interior(
 fn DefaultVariables::symmetric_initialization(
   self : DefaultVariables,
   cones : CompositeCone,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Unit {
-  shift_to_cone_interior(self.s, cones, PrimalCone)
-  shift_to_cone_interior(self.z, cones, DualCone)
+  shift_to_cone_interior(self.s, cones, PrimalCone, budget~)
+  if budget.is_expired() {
+    return
+  }
+  shift_to_cone_interior(self.z, cones, DualCone, budget~)
   self.tau = 1.0
   self.kappa = 1.0
 }
@@ -383,8 +398,9 @@ fn DefaultVariables::scale_cones(
   cones : CompositeCone,
   mu : Double,
   scaling_strategy : ScalingStrategy,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
-  cones.update_scaling(self.s, self.z, mu, scaling_strategy)
+  cones.update_scaling(self.s, self.z, mu, scaling_strategy, budget~)
 }
 
 ///|
@@ -695,7 +711,7 @@ fn DefaultInfo::check_termination(
   if self.status == Unsolved {
     if self.iterations >= settings.max_iter {
       self.status = MaxIterations
-    } else if self.solve_time > settings.time_limit {
+    } else if self.solve_time >= settings.time_limit {
       self.status = MaxTime
     }
   }

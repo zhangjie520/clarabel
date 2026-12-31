@@ -525,6 +525,83 @@ def main() -> int:
     if not (rep_di_g["strict_pass"] and rep_di_s["strict_pass"]):
         failures.append(f"metamorphic_split_nonneg_dust_dual_ray failed: {rep_di_g} vs {rep_di_s}")
 
+    # 12. All-7-Cone Projected-Stationarity Farkas Counterexamples (v1.0.0 / v0.13.0 hardening)
+    # 12a. Exact SOC(2) and SOC(3) feasible counterexample with M = 2^24 (Astra P0-1):
+    #      A = [M+1, -M]^T, b = [-1, 0]^T, K = Q_2 -> FEASIBLE (x = -1, s = [M, -M] in Q_2)!
+    #      Fake PrimalInfeasible ray z = [1, 1 + 2^-24]^T has -b^T z = 1, A^T z = 0,
+    #      d(z, Q_2) = 2^-24 (~5.96e-8), YET A^T Pi_{Q_2}(z) = 1 + 2^-25 ~ 1.0!
+    for m_pow in (20, 24, 28):
+        M = float(2 ** m_pow)
+        eps_m = 1.0 / M
+        A_soc2 = sp.csc_matrix(np.array([[M + 1.0], [-M]]))
+        rep_soc2 = extv.verify_external(
+            P1, q1, A_soc2, np.array([-1.0, 0.0]), [("soc", 2)],
+            [0.0], [0.0, 0.0], [1.0, 1.0 + eps_m], "PrimalInfeasible"
+        )
+        assert_verdict(f"soc2_proj_stationarity_M=2^{m_pow}", rep_soc2, "FAIL", is_adversarial=True)
+        A_soc3 = sp.csc_matrix(np.array([[M + 1.0], [-M], [0.0]]))
+        rep_soc3 = extv.verify_external(
+            P1, q1, A_soc3, np.array([-1.0, 0.0, 0.0]), [("soc", 3)],
+            [0.0], [0.0, 0.0, 0.0], [1.0, 1.0 + eps_m, 0.0], "PrimalInfeasible"
+        )
+        assert_verdict(f"soc3_proj_stationarity_M=2^{m_pow}", rep_soc3, "FAIL", is_adversarial=True)
+
+    # 12b. PSD(2) scaled-matrix counterexample:
+    #      svec = [z00, sqrt(2)*z01, z11]. Take z = [1, 0, -eps_m] (min eig = -eps_m),
+    #      A = [1, 0, M]^T, b = [-1, 0, 0]^T -> FEASIBLE (x = -1, s = [0, 0, M] in PSD(2))!
+    #      A^T z = 1 - M*eps_m = 0, -b^T z = 1, YET Pi_{PSD}(z) = [1, 0, 0] -> A^T Pi(z) = 1.0!
+    for m_pow in (20, 24, 28):
+        M = float(2 ** m_pow)
+        eps_m = 1.0 / M
+        A_psd2 = sp.csc_matrix(np.array([[1.0], [0.0], [M]]))
+        rep_psd2 = extv.verify_external(
+            P1, q1, A_psd2, np.array([-1.0, 0.0, 0.0]), [("psd", 2)],
+            [0.0], [0.0, 0.0, 0.0], [1.0, 0.0, -eps_m], "PrimalInfeasible"
+        )
+        assert_verdict(f"psd2_proj_stationarity_M=2^{m_pow}", rep_psd2, "FAIL", is_adversarial=True)
+
+    # 12c. PowerCone(0.5) & GenPowerCone([0.5, 0.5], 1) scaled-matrix counterexamples:
+    #      Dual K_pow*(0.5): 2*sqrt(z0*z1) >= |z2|. Take z = [0.5, 0.5, 1 + eps_m] (viol = eps_m),
+    #      A = [2*(M+1), 0, -M]^T -> A^T z = (M+1) - M*(1 + eps_m) = 0, b = [-2, 0, 0]^T -> -b^T z = 1!
+    #      Pi(z) = [0.5, 0.5, 1.0] -> A^T Pi(z) = 1.0!
+    for m_pow in (20, 24):
+        M = float(2 ** m_pow)
+        eps_m = 1.0 / M
+        A_pw = sp.csc_matrix(np.array([[2.0 * (M + 1.0)], [0.0], [-M]]))
+        rep_pw = extv.verify_external(
+            P1, q1, A_pw, np.array([-2.0, 0.0, 0.0]), [("pow", 0.5)],
+            [0.0], [0.0, 0.0, 0.0], [0.5, 0.5, 1.0 + eps_m], "PrimalInfeasible"
+        )
+        assert_verdict(f"pow_proj_stationarity_M=2^{m_pow}", rep_pw, "FAIL", is_adversarial=True)
+        rep_gp = extv.verify_external(
+            P1, q1, A_pw, np.array([-2.0, 0.0, 0.0]), [("genpow", ([0.5, 0.5], 1))],
+            [0.0], [0.0, 0.0, 0.0], [0.5, 0.5, 1.0 + eps_m], "PrimalInfeasible"
+        )
+        assert_verdict(f"genpow_proj_stationarity_M=2^{m_pow}", rep_gp, "FAIL", is_adversarial=True)
+
+    # 12d. ExpCone scaled-matrix counterexample:
+    #      Dual K_exp*: u=0, v>=0, w>=0. Take z = [0, 1, -eps_m], A = [0, 1, M]^T, b = [0, -1, 0]^T.
+    #      Feasible (x=-1, s=[0, 0, M] in K_exp)! A^T z = 0, -b^T z = 1, YET Pi(z) = [0,1,0] -> A^T Pi(z) = 1.0!
+    for m_pow in (20, 24):
+        M = float(2 ** m_pow)
+        eps_m = 1.0 / M
+        A_ex = sp.csc_matrix(np.array([[0.0], [1.0], [M]]))
+        rep_ex = extv.verify_external(
+            P1, q1, A_ex, np.array([0.0, -1.0, 0.0]), [("exp", None)],
+            [0.0], [0.0, 0.0, 0.0], [0.0, 1.0, -eps_m], "PrimalInfeasible"
+        )
+        assert_verdict(f"exp_proj_stationarity_M=2^{m_pow}", rep_ex, "FAIL", is_adversarial=True)
+
+    # 12e. Valid SOC/PSD PrimalInfeasible ray with tiny 1e-13 boundary dust STILL PASSES!
+    A_soc_ok = sp.csc_matrix(np.array([[0.0], [0.0], [0.0]]))
+    rep_soc_ok = extv.verify_external(
+        P1, q1, A_soc_ok, np.array([-1.0, 0.0, 0.0]), [("soc", 3)],
+        [0.0], [0.0, 0.0, 0.0], [1.0, 1.0 + 1e-13, 0.0], "PrimalInfeasible"
+    )
+    total_valid_checks += 1
+    if not rep_soc_ok["strict_pass"]:
+        failures.append(f"valid_soc_dust_primal_ray failed: {rep_soc_ok}")
+
     print(
         f"[ADVERSARIAL VERIFIER SUITE] adversarial_cases={total_adversarial_bad}, "
         f"false_PASS={false_pass_count}/{total_adversarial_bad}, "

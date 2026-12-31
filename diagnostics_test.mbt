@@ -683,4 +683,112 @@ test "diagnostics_adversarial_farkas_scale_attack_rejected" {
       ok_dust,
     ).is_strict_certified,
   )
+
+  // 12) All-7-Cone Projected-Stationarity Farkas Counterexamples (M = 2^24):
+  //     Exact feasible SOC(2) / SOC(3) counterexample: A = [M+1, -M]^T, b = [-1, 0]^T,
+  //     fake ray z = [1, 1 + 2^-24]^T satisfies -b^T z = 1, A^T z = 0, d(z, Q_2) = 2^-24,
+  //     YET A^T Pi_{Q_2}(z) = 1 + 2^-25 ~ 1.0 -> MUST BE REJECTED!
+  let big_m = 16777216.0 // 2^24 exact in IEEE-754 f64
+  let eps_m = 1.0 / big_m
+  let a_soc2 = @clarabel.CscMatrix::new(2, 1, [0, 2], [0, 1], [
+    big_m + 1.0,
+    -big_m,
+  ])
+  let fake_soc2 = @clarabel.DefaultSolution::new(1, 2)
+  fake_soc2.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_soc2.z[0] = 1.0
+  fake_soc2.z[1] = 1.0 + eps_m
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_soc2,
+      [-1.0, 0.0][:],
+      [@clarabel.SecondOrderConeT(2)][:],
+      fake_soc2,
+    ).is_certified,
+  )
+  let a_soc3 = @clarabel.CscMatrix::new(3, 1, [0, 2], [0, 1], [
+    big_m + 1.0,
+    -big_m,
+  ])
+  let fake_soc3 = @clarabel.DefaultSolution::new(1, 3)
+  fake_soc3.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_soc3.z[0] = 1.0
+  fake_soc3.z[1] = 1.0 + eps_m
+  fake_soc3.z[2] = 0.0
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_soc3,
+      [-1.0, 0.0, 0.0][:],
+      [@clarabel.SecondOrderConeT(3)][:],
+      fake_soc3,
+    ).is_certified,
+  )
+  //     PSD(2) scaled-matrix counterexample: z = [1, 0, -2^-24], A = [1, 0, 2^24]^T, b = [-1, 0, 0]^T
+  let a_psd2 = @clarabel.CscMatrix::new(3, 1, [0, 2], [0, 2], [1.0, big_m])
+  let fake_psd2 = @clarabel.DefaultSolution::new(1, 3)
+  fake_psd2.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_psd2.z[0] = 1.0
+  fake_psd2.z[1] = 0.0
+  fake_psd2.z[2] = -eps_m
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_psd2,
+      [-1.0, 0.0, 0.0][:],
+      [@clarabel.PSDTriangleConeT(2)][:],
+      fake_psd2,
+    ).is_certified,
+  )
+  //     PowerCone(0.5) & GenPowerCone([0.5, 0.5], 1) scaled-matrix counterexamples
+  let a_pw = @clarabel.CscMatrix::new(3, 1, [0, 2], [0, 2], [
+    2.0 * (big_m + 1.0),
+    -big_m,
+  ])
+  let fake_pw = @clarabel.DefaultSolution::new(1, 3)
+  fake_pw.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_pw.z[0] = 0.5
+  fake_pw.z[1] = 0.5
+  fake_pw.z[2] = 1.0 + eps_m
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_pw,
+      [-2.0, 0.0, 0.0][:],
+      [@clarabel.PowerConeT(0.5)][:],
+      fake_pw,
+    ).is_certified,
+  )
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_pw,
+      [-2.0, 0.0, 0.0][:],
+      [@clarabel.GenPowerConeT([0.5, 0.5], 1)][:],
+      fake_pw,
+    ).is_certified,
+  )
+  //     ExpCone scaled-matrix counterexample: z = [0, 1, -2^-24], A = [0, 1, 2^24]^T, b = [0, -1, 0]^T
+  let a_ex = @clarabel.CscMatrix::new(3, 1, [0, 2], [1, 2], [1.0, big_m])
+  let fake_ex = @clarabel.DefaultSolution::new(1, 3)
+  fake_ex.status = @clarabel.SolverStatus::PrimalInfeasible
+  fake_ex.z[0] = 0.0
+  fake_ex.z[1] = 1.0
+  fake_ex.z[2] = -eps_m
+  assert_false(
+    @clarabel.verify_solution(
+      p,
+      q[:],
+      a_ex,
+      [0.0, -1.0, 0.0][:],
+      [@clarabel.ExponentialConeT][:],
+      fake_ex,
+    ).is_certified,
+  )
 }

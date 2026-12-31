@@ -1,0 +1,46 @@
+{
+  "package": "zhangjie520/clarabel",
+  "version": "0.13.0",
+  "git_commit": "2f465ad49cb7b878eec6ac2a2eee7aaeb949896b",
+  "moon_version": "moon 0.1.20261218 (6ec65ea 2026-12-18)",
+  "platform": "Darwin arm64",
+  "timestamp_utc": "2026-12-29T18:09:17.526400+00:00",
+  "total_seconds": 21.35,
+  "all_passed": true,
+  "checks": {
+    "build_judge_bench_native_release": {
+      "pass": true,
+      "ms": 12665.6
+    },
+    "genpow_gp500_122_rust_panic_reversal": {
+      "pass": true,
+      "status": "Solved",
+      "iters": 16,
+      "max_rel": 3.5335743685804618e-09,
+      "dimacs_rel": 3.5335379324879648e-09,
+      "ms": 1.5
+    },
+    "mixed_cone_psd260_zero_soc_cert_1e8": {
+      "pass": true,
+      "status": "Solved",
+      "iters": 17,
+      "max_rel": 4.093442885929632e-09,
+      "dimacs_rel": 3.355899603291098e-09,
+      "solve_ms": 2758.7,
+      "time_limit_overrun": false
+    },
+    "farkas_projected_stationarity_tests": {
+      "pass": true,
+      "ms": 119.3
+    },
+    "moon_prove_verified": {
+      "pass": true,
+      "goals_proved": 16,
+      "ms": 4518.2
+    },
+    "wasm_demo_node_e2e": {
+      "pass": true,
+      "ms": 535.5
+    }
+  }
+}

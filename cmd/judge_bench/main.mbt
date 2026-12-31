@@ -687,7 +687,7 @@ fn get_opt_double(
 async fn main {
   let cmd = @argparse.Command(
     "judge_bench",
-    version="0.12.0",
+    version="0.13.0",
     about="Independent self-verification benchmark runner for zhangjie520/clarabel (.mps/.qps/.sif/.dat-s/.json)",
     arg_required_else_help=true,
     flags=[

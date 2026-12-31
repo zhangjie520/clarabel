@@ -453,10 +453,11 @@ fn DirectLDLKKTSolver::update_for_initial_point(
   self : DirectLDLKKTSolver,
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
   if self.init_cache_valid {
     self.apply_cone_scaling_to_kkt(cones, false)
-    let lx = self.ldl.l.nzval
+    let lx = self.ldl.factor_values_slice()
     let src_lx = self.init_lx
     for i in 0..<lx.length() {
       lx[i] = src_lx[i]
@@ -472,9 +473,9 @@ fn DirectLDLKKTSolver::update_for_initial_point(
     self.ldl.is_symbolic = false
     return true
   }
-  let ok = self.update(cones, settings)
+  let ok = self.update(cones, settings, budget~)
   if ok {
-    let lx = self.ldl.l.nzval
+    let lx = self.ldl.factor_values_slice()
     let d = self.ldl.d
     let dinv = self.ldl.dinv
     if self.init_d.length() != d.length() ||
@@ -501,7 +502,11 @@ fn DirectLDLKKTSolver::update(
   self : DirectLDLKKTSolver,
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
+  if budget.is_expired() {
+    return false
+  }
   self.apply_cone_scaling_to_kkt(cones, true)
   // Apply static regularization directly to LDL's triua diagonal without mutating self.kkt
   let diag_full = self.map.diag_full
@@ -528,10 +533,7 @@ fn DirectLDLKKTSolver::update(
       ldl_nz[diag_ldl[k]] = kkt_nz[diag_full[k]]
     }
   }
-  try {
-    self.ldl.refactor()
-    true
-  } catch {
+  self.ldl.refactor(budget~) catch {
     _ => false
   }
 }
@@ -716,10 +718,11 @@ fn DefaultKKTSystem::update_for_initial_point(
   self : DefaultKKTSystem,
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
   match self.backend {
-    DirectLDL(s) => s.update_for_initial_point(cones, settings)
-    SchurPSD(s) => s.update_for_initial_point(cones, settings)
+    DirectLDL(s) => s.update_for_initial_point(cones, settings, budget~)
+    SchurPSD(s) => s.update_for_initial_point(cones, settings, budget~)
   }
 }
 
@@ -742,10 +745,14 @@ fn DefaultKKTSystem::solve_raw(
   lhsz : Array[Double]?,
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
+  if budget.is_expired() {
+    return false
+  }
   match self.backend {
     DirectLDL(s) => s.solve(lhsx, lhsz, settings)
-    SchurPSD(s) => s.solve(lhsx, lhsz, cones, settings)
+    SchurPSD(s) => s.solve(lhsx, lhsz, cones, settings, budget~)
   }
 }
 
@@ -757,19 +764,26 @@ fn DefaultKKTSystem::update(
   b : Array[Double],
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
   let factor_ok = match self.backend {
-    DirectLDL(s) => s.update(cones, settings)
-    SchurPSD(s) => s.update(cones, settings)
+    DirectLDL(s) => s.update(cones, settings, budget~)
+    SchurPSD(s) => s.update(cones, settings, budget~)
   }
-  if !factor_ok {
+  if !factor_ok || budget.is_expired() {
     return false
   }
   for i in 0..<q.length() {
     self.workx[i] = -q[i]
   }
   self.setrhs(self.workx, b)
-  let ok = self.solve_raw(Some(self.x2), Some(self.z2), cones, settings)
+  let ok = self.solve_raw(
+    Some(self.x2),
+    Some(self.z2),
+    cones,
+    settings,
+    budget~,
+  )
   if ok {
     self.qb_dot_2 = vec_dot(q[:], self.x2[:]) + vec_dot(b[:], self.z2[:])
     self.p_quad_x2 = if pmat.nnz() > 0 {
@@ -815,12 +829,16 @@ fn DefaultKKTSystem::solve_initial_point(
   var_z : Array[Double],
   cones : CompositeCone,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
+  if budget.is_expired() {
+    return false
+  }
   if pmat.nnz() == 0 {
     slice_fill(MutSlice::from_array(self.workx), 0.0)
     slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
     self.setrhs(self.workx, self.workz)
-    if !self.solve_raw(Some(var_x), Some(var_s), cones, settings) {
+    if !self.solve_raw(Some(var_x), Some(var_s), cones, settings, budget~) {
       return false
     }
     slice_negate(MutSlice::from_array(var_s))
@@ -829,14 +847,14 @@ fn DefaultKKTSystem::solve_initial_point(
     }
     slice_fill(MutSlice::from_array(self.workz), 0.0)
     self.setrhs(self.workx, self.workz)
-    self.solve_raw(None, Some(var_z), cones, settings)
+    self.solve_raw(None, Some(var_z), cones, settings, budget~)
   } else {
     for i in 0..<q.length() {
       self.workx[i] = -q[i]
     }
     slice_copy_from(MutSlice::from_array(self.workz), MutSlice::from_array(b))
     self.setrhs(self.workx, self.workz)
-    let ok = self.solve_raw(Some(var_x), Some(var_z), cones, settings)
+    let ok = self.solve_raw(Some(var_x), Some(var_z), cones, settings, budget~)
     for i in 0..<var_z.length() {
       var_s[i] = -var_z[i]
     }
@@ -868,7 +886,11 @@ fn DefaultKKTSystem::solve_step(
   cones : CompositeCone,
   step_direction : StepDirection,
   settings : DefaultSettings,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
+  if budget.is_expired() {
+    return false
+  }
   let n = rhs_x.length()
   let m = rhs_z.length()
   let workx = self.workx
@@ -889,7 +911,7 @@ fn DefaultKKTSystem::solve_step(
     workz[i] = work_conic[i] - rhs_z[i]
   }
   self.setrhs(workx, workz)
-  if !self.solve_raw(Some(self.x1), Some(self.z1), cones, settings) {
+  if !self.solve_raw(Some(self.x1), Some(self.z1), cones, settings, budget~) {
     return false
   }
   let has_p = pmat.nnz() > 0
@@ -932,6 +954,9 @@ fn DefaultKKTSystem::solve_step(
         lhs_s[i] = dtau * b[i] - rhs_z[i]
       }
       s.amat.gemv(lhs_s, lhs_x[:], -1.0, 1.0)
+      for r in s.zero_rows {
+        lhs_s[r] = 0.0
+      }
     }
     DirectLDL(_) => {
       cones.mul_hs(lhs_s, lhs_z, workz)

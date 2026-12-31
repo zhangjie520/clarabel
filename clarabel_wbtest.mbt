@@ -107,7 +107,7 @@ test "wb_amd_and_qdldl_kkt" {
 
   // Update entry in-place and refactor
   ldl.update_values([4][:], [-4.0][:])
-  ldl.refactor()
+  assert_true(ldl.refactor())
   let rhs2 = [3.0, 3.0, -2.0, -3.0] // [1,1,1,1] with kkt[2,2] = -4
   let x2 = rhs2.copy()
   ldl.solve_into(x2, x2)

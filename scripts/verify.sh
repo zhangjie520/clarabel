@@ -8,8 +8,11 @@ echo "==> [1/7] Checking formatting (moon fmt --check) and refreshing .mbti"
 moon fmt --check
 moon info
 
-echo "==> [2/7] Running strict check across all targets (wasm, wasm-gc, js, native)"
+echo "==> [2/7] Running strict check across all targets (wasm, wasm-gc, js, native) + moon prove"
 moon check --deny-warn --target all
+if command -v z3 >/dev/null 2>&1; then
+  moon prove verified
+fi
 
 echo "==> [3/7] Running full test suite across all 4 targets (debug + --release)"
 moon test --target all

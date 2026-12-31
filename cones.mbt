@@ -239,6 +239,9 @@ priv struct PSDTriangleCone {
   workmat2 : DenseMat
   workmat3 : DenseMat
   workvec : Array[Double]
+  mut aff_cache_valid : Bool
+  aff_wdz : Array[Double]
+  aff_winv_ds : Array[Double]
 }
 
 ///|
@@ -247,6 +250,7 @@ fn PSDTriangleCone::new_with_mode(
   matrix_free : Bool,
 ) -> PSDTriangleCone {
   let bm = triangular_number(n)
+  let cache_len = if n >= 24 { bm } else { 0 }
   {
     n,
     numel: bm,
@@ -268,6 +272,9 @@ fn PSDTriangleCone::new_with_mode(
     workmat2: DenseMat::zeros(n, n),
     workmat3: DenseMat::zeros(n, n),
     workvec: Array::make(bm, 0.0),
+    aff_cache_valid: false,
+    aff_wdz: Array::make(cache_len, 0.0),
+    aff_winv_ds: Array::make(cache_len, 0.0),
   }
 }
 
@@ -2262,6 +2269,33 @@ fn soc_mul_winv(
 // =========================================================================
 
 ///|
+/// Compute upper triangle of `workmat2 = alpha * (R X R^T or R^T X R) + beta * workmat2`
+/// using symmetry (2x fewer flops on the 2nd GEMM + zero slow scalar transpose!).
+fn psd_mul_wx_triu(
+  is_transpose : MatrixShape,
+  x : MutSlice[Double],
+  alpha : Double,
+  beta : Double,
+  rx : DenseMat,
+  workmat1 : DenseMat,
+  workmat2 : DenseMat,
+  workmat3 : DenseMat,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
+) -> Unit {
+  svec_to_mat(workmat1, x)
+  match is_transpose {
+    T => {
+      workmat3.mul(false, workmat1, true, rx, 1.0, 0.0, budget~)
+      workmat2.mul_sym_triu(false, rx, workmat3, alpha, beta, budget~)
+    }
+    N => {
+      workmat3.mul(false, workmat1, false, rx, 1.0, 0.0, budget~)
+      workmat2.mul_sym_triu(true, rx, workmat3, alpha, beta, budget~)
+    }
+  }
+}
+
+///|
 fn psd_mul_wx(
   is_transpose : MatrixShape,
   y : MutSlice[Double],
@@ -2273,36 +2307,38 @@ fn psd_mul_wx(
   workmat2 : DenseMat,
   workmat3 : DenseMat,
 ) -> Unit {
-  svec_to_mat(workmat1, x)
-  svec_to_mat(workmat2, y)
-  match is_transpose {
-    T => {
-      workmat3.mul(false, workmat1, true, rx, 1.0, 0.0)
-      workmat2.mul(false, rx, false, workmat3, alpha, beta)
-    }
-    N => {
-      workmat3.mul(true, rx, false, workmat1, 1.0, 0.0)
-      workmat2.mul(false, workmat3, false, rx, alpha, beta)
-    }
+  if beta != 0.0 {
+    svec_to_mat(workmat2, y)
   }
-  mat_to_svec(y, workmat2, false)
+  psd_mul_wx_triu(
+    is_transpose, x, alpha, beta, rx, workmat1, workmat2, workmat3,
+  )
+  mat_to_svec(y, workmat2, true)
 }
 
 ///|
-fn psd_step_length_component(
+fn psd_step_length_from_triu(
   work_delta : DenseMat,
   eig : DenseEig,
   chol : DenseCholesky,
-  d : MutSlice[Double],
   lambda_isqrt : Array[Double],
   alpha_max : Double,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Double {
-  if d.length() == 0 {
+  let n = work_delta.nrows
+  if n == 0 {
     return alpha_max
   }
-  svec_to_mat(work_delta, d)
+  // Mirror upper triangle into lower triangle so full symmetric matrix is populated
+  let mdata = work_delta.data
+  for col in 1..<n {
+    let ccol = col * n
+    for row in 0..<col {
+      mdata[row * n + col] = mdata[ccol + row]
+    }
+  }
   work_delta.lrscale(lambda_isqrt[:], lambda_isqrt[:])
-  eig.min_eigval_step_length(work_delta, chol, alpha_max)
+  eig.min_eigval_step_length(work_delta, chol, alpha_max, budget~)
 }
 
 // =========================================================================
@@ -2330,7 +2366,11 @@ fn ConeImpl::rectify_equilibration(
 }
 
 ///|
-fn ConeImpl::margins(self : ConeImpl, z : MutSlice[Double]) -> (Double, Double) {
+fn ConeImpl::margins(
+  self : ConeImpl,
+  z : MutSlice[Double],
+  budget~ : TimeBudget = TimeBudget::unlimited(),
+) -> (Double, Double) {
   match self {
     Zero(_) => (@double.max_value, 0.0)
     Nonneg(_) => {
@@ -2353,7 +2393,10 @@ fn ConeImpl::margins(self : ConeImpl, z : MutSlice[Double]) -> (Double, Double) 
         (@double.max_value, 0.0)
       } else {
         svec_to_mat(c.workmat1, z)
-        c.eig.eigvals(c.workmat1)
+        c.eig.eigvals(c.workmat1, budget~)
+        if budget.is_expired() {
+          return (1.0, 1.0)
+        }
         let alpha = vec_minimum(c.eig.lambda[:])
         let mut beta = 0.0
         for ev in c.eig.lambda {
@@ -2486,6 +2529,7 @@ fn ConeImpl::update_scaling(
   z : MutSlice[Double],
   mu : Double,
   scaling_strategy : ScalingStrategy,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
   match self {
     Zero(_) => true
@@ -2586,27 +2630,64 @@ fn ConeImpl::update_scaling(
     }
     GenPow(c) => c.update_scaling_pd(s, z, mu, scaling_strategy)
     PSD(c) => {
+      c.aff_cache_valid = false
       if s.length() == 0 {
         return true
       }
+      if budget.is_expired() {
+        return false
+      }
       svec_to_mat(c.workmat1, s)
       svec_to_mat(c.workmat2, z)
-      if !c.chol1.factor(c.workmat1) || !c.chol2.factor(c.workmat2) {
+      // Use blocked Cholesky on large PSD cones (d >= 48) for 3x faster L1-tiled factorization!
+      let chol1_ok = if c.n >= 48 {
+        c.chol1.factor_regularized(c.workmat1, false, 0.0, 0.0, budget~)
+      } else {
+        c.chol1.factor(c.workmat1, budget~)
+      }
+      if !chol1_ok || budget.is_expired() {
+        return false
+      }
+      let chol2_ok = if c.n >= 48 {
+        c.chol2.factor_regularized(c.workmat2, false, 0.0, 0.0, budget~)
+      } else {
+        c.chol2.factor(c.workmat2, budget~)
+      }
+      if !chol2_ok || budget.is_expired() {
         return false
       }
       let l1 = c.chol1.l
       let l2 = c.chol2.l
-      c.workmat1.mul(true, l2, false, l1, 1.0, 0.0)
-      c.svd.factor(c.workmat1)
+      // Specialized lower-triangular L2^T * L1 (3x fewer flops, 4x4 tiled)
+      c.workmat1.mul_lt_l(l2, l1, budget~)
+      if budget.is_expired() {
+        return false
+      }
+      c.svd.factor(c.workmat1, budget~)
+      if budget.is_expired() {
+        return false
+      }
       for i in 0..<c.n {
         c.lambda[i] = c.svd.s[i]
         c.lambda_isqrt[i] = 1.0 / c.svd.s[i].sqrt()
       }
-      c.r_mat.mul(false, l1, true, c.svd.vt, 1.0, 0.0)
+      // Specialized lower-triangular L1 * V (using svd.v directly, zero transpose!)
+      c.r_mat.mul_l_mat(l1, c.svd.v, budget~)
       c.r_mat.rscale(c.lambda_isqrt[:])
-      c.rinv_mat.mul(true, c.svd.u, true, l2, 1.0, 0.0)
+      if budget.is_expired() {
+        return false
+      }
+      // Specialized lower-triangular (L2 * U)^T (replaces cache-missing ta=true, tb=true!)
+      c.workmat2.mul_l_mat(l2, c.svd.u, budget~)
+      c.rinv_mat.transpose_from(c.workmat2)
       c.rinv_mat.lscale(c.lambda_isqrt[:])
-      c.w_mat.syrk_triu(c.r_mat, 1.0, 0.0)
+      if budget.is_expired() {
+        return false
+      }
+      c.w_mat.syrk_triu(c.r_mat, 1.0, 0.0, budget~)
+      if budget.is_expired() {
+        return false
+      }
       // Symmetrize w_mat so mul_hs computes W * X * W in 2 GEMMs instead of 4!
       let wd = c.w_mat.data
       let cn = c.n
@@ -2876,9 +2957,9 @@ fn ConeImpl::circ_op(
     PSD(c) => {
       svec_to_mat(c.workmat1, y)
       svec_to_mat(c.workmat2, z)
-      c.workmat3.fill(0.0)
-      c.workmat3.syr2k_triu(c.workmat1, c.workmat2, 0.5, 0.0)
-      mat_to_svec(x, c.workmat3, true)
+      // Since Y and Z are symmetric, 0.5*(Y*Z + Z*Y) = 0.5*(M + M^T) where M = Y*Z!
+      c.workmat3.mul(false, c.workmat1, false, c.workmat2, 1.0, 0.0)
+      mat_to_svec(x, c.workmat3, false)
     }
     _ => ()
   }
@@ -2921,6 +3002,7 @@ fn ConeImpl::combined_ds_shift(
   step_z : MutSlice[Double],
   step_s : MutSlice[Double],
   sigma_mu : Double,
+  z_scale~ : Double = 1.0,
 ) -> Unit {
   match self {
     Zero(_) => slice_fill(shift, 0.0)
@@ -2941,11 +3023,42 @@ fn ConeImpl::combined_ds_shift(
         shd[sho + i] = dsi * dzi - sigma_mu
       }
     }
-    SOC(_) | PSD(_) => {
+    SOC(_) => {
       slice_copy_from(shift, step_z)
       self.mul_w(N, step_z, shift, 1.0, 0.0)
       slice_copy_from(shift, step_s)
       self.mul_winv(T, step_s, shift, 1.0, 0.0)
+      self.circ_op(shift, step_s, step_z)
+      self.scaled_unit_shift(shift, -sigma_mu, PrimalCone)
+    }
+    PSD(c) => {
+      if c.aff_cache_valid {
+        // Reuse exact W * dz_aff and W^{-T} * ds_aff already computed in step_length(Affine)!
+        c.aff_cache_valid = false
+        let szd = step_z.data
+        let szo = step_z.off
+        let ssd = step_s.data
+        let sso = step_s.off
+        let cz = c.aff_wdz
+        let cs = c.aff_winv_ds
+        let len = c.numel
+        if z_scale == 1.0 {
+          for i in 0..<len {
+            szd[szo + i] = cz[i]
+            ssd[sso + i] = cs[i]
+          }
+        } else {
+          for i in 0..<len {
+            szd[szo + i] = z_scale * cz[i]
+            ssd[sso + i] = cs[i]
+          }
+        }
+      } else {
+        slice_copy_from(shift, step_z)
+        self.mul_w(N, step_z, shift, 1.0, 0.0)
+        slice_copy_from(shift, step_s)
+        self.mul_winv(T, step_s, shift, 1.0, 0.0)
+      }
       self.circ_op(shift, step_s, step_z)
       self.scaled_unit_shift(shift, -sigma_mu, PrimalCone)
     }
@@ -3015,6 +3128,8 @@ fn ConeImpl::step_length(
   s : MutSlice[Double],
   settings : DefaultSettings,
   alpha_max : Double,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
+  cache_affine~ : Bool = false,
 ) -> (Double, Double) {
   match self {
     Zero(_) => (alpha_max, alpha_max)
@@ -3174,10 +3289,10 @@ fn ConeImpl::step_length(
       (az, a_s)
     }
     PSD(c) => {
-      let d = MutSlice::from_array(c.workvec)
-      psd_mul_wx(
+      c.aff_cache_valid = false
+      let do_cache = cache_affine && c.n >= 24
+      psd_mul_wx_triu(
         N,
-        d,
         dz,
         1.0,
         0.0,
@@ -3185,18 +3300,27 @@ fn ConeImpl::step_length(
         c.workmat1,
         c.workmat2,
         c.workmat3,
+        budget~,
       )
-      let az = psd_step_length_component(
-        c.workmat1,
+      if budget.is_expired() {
+        return (0.0, 0.0)
+      }
+      if do_cache {
+        mat_to_svec(MutSlice::from_array(c.aff_wdz), c.workmat2, true)
+      }
+      let az = psd_step_length_from_triu(
+        c.workmat2,
         c.eig,
         c.chol1,
-        d,
         c.lambda_isqrt,
         alpha_max,
+        budget~,
       )
-      psd_mul_wx(
+      if budget.is_expired() {
+        return (0.0, 0.0)
+      }
+      psd_mul_wx_triu(
         T,
-        d,
         ds,
         1.0,
         0.0,
@@ -3204,14 +3328,22 @@ fn ConeImpl::step_length(
         c.workmat1,
         c.workmat2,
         c.workmat3,
+        budget~,
       )
-      let a_s = psd_step_length_component(
-        c.workmat1,
+      if budget.is_expired() {
+        return (0.0, 0.0)
+      }
+      if do_cache {
+        mat_to_svec(MutSlice::from_array(c.aff_winv_ds), c.workmat2, true)
+        c.aff_cache_valid = true
+      }
+      let a_s = psd_step_length_from_triu(
+        c.workmat2,
         c.eig,
         c.chol1,
-        d,
         c.lambda_isqrt,
         alpha_max,
+        budget~,
       )
       (az, a_s)
     }
@@ -3342,14 +3474,18 @@ fn CompositeCone::rectify_equilibration(
 fn CompositeCone::margins(
   self : CompositeCone,
   z : Array[Double],
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> (Double, Double) {
   let zs = MutSlice::from_array(z)
   let mut alpha = @double.max_value
   let mut beta = 0.0
   for i in 0..<self.cones.length() {
+    if budget.is_expired() {
+      return (1.0, 1.0)
+    }
     let st = self.rng_starts[i]
     let en = st + self.rng_lens[i]
-    let (ai, bi) = self.cones[i].margins(zs.sub(st, en))
+    let (ai, bi) = self.cones[i].margins(zs.sub(st, en), budget~)
     if ai < alpha {
       alpha = ai
     }
@@ -3402,10 +3538,14 @@ fn CompositeCone::update_scaling(
   z : Array[Double],
   mu : Double,
   scaling_strategy : ScalingStrategy,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
 ) -> Bool {
   let ss = MutSlice::from_array(s)
   let zs = MutSlice::from_array(z)
   for i in 0..<self.cones.length() {
+    if budget.is_expired() {
+      return false
+    }
     let st = self.rng_starts[i]
     let en = st + self.rng_lens[i]
     if !self.cones[i].update_scaling(
@@ -3413,6 +3553,7 @@ fn CompositeCone::update_scaling(
         zs.sub(st, en),
         mu,
         scaling_strategy,
+        budget~,
       ) {
       return false
     }
@@ -3469,6 +3610,7 @@ fn CompositeCone::combined_ds_shift(
   step_z : Array[Double],
   step_s : Array[Double],
   sigma_mu : Double,
+  z_scale~ : Double = 1.0,
 ) -> Unit {
   let sh = MutSlice::from_array(shift)
   let sz = MutSlice::from_array(step_z)
@@ -3481,6 +3623,7 @@ fn CompositeCone::combined_ds_shift(
       sz.sub(st, en),
       ss.sub(st, en),
       sigma_mu,
+      z_scale~,
     )
   }
 }
@@ -3518,6 +3661,8 @@ fn CompositeCone::step_length(
   s : Array[Double],
   settings : DefaultSettings,
   alpha_max : Double,
+  budget~ : TimeBudget = TimeBudget::unlimited(),
+  cache_affine~ : Bool = false,
 ) -> (Double, Double) {
   let dzs = MutSlice::from_array(dz)
   let dss = MutSlice::from_array(ds)
@@ -3525,6 +3670,9 @@ fn CompositeCone::step_length(
   let ss = MutSlice::from_array(s)
   let mut alpha = alpha_max
   for i in 0..<self.cones.length() {
+    if budget.is_expired() {
+      return (0.0, 0.0)
+    }
     if self.cones[i].is_symmetric() {
       let st = self.rng_starts[i]
       let en = st + self.rng_lens[i]
@@ -3535,6 +3683,8 @@ fn CompositeCone::step_length(
         ss.sub(st, en),
         settings,
         alpha,
+        budget~,
+        cache_affine~,
       )
       alpha = @cmp.minimum(alpha, @cmp.minimum(az, a_s))
     }
@@ -3546,6 +3696,9 @@ fn CompositeCone::step_length(
     }
   }
   for i in 0..<self.cones.length() {
+    if budget.is_expired() {
+      return (0.0, 0.0)
+    }
     if !self.cones[i].is_symmetric() {
       let st = self.rng_starts[i]
       let en = st + self.rng_lens[i]
@@ -3556,6 +3709,7 @@ fn CompositeCone::step_length(
         ss.sub(st, en),
         settings,
         alpha,
+        budget~,
       )
       alpha = @cmp.minimum(alpha, @cmp.minimum(az, a_s))
     }

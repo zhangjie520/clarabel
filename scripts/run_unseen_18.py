@@ -15,6 +15,7 @@ unaltered results table into `PREREGISTRATION_UNSEEN_18.md`.
 """
 from __future__ import annotations
 
+import argparse
 import gzip
 import hashlib
 import json
@@ -35,7 +36,7 @@ os.environ["RAYON_NUM_THREADS"] = "1"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "examples" / "prereg_unseen_18" / "manifest.json"
 RESULTS_JSON = REPO_ROOT / "examples" / "prereg_unseen_18" / "results_unseen_18.json"
-DOC_MD = REPO_ROOT / "PREREGISTRATION_UNSEEN_18.md"
+DOC_MD = REPO_ROOT / "docs" / "reports" / "PREREGISTRATION_UNSEEN_18.md"
 CACHE_DIR = Path("/tmp/clarabel_unseen_18")
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -154,12 +155,17 @@ def run_mbt_one(exe: Path, item: dict, prob: dict, timeout_s: float) -> dict:
                 "ext": {"verdict": rec["verdict"], "kkt_pass": False, "dimacs_1e6_pass": False, "dimacs_1e8_pass": False, "both_pass": False, "max_rel": None, "dimacs_rel": None},
                 "note": rec.get("note", ""),
             }
+        solve_ms = round(float(rec["solve_ms"]), 2)
+        total_ms = round(float(rec["total_ms"]), 2)
+        overrun = solve_ms > timeout_s * 1000.0
         if rec["status"] == "MaxTime":
             return {
                 "status": "MaxTime",
                 "iters": int(rec["iters"]),
                 "setup_ms": round(float(rec["setup_ms"]), 2),
-                "ms": round(float(rec["total_ms"]), 2),
+                "solve_ms": solve_ms,
+                "ms": total_ms,
+                "time_limit_overrun": overrun,
                 "ext": {"verdict": "TIMEOUT", "kkt_pass": False, "dimacs_1e6_pass": False, "dimacs_1e8_pass": False, "both_pass": False, "max_rel": rec.get("max_rel"), "dimacs_rel": rec.get("dimacs_rel")},
             }
         ext = extv.verify_external(
@@ -170,7 +176,9 @@ def run_mbt_one(exe: Path, item: dict, prob: dict, timeout_s: float) -> dict:
             "status": rec["status"],
             "iters": int(rec["iters"]),
             "setup_ms": round(float(rec["setup_ms"]), 2),
-            "ms": round(float(rec["total_ms"]), 2),
+            "solve_ms": solve_ms,
+            "ms": total_ms,
+            "time_limit_overrun": overrun,
             "obj": rec["obj_val"],
             "true_obj": rec["true_obj"],
             "ext": ext,
@@ -241,6 +249,10 @@ def fmt_ms(v) -> str:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json-out", default=str(RESULTS_JSON))
+    ap.add_argument("--write-md", action="store_true")
+    args = ap.parse_args()
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     timeout_s = float(manifest.get("timeout_seconds", 30.0))
     items = ensure_files(manifest)
@@ -248,25 +260,34 @@ def main() -> None:
     git_rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), text=True).strip()
 
     rows = []
+    overruns = 0
     for item in items:
         print(f"=== [{item['family']}] {item['id']} ({item['n']}x{item['m']}, max_psd={item['max_psd']}) ===", flush=True)
         prob = extv.parse_sdpa_external(item["path"]) if item["family"] == "SDPLIB 1.2" else extv.parse_mps_external(item["path"])
         mbt = run_mbt_one(exe, item, prob, timeout_s)
+        if mbt.get("time_limit_overrun"):
+            overruns += 1
         r_def = run_rust_cfg(item, timeout_s, "default")
-        # Only try extra Rust configs if default didn't already achieve strict_pass (or always for SDP if quick)
+        # Always run `no_chordal` on SDPLIB files (including theta2!) so both default and
+        # Best-of-Config Rust wall-clock times are logged explicitly with zero strawman risk!
+        r_nc = run_rust_cfg(item, timeout_s, "no_chordal") if item["family"] == "SDPLIB 1.2" else None
         r_best = r_def
-        if not r_def.get("ext", {}).get("strict_pass") and r_def.get("status") != "TIMEOUT":
-            cfgs = ["no_chordal", "reg1e7"] if item["family"] == "SDPLIB 1.2" else ["reg1e7"]
-            for cn in cfgs:
-                cand = run_rust_cfg(item, timeout_s, cn)
-                if rank_res(cand) > rank_res(r_best):
-                    r_best = cand
+        if r_nc is not None and rank_res(r_nc) > rank_res(r_best):
+            r_best = r_nc
+        if not r_best.get("ext", {}).get("strict_pass") and r_def.get("status") != "TIMEOUT":
+            cand = run_rust_cfg(item, timeout_s, "reg1e7")
+            if rank_res(cand) > rank_res(r_best):
+                r_best = cand
         me = mbt["ext"]; rde = r_def["ext"]; rbe = r_best["ext"]
-        print(f"  MBT      : {mbt['status']:13s} it={mbt.get('iters',0):3d} {fmt_ms(mbt['ms']):>8s} | v={me['verdict']:10s} kkt={me['kkt_pass']} d6={me['dimacs_1e6_pass']} d8={me['dimacs_1e8_pass']} max_rel={fmt_e(me.get('max_rel'))} dim={fmt_e(me.get('dimacs_rel'))}", flush=True)
+        print(f"  MBT      : {mbt['status']:13s} it={mbt.get('iters',0):3d} solve={fmt_ms(mbt.get('solve_ms', mbt['ms'])):>8s} tot={fmt_ms(mbt['ms']):>8s} | v={me['verdict']:10s} kkt={me['kkt_pass']} d6={me['dimacs_1e6_pass']} d8={me['dimacs_1e8_pass']} max_rel={fmt_e(me.get('max_rel'))} dim={fmt_e(me.get('dimacs_rel'))}", flush=True)
         print(f"  Rust Def : {r_def['status']:13s} it={r_def.get('iters',0):3d} {fmt_ms(r_def['ms']):>8s} | v={rde['verdict']:10s} kkt={rde['kkt_pass']} d6={rde['dimacs_1e6_pass']} d8={rde['dimacs_1e8_pass']} max_rel={fmt_e(rde.get('max_rel'))} dim={fmt_e(rde.get('dimacs_rel'))}", flush=True)
-        if r_best["cfg"] != "default":
-            print(f"  Rust Best: [{r_best['cfg']}] {r_best['status']:13s} it={r_best.get('iters',0):3d} {fmt_ms(r_best['ms']):>8s} | v={rbe['verdict']:10s} kkt={rbe['kkt_pass']} d6={rbe['dimacs_1e6_pass']} d8={rbe['dimacs_1e8_pass']} max_rel={fmt_e(rbe.get('max_rel'))} dim={fmt_e(rbe.get('dimacs_rel'))}", flush=True)
-        rows.append({"item": item, "mbt": mbt, "rust_def": r_def, "rust_best": r_best})
+        if r_nc is not None:
+            rnce = r_nc["ext"]
+            print(f"  Rust NC  : {r_nc['status']:13s} it={r_nc.get('iters',0):3d} {fmt_ms(r_nc['ms']):>8s} | v={rnce['verdict']:10s} d8={rnce['dimacs_1e8_pass']} dim={fmt_e(rnce.get('dimacs_rel'))}", flush=True)
+        row_obj = {"item": item, "mbt": mbt, "rust_def": r_def, "rust_best": r_best}
+        if r_nc is not None:
+            row_obj["rust_no_chordal"] = r_nc
+        rows.append(row_obj)
 
     def summarize(key: str, fam_filter: str | None = None) -> dict:
         sub = [r[key] for r in rows if fam_filter is None or r["item"]["family"] == fam_filter]
@@ -290,16 +311,21 @@ def main() -> None:
         "prereg_commit": "f51554f",
         "solver_commit": git_rev,
         "timeout_seconds": timeout_s,
+        "time_limit_overruns": overruns,
         "summary": summary,
         "rows": rows,
     }
-    RESULTS_JSON.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    Path(args.json_out).write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     # Print crisp summary
-    print("\n=== PRE-REGISTERED UNSEEN 18 SUMMARY ===")
+    print(f"\n=== PRE-REGISTERED UNSEEN 18 SUMMARY (time_limit_overruns={overruns}) ===")
     for fam in ("Netlib LP", "Maros-Meszaros", "SDPLIB 1.2", "all"):
         ms = summary[fam]["mbt"]; rds = summary[fam]["rust_def"]; rbs = summary[fam]["rust_best"]
         print(f"{fam:15s} | MBT: KKT={ms['kkt']}/{ms['total']} BOTH={ms['both']}/{ms['total']} D8={ms['d8']}/{ms['total']} TO={ms['timeout']} | RustDef: KKT={rds['kkt']}/{rds['total']} BOTH={rds['both']}/{rds['total']} D8={rds['d8']}/{rds['total']} TO={rds['timeout']} | RustBest: KKT={rbs['kkt']}/{rbs['total']} BOTH={rbs['both']}/{rbs['total']} D8={rbs['d8']}/{rbs['total']} TO={rbs['timeout']}")
+
+    if not args.write_md:
+        print(f"Wrote {args.json_out} (pass --write-md to update {DOC_MD})")
+        return
 
     # Append/update results section in PREREGISTRATION_UNSEEN_18.md preserving pre-reg header verbatim!
     orig_md = DOC_MD.read_text(encoding="utf-8")

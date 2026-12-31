@@ -1,0 +1,41 @@
+// Generated file, DON'T EDIT IT
+package "zhangjie520/clarabel/verified"
+
+// Values
+pub fn amd_degree_bucket_clamped(Int32, Int32) -> Int32
+
+pub fn cone_partition_end(Int32, Int32, Int32) -> Int32
+
+pub fn csc_col_nnz(Int32, Int32, Int32) -> Int32
+
+pub fn dense_col_major_index(Int32, Int32, Int32, Int32) -> Int32
+
+pub fn psd_dim_le_svec_len(Int32) -> Bool
+
+pub fn schur_lower_index(Int32, Int32, Int32) -> Int32
+
+pub fn schur_lower_index_symmetric(Int32, Int32, Int32) -> Bool
+
+pub fn schur_mem_budget_bytes(Int64, Int64) -> Int64
+
+pub fn supernode_width_clamped(Int32, Int32) -> Int32
+
+pub fn svec_diagonal_index(Int32, Int32) -> Int32
+
+pub fn svec_index(Int32, Int32, Int32) -> Int32
+
+pub fn svec_index_mono_col(Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn svec_index_mono_row(Int32, Int32, Int32, Int32) -> Bool
+
+pub fn tile_end_clamped(Int32, Int32, Int32) -> Int32
+
+pub fn triangular_number(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

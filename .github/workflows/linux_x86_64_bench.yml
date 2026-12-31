@@ -1,0 +1,151 @@
+name: Linux x86_64 & Wasm-GC Reproducible Benchmark Suite
+
+on:
+  push:
+    branches:
+      - feat/v100-champion
+  workflow_dispatch:
+
+concurrency:
+  group: linux-x86-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  VECLIB_MAXIMUM_THREADS: "1"
+  RAYON_NUM_THREADS: "1"
+
+jobs:
+  core48-wasm-mixed:
+    name: Linux x86_64 48-Core + Wasm-GC + Mixed-Cone PSD(512) + moon prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Install Z3 & Python scientific stack + Rust clarabel==0.11.1
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq z3
+          python3 -m pip install --quiet numpy scipy clarabel==0.11.1
+
+      - name: Record Linux x86_64 runner metadata
+        run: |
+          mkdir -p benchmarks/v100_linux_wasm
+          python3 - <<'PY'
+          import json, platform, subprocess
+          def sh(cmd):
+              return subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT).strip()
+          meta = {
+              "os": platform.platform(),
+              "arch": platform.machine(),
+              "cpu_info": sh(["bash", "-c", "lscpu | grep -E 'Model name|CPU\\(s\\)|Thread|Core' || true"]),
+              "moon_version": sh(["moon", "version", "--all"]),
+              "node_version": sh(["node", "-v"]),
+              "z3_version": sh(["z3", "--version"]),
+              "python_version": platform.python_version(),
+              "git_commit": sh(["git", "rev-parse", "HEAD"]),
+          }
+          open("benchmarks/v100_linux_wasm/linux_x86_64_env.json", "w").write(json.dumps(meta, indent=2) + "\n")
+          print(json.dumps(meta, indent=2))
+          PY
+
+      - name: Formal Verification via moon prove verified (Z3 SMT)
+        run: moon prove verified
+
+      - name: Run 48-Core Third-Party Suite (Cold n=5, Warm n=20, Rust Default & Best-of-Config)
+        run: |
+          python3 scripts/run_third_party_suite.py \
+            --cold-reps 5 --warm-reps 20 \
+            --json-out benchmarks/v100_linux_wasm/linux_x86_64_48core.json
+
+      - name: Run 12-Case Wasm-GC vs Linear Wasm vs Native vs Rust Benchmark
+        run: |
+          python3 scripts/run_wasm_gc_bench.py \
+            --out benchmarks/v100_linux_wasm/linux_x86_64_wasm_gc.json
+
+      - name: Run Mixed-Cone Large Dual-Schur PSD(300..512) + Zero/SOC CERT_1E8 Audit
+        run: |
+          python3 scripts/run_mixed_cone_psd_bench.py \
+            --out benchmarks/v100_linux_wasm/linux_x86_64_mixed_cone_psd512.json
+
+      - name: Upload Core48 + Wasm-GC + Mixed-Cone JSON artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86-64-core48-wasm-mixed
+          path: |
+            benchmarks/v100_linux_wasm/linux_x86_64_env.json
+            benchmarks/v100_linux_wasm/linux_x86_64_48core.json
+            benchmarks/v100_linux_wasm/linux_x86_64_wasm_gc.json
+            benchmarks/v100_linux_wasm/linux_x86_64_mixed_cone_psd512.json
+          retention-days: 90
+
+  hard12-unseen18:
+    name: Linux x86_64 12 Hard + 18 Pre-Registered Unseen Holdout (30s Hard Cap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Install Python scientific stack + Rust clarabel==0.11.1
+        run: python3 -m pip install --quiet numpy scipy clarabel==0.11.1
+
+      - name: Run 12 Hard Suite (Hard 30s time_limit, Rust Default & chordal=false)
+        run: |
+          mkdir -p benchmarks/v100_linux_wasm
+          python3 scripts/run_hard_suite_12.py \
+            --json-out benchmarks/v100_linux_wasm/linux_x86_64_hard12.json
+
+      - name: Run 18 Pre-Registered Unseen Suite (Hard 30s time_limit, Rust Default & chordal=false)
+        run: |
+          python3 scripts/run_unseen_18.py \
+            --json-out benchmarks/v100_linux_wasm/linux_x86_64_unseen18.json
+
+      - name: Upload Hard12 + Unseen18 JSON artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86-64-hard12-unseen18
+          path: |
+            benchmarks/v100_linux_wasm/linux_x86_64_hard12.json
+            benchmarks/v100_linux_wasm/linux_x86_64_unseen18.json
+          retention-days: 90
+
+  blind100-adversarial:
+    name: Linux x86_64 Blind 100 (seed=20270601) + 235-Case Adversarial Verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Install Python scientific stack + Rust clarabel==0.11.1
+        run: python3 -m pip install --quiet numpy scipy clarabel==0.11.1
+
+      - name: Run 235-Case Adversarial & 37-Case Metamorphic Verifier Self-Test
+        run: python3 scripts/test_verifier_adversarial.py
+
+      - name: Run Pre-Registered Blind 100 (single-threaded)
+        run: |
+          mkdir -p benchmarks/v100_linux_wasm
+          python3 scripts/run_prereg_blind_100.py \
+            --seed 20270601 \
+            --out benchmarks/v100_linux_wasm/linux_x86_64_blind100.json
+
+      - name: Upload Blind 100 JSON artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86-64-blind100
+          path: benchmarks/v100_linux_wasm/linux_x86_64_blind100.json
+          retention-days: 90

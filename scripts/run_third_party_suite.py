@@ -383,11 +383,15 @@ def run_rust_and_external_audit(items: list[dict], mbt_res: dict[str, dict], col
         )
 
         # 5. Fair Best-of-Config comparison for upstream Rust on SDPLIB (chordal=True vs chordal=False)
+        rust_cold_med = pct_stat(rust_cold, 0.5)
+        rust_warm_med = pct_stat(rust_warm, 0.5)
         rust_best = {
             "cfg": "default",
             "status": str(sol.status),
             "iters": int(sol.iterations),
             "obj": float(sol.obj_val),
+            "cold_med_ms": rust_cold_med,
+            "warm_med_ms": rust_warm_med,
             "ext": ext_rust,
         }
         rust_nochord = None
@@ -395,8 +399,27 @@ def run_rust_and_external_audit(items: list[dict], mbt_res: dict[str, dict], col
             st_nc = clarabel.DefaultSettings()
             st_nc.verbose = False
             st_nc.chordal_decomposition_enable = False
+            st_nc.time_limit = 10.0
+            nc_cold = []
+            s_nc = None
+            sol_nc = None
+            t_nc0 = time.perf_counter()
             s_nc = clarabel.DefaultSolver(P_triu, prob["q"], prob["A"], prob["b"], cones_cb, st_nc)
             sol_nc = s_nc.solve()
+            first_nc_ms = (time.perf_counter() - t_nc0) * 1000.0
+            nc_cold.append(first_nc_ms)
+            nc_reps = cold_reps if first_nc_ms < 250.0 else (3 if first_nc_ms < 1000.0 else 1)
+            for _ in range(1, nc_reps):
+                t_nc = time.perf_counter()
+                s_nc = clarabel.DefaultSolver(P_triu, prob["q"], prob["A"], prob["b"], cones_cb, st_nc)
+                sol_nc = s_nc.solve()
+                nc_cold.append((time.perf_counter() - t_nc) * 1000.0)
+            nc_warm = []
+            nc_wreps = warm_reps if first_nc_ms < 100.0 else (5 if first_nc_ms < 500.0 else 1)
+            for _ in range(nc_wreps):
+                tw_nc = time.perf_counter()
+                sol_nc = s_nc.solve()
+                nc_warm.append((time.perf_counter() - tw_nc) * 1000.0)
             ext_nc = extv.verify_external(
                 prob["P_sym"], prob["q"], prob["A"], prob["b"], prob["cones"],
                 sol_nc.x, sol_nc.s, sol_nc.z, str(sol_nc.status),
@@ -404,13 +427,26 @@ def run_rust_and_external_audit(items: list[dict], mbt_res: dict[str, dict], col
             rust_nochord = {
                 "cfg": "chordal=false",
                 "status": str(sol_nc.status), "iters": int(sol_nc.iterations),
-                "obj": float(sol_nc.obj_val), "ext": ext_nc,
+                "obj": float(sol_nc.obj_val),
+                "cold_med_ms": pct_stat(nc_cold, 0.5),
+                "warm_med_ms": pct_stat(nc_warm, 0.5),
+                "ext": ext_nc,
             }
             v_rank = {"PASS": 3, "REDUCED": 2, "LARGE_SCALE_UNVERIFIED": 1, "FAIL": 0}
             r_def = (v_rank.get(ext_rust["verdict"], 0), -ext_rust["max_rel"])
             r_nc = (v_rank.get(ext_nc["verdict"], 0), -ext_nc["max_rel"])
             if r_nc > r_def:
                 rust_best = rust_nochord
+            # Also track fastest certified config for Best-of-Config speed fairness!
+            best_speed_cold = rust_cold_med
+            best_speed_warm = rust_warm_med
+            if ext_nc["verdict"] == "PASS" and (ext_rust["verdict"] != "PASS" or rust_nochord["cold_med_ms"] < best_speed_cold):
+                best_speed_cold = rust_nochord["cold_med_ms"]
+            if ext_nc["verdict"] == "PASS" and (ext_rust["verdict"] != "PASS" or rust_nochord["warm_med_ms"] < best_speed_warm):
+                best_speed_warm = rust_nochord["warm_med_ms"]
+        else:
+            best_speed_cold = rust_cold_med
+            best_speed_warm = rust_warm_med
 
         clean_mrec = {k: v for k, v in mrec.items() if not k.startswith("_")}
         row = {
@@ -424,10 +460,12 @@ def run_rust_and_external_audit(items: list[dict], mbt_res: dict[str, dict], col
             "rust_iters": int(sol.iterations),
             "rust_obj": float(sol.obj_val),
             "rust_true_obj": float(sol.obj_val + prob["obj_offset"]),
-            "rust_cold_med_ms": pct_stat(rust_cold, 0.5),
+            "rust_cold_med_ms": rust_cold_med,
             "rust_cold_p95_ms": pct_stat(rust_cold, 0.95),
-            "rust_warm_med_ms": pct_stat(rust_warm, 0.5),
+            "rust_warm_med_ms": rust_warm_med,
             "rust_warm_p95_ms": pct_stat(rust_warm, 0.95),
+            "rust_best_cold_med_ms": best_speed_cold,
+            "rust_best_warm_med_ms": best_speed_warm,
             "ext_rust": ext_rust,
             "rust_best": rust_best,
         }
@@ -688,18 +726,30 @@ def main() -> int:
 
     Path(args.json_out).write_text(json.dumps(merged, indent=2), encoding="utf-8")
     if args.write_md:
-        write_markdown(merged, REPO_ROOT / "THIRD_PARTY_BENCHMARKS.md", hard_path=Path(args.hard_json))
-        print("Wrote THIRD_PARTY_BENCHMARKS.md directly from externally verified JSON.")
+        out_md = REPO_ROOT / "docs" / "reports" / "THIRD_PARTY_BENCHMARKS.md"
+        write_markdown(merged, out_md, hard_path=Path(args.hard_json))
+        print(f"Wrote {out_md} directly from externally verified JSON.")
 
     print("\n=== 48-FILE CORE REAL-WORLD SUITE SUMMARY ===")
     for fam in ("Netlib LP", "Maros-Meszaros", "SDPLIB 1.2"):
         sub = [r for r in merged if r["family"] == fam]
         mp = sum(1 for r in sub if r["ext_mbt"]["verdict"] == "PASS")
+        md8 = sum(1 for r in sub if r["ext_mbt"]["both_pass"] and r["ext_mbt"]["dimacs_1e8_pass"])
         rd = sum(1 for r in sub if r["ext_rust"]["verdict"] == "PASS")
         rb = sum(1 for r in sub if r["rust_best"]["ext"]["verdict"] == "PASS")
         cg = geomean([r["mbt_cold_med_ms"] / max(1e-6, r["rust_cold_med_ms"]) for r in sub])
         wg = geomean([r["mbt_warm_med_ms"] / max(1e-6, r["rust_warm_med_ms"]) for r in sub])
-        print(f"  {fam:15s}: mbt PASS={mp:2d}/{len(sub)}  rust def={rd:2d}/{len(sub)} best={rb:2d}/{len(sub)}  cold_geo={cg:.2f}x  warm_geo={wg:.2f}x")
+        cg_b = geomean([r["mbt_cold_med_ms"] / max(1e-6, r["rust_best_cold_med_ms"]) for r in sub])
+        wg_b = geomean([r["mbt_warm_med_ms"] / max(1e-6, r["rust_best_warm_med_ms"]) for r in sub])
+        print(f"  {fam:15s}: mbt PASS={mp:2d}/{len(sub)} (D8={md8:2d}) rust def={rd:2d}/{len(sub)} best={rb:2d}/{len(sub)} | def_geo={cg:.2f}x/{wg:.2f}x | best_geo={cg_b:.2f}x/{wg_b:.2f}x")
+    all_cg = geomean([r["mbt_cold_med_ms"] / max(1e-6, r["rust_cold_med_ms"]) for r in merged])
+    all_wg = geomean([r["mbt_warm_med_ms"] / max(1e-6, r["rust_warm_med_ms"]) for r in merged])
+    all_cg_b = geomean([r["mbt_cold_med_ms"] / max(1e-6, r["rust_best_cold_med_ms"]) for r in merged])
+    all_wg_b = geomean([r["mbt_warm_med_ms"] / max(1e-6, r["rust_best_warm_med_ms"]) for r in merged])
+    all_mp = sum(1 for r in merged if r["ext_mbt"]["verdict"] == "PASS")
+    all_md8 = sum(1 for r in merged if r["ext_mbt"]["both_pass"] and r["ext_mbt"]["dimacs_1e8_pass"])
+    all_mk = sum(1 for r in merged if r["ext_mbt"]["kkt_pass"])
+    print(f"  {'ALL 48 CORE':15s}: mbt KKT={all_mk}/48 BOTH={all_mp}/48 D8={all_md8}/48 | def_geo={all_cg:.3f}x/{all_wg:.3f}x | best_geo={all_cg_b:.3f}x/{all_wg_b:.3f}x")
     for r in merged:
         if r["family"] == "SDPLIB 1.2":
             em, erb = r["ext_mbt"], r["rust_best"]["ext"]

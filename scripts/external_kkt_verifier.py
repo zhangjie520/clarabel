@@ -517,6 +517,112 @@ def cone_violation_external(ctype: str, param: Any, vec: np.ndarray, is_dual: bo
     raise ValueError(f"Unsupported cone type: {ctype}")
 
 
+def _sym_mat_to_svec(mat: np.ndarray) -> np.ndarray:
+    d = mat.shape[0]
+    out = np.zeros(d * (d + 1) // 2, dtype=np.float64)
+    sqrt2 = math.sqrt(2.0)
+    idx = 0
+    for c in range(d):
+        for r in range(c):
+            out[idx] = 0.5 * (mat[r, c] + mat[c, r]) * sqrt2
+            idx += 1
+        out[idx] = mat[c, c]
+        idx += 1
+    return out
+
+
+def project_cone_external(ctype: str, param: Any, vec: np.ndarray, is_dual: bool) -> np.ndarray:
+    """Exact feasible projection of a cone slice onto K (is_dual=False) or K* (is_dual=True).
+    Covers all 7 Clarabel cones (Zero, Nonneg, SOC, PSD, Exp, Power, GenPower)."""
+    v = np.array(vec, dtype=np.float64, copy=True)
+    if len(v) == 0:
+        return v
+    if ctype == "zero":
+        return v if is_dual else np.zeros_like(v)
+    if ctype == "nonneg":
+        return np.maximum(0.0, v)
+    if ctype == "soc":
+        if len(v) == 1:
+            v[0] = max(0.0, float(v[0]))
+            return v
+        t = float(v[0])
+        r = float(np.linalg.norm(v[1:]))
+        if r <= t:
+            return v
+        if r <= -t:
+            return np.zeros_like(v)
+        half = 0.5 * (t + r)
+        out = np.empty_like(v)
+        out[0] = half
+        out[1:] = v[1:] * (half / r)
+        return out
+    if ctype == "psd":
+        d = int(param)
+        if d == 0:
+            return v
+        mat = _svec_to_sym_mat(v, d)
+        w, q = np.linalg.eigh(mat)
+        w_pos = np.maximum(w, 0.0)
+        proj = (q * w_pos) @ q.T
+        return _sym_mat_to_svec(proj)
+    if ctype == "exp":
+        a0, a1, a2 = float(v[0]), float(v[1]), float(v[2])
+        if not is_dual:
+            cands = [(min(0.0, a0), 0.0, max(0.0, a2))]
+            if a1 > 0.0:
+                ratio = a0 / a1
+                if ratio <= 700.0:
+                    cands.append((a0, a1, max(a2, a1 * math.exp(ratio))))
+                if a2 > 0.0:
+                    cands.append((min(a0, a1 * math.log(a2 / a1)), a1, a2))
+            best = min(cands, key=lambda p: (p[0] - a0) ** 2 + (p[1] - a1) ** 2 + (p[2] - a2) ** 2)
+            return np.array(best, dtype=np.float64)
+        else:
+            cands = [(0.0, max(0.0, a1), max(0.0, a2))]
+            if a0 < 0.0:
+                ratio = a1 / a0 - 1.0
+                if ratio <= 700.0:
+                    cands.append((a0, a1, max(a2, -a0 * math.exp(ratio))))
+                if a2 > 0.0:
+                    cands.append((a0, max(a1, a0 + a0 * math.log(-a2 / a0)), a2))
+            best = min(cands, key=lambda p: (p[0] - a0) ** 2 + (p[1] - a1) ** 2 + (p[2] - a2) ** 2)
+            return np.array(best, dtype=np.float64)
+    if ctype == "pow":
+        alpha = float(param)
+        xp = max(0.0, float(v[0]))
+        yp = max(0.0, float(v[1]))
+        v[0], v[1] = xp, yp
+        if xp == 0.0 or yp == 0.0:
+            lhs = 0.0
+        elif is_dual:
+            lhs = ((xp / alpha) ** alpha) * ((yp / (1.0 - alpha)) ** (1.0 - alpha))
+        else:
+            lhs = (xp ** alpha) * (yp ** (1.0 - alpha))
+        az = abs(float(v[2]))
+        if az > lhs and az > 0.0:
+            v[2] = float(v[2]) * (lhs / az)
+        return v
+    if ctype == "genpow":
+        alpha_list, dim2 = param
+        dim1 = len(alpha_list)
+        any_nonpos = False
+        logp = 0.0
+        for i, a in enumerate(alpha_list):
+            pi = max(0.0, float(v[i]))
+            v[i] = pi
+            if pi <= 0.0:
+                any_nonpos = True
+            else:
+                base = pi / a if is_dual else pi
+                logp += a * math.log(base)
+        lhs = 0.0 if any_nonpos else math.exp(logp)
+        rn = float(np.linalg.norm(v[dim1 : dim1 + dim2]))
+        if rn > lhs and rn > 0.0:
+            v[dim1 : dim1 + dim2] = v[dim1 : dim1 + dim2] * (lhs / rn)
+        return v
+    raise ValueError(f"Unsupported cone type: {ctype}")
+
+
 def _cone_dim(ctype: str, param: Any) -> int:
     if ctype in ("zero", "nonneg", "soc"):
         return int(param)
@@ -688,16 +794,15 @@ def verify_external(
                     atz_colwise_rel = rj
                     worst_dual_col = j
 
-        # Per-cone-block ray-relative violation check + exact Nonneg projection invariance:
+        # Per-cone-block ray-relative violation check + ALL-7-CONE exact projection invariance:
         # 1) Splitting NonnegativeConeT(d) into d x NonnegativeConeT(1) MUST produce identical verdicts.
-        # 2) Projecting illegal negative Nonneg dual coordinates z_i -> max(0, z_i) MUST preserve
-        #    both the Farkas margin (-b^T z_proj >= (1 - tol) * delta) AND stationarity (A^T z_proj == 0).
-        #    This defeats intra-Nonneg-block scale pollution (e.g. A=[0,1,-1]^T, b=[1e9,0,0]^T,
-        #    K=R+^3, z=[-1e-9, 1, 1]^T where projecting z -> z_+ destroys 100% of the margin!)
-        #    AND A-weighted negative-coordinate cancellation (A=[1e9,1]^T, b=[0,-1]^T, z=[-1e-9,1]^T).
+        # 2) Projecting ANY violating cone block z -> z_proj in K* (Nonneg, SOC, PSD, Exp, Pow, GenPow)
+        #    MUST preserve BOTH the Farkas margin (-b^T z_proj >= (1 - tol) * delta) AND
+        #    stationarity (A^T z_proj == 0), defeating tiny-violation x huge-matrix attacks on ALL cones!
         cone_d_hat = 0.0
         cone_d_block_rel = 0.0
-        nonneg_mask = np.zeros(len(z), dtype=bool)
+        z_proj = np.array(z, dtype=np.float64, copy=True)
+        any_cone_viol = False
         margin_loss = 0.0
         off_f = 0
         for ctype, param in cones:
@@ -707,8 +812,9 @@ def verify_external(
             b_blk = b[off_f : off_f + cdim]
             cone_d_hat = max(cone_d_hat, cone_violation_external(ctype, param, z_hat_blk, True))
             if ctype == "nonneg":
-                nonneg_mask[off_f : off_f + cdim] = True
-                if cdim > 0:
+                if cdim > 0 and np.any(z_blk < 0.0):
+                    any_cone_viol = True
+                    z_proj[off_f : off_f + cdim] = np.maximum(0.0, z_blk)
                     neg_z = np.maximum(0.0, -z_blk)
                     margin_loss += float(np.dot(np.abs(b_blk), neg_z))
             elif ctype != "zero":
@@ -716,17 +822,21 @@ def verify_external(
                 blk_margin = float(np.sum(row_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
                 v_blk = cone_violation_external(ctype, param, z_blk, True)
                 if v_blk > 0.0 and cdim > 0:
+                    any_cone_viol = True
+                    z_proj[off_f : off_f + cdim] = project_cone_external(ctype, param, z_blk, True)
                     scale_f = math.sqrt(float(int(param))) if ctype == "psd" else 1.0
                     margin_loss += float(np.linalg.norm(b_blk)) * scale_f * v_blk
                 if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * z_inf):
                     cone_d_block_rel = max(cone_d_block_rel, v_blk / blk_inf)
             off_f += cdim
         margin_loss_rel = margin_loss / delta
-        # Projected Nonneg stationarity check: A^T z_proj == 0 (unit-margin + colwise relative)
+        # All-7-cone projected stationarity & exact margin check: A^T z_proj == 0 and -b^T z_proj ~ delta
         atz_proj_hat_inf = 0.0
         atz_proj_colwise_rel = 0.0
-        if np.any(nonneg_mask) and np.any(z[nonneg_mask] < 0.0):
-            z_proj = np.where(nonneg_mask, np.maximum(0.0, z), z)
+        if any_cone_viol:
+            delta_proj = -float(np.dot(b, z_proj))
+            if delta_proj < delta:
+                margin_loss_rel = max(margin_loss_rel, (delta - delta_proj) / delta)
             atz_proj = A.T @ z_proj
             atz_proj_hat_inf = float(np.max(np.abs(atz_proj))) / delta if len(atz_proj) else 0.0
             abs_z_proj = np.abs(z_proj)
@@ -875,7 +985,8 @@ def verify_external(
         cone_p_ray_rel = (cone_p_raw / max(1e-300, s_inf)) if s_inf > 0.0 else cone_p_raw
         cone_p_hat = 0.0
         cone_p_block_rel = 0.0
-        nonneg_mask_p = np.zeros(len(s), dtype=bool)
+        s_proj = np.array(s, dtype=np.float64, copy=True)
+        any_cone_viol_p = False
         off_f = 0
         for ctype, param in cones:
             cdim = _cone_dim(ctype, param)
@@ -883,19 +994,23 @@ def verify_external(
             s_hat_blk = s_hat[off_f : off_f + cdim]
             cone_p_hat = max(cone_p_hat, cone_violation_external(ctype, param, s_hat_blk, False))
             if ctype == "nonneg":
-                nonneg_mask_p[off_f : off_f + cdim] = True
+                if cdim > 0 and np.any(s_blk < 0.0):
+                    any_cone_viol_p = True
+                    s_proj[off_f : off_f + cdim] = np.maximum(0.0, s_blk)
             else:
                 blk_inf = float(np.max(np.abs(s_blk))) if cdim > 0 else 0.0
                 blk_margin = float(np.sum(row_var_margin[off_f : off_f + cdim])) if cdim > 0 else 0.0
+                v_blk = cone_violation_external(ctype, param, s_blk, False)
+                if v_blk > 0.0 and cdim > 0:
+                    any_cone_viol_p = True
+                    s_proj[off_f : off_f + cdim] = project_cone_external(ctype, param, s_blk, False)
                 if blk_inf > 0.0 and (blk_margin > tol_pass * delta or blk_inf > 1e-10 * max(1e-300, s_inf)):
-                    v_blk = cone_violation_external(ctype, param, s_blk, False)
                     cone_p_block_rel = max(cone_p_block_rel, v_blk / blk_inf)
             off_f += cdim
-        # Projected Nonneg primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
+        # All-7-cone projected primal-ray feasibility check: A x + s_proj == 0 (split-cone invariant)
         axs_proj_hat_inf = 0.0
         axs_proj_rowwise_rel = 0.0
-        if np.any(nonneg_mask_p) and np.any(s[nonneg_mask_p] < 0.0):
-            s_proj = np.where(nonneg_mask_p, np.maximum(0.0, s), s)
+        if any_cone_viol_p:
             axs_proj = A @ x + s_proj
             axs_proj_hat_inf = float(np.max(np.abs(axs_proj))) / delta if len(axs_proj) else 0.0
             axs_proj_scale = (np.asarray(A_abs @ abs_x).ravel() + np.abs(s_proj)) if len(axs_proj) else np.zeros(0)
